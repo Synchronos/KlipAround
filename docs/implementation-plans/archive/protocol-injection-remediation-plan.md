@@ -136,9 +136,33 @@ for the current protocol revision.
 7. (Phase 2) Reject unauthenticated first-HELLO in authenticated mode.
 
 ### Regression tests to preserve behavior
-1. Successful transfer for valid single/multi-file sessions.
-2. Existing overwrite and filename safety checks.
-3. Existing hash/length verification and partial-file cleanup paths.
+1. **Successful transfers for valid single/multi-file sessions** — covered by
+   the `Multi-file transfer` matrix in
+   [KlipAround.Tests.ps1](../../../Tests/KlipAround.Tests.ps1). It exercises
+   boundary-sized files, parameter and pipeline inputs, SHA256 and CRC32C,
+   hash precomputation, dropped-ACK retries, and authenticated transfer. The
+   `Receiver recovery and metadata` tests also verify reverse-order blocks,
+   missing-block recovery, duplicate buffered blocks, and checksum
+   retransmission.
+2. **Overwrite and filename safety** — covered by the same transfer matrix's
+   `ForceReplace` case and the `Received file names` tests. The latter reject
+   rooted paths and directory components before acknowledging file metadata.
+3. **Hash/length verification and partial-file cleanup** — covered by receiver
+   tests for preserving an existing destination when verification fails,
+   deleting partial files on timeout, and atomically replacing an existing
+   file after verification. Recovery tests assert received bytes, final length,
+   and SHA256.
+
+**Latest regression validation (2026-12-01, Windows):** The unfiltered Pester
+6.2.0 run on PowerShell 7.7.0 completed with **120 passed, 0 failed, 5 skipped**
+and process exit code **0**. The five skips are Linux-only xclip tests and
+explicitly opt-in native Linux clipboard tests; this run validates the simulated
+transport matrix, not native clipboard or RDP behavior. The most recent
+coverage invocation was:
+
+```powershell
+pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -OutputDirectory .\TestResults\phase2-final
+```
 
 ## Rollout sequence
 1. Implement and ship Phase 1 first (low compatibility risk).
@@ -161,6 +185,6 @@ Phase completion requires:
 5. Replay window bounds and nonce persistence strategy across process restarts.
 
 ## Related architectural decisions
-- [0014: Enforce fail-closed protocol validation guardrails](../decisions/0014-enforce-fail-closed-protocol-validation-guardrails.md)
-- [0015: Use monotonic UUIDv7 message IDs](../decisions/0015-use-monotonic-uuidv7-message-ids.md)
-- [0016: Add optional `-AuthKey` authenticated protocol mode](../decisions/0016-add-optional-authkey-authentication-mode.md)
+- [0014: Enforce fail-closed protocol validation guardrails](../../decisions/0014-enforce-fail-closed-protocol-validation-guardrails.md)
+- [0015: Use monotonic UUIDv7 message IDs](../../decisions/0015-use-monotonic-uuidv7-message-ids.md)
+- [0016: Add optional `-AuthKey` authenticated protocol mode](../../decisions/0016-add-optional-authkey-authentication-mode.md)

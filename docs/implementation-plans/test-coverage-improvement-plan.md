@@ -3,8 +3,8 @@
 ## Purpose
 Close behavior and assertion gaps identified from coverage and source inspection.
 The original 2026-11-23 baseline was **905/1428 lines (63.4%)**. Phase 1 measured
-**1087/1436 lines (75.7%)**; the first Phase 2 batch now measures
-**1102/1436 lines (76.7%)**. Coverage guides
+**1087/1436 lines (75.7%)**; completed Phase 2 now measures
+**1142/1436 lines (79.5%)**. Coverage guides
 test selection; a high percentage alone does not establish protocol correctness.
 
 ## Scope
@@ -31,8 +31,8 @@ to obtain a passing run.
    Script-level initialization may therefore appear uncovered. Do not remove
    these files from the denominator just to improve the percentage.
 4. **Different units:** JaCoCo reports line/instruction counts; Pester's console
-   summary uses commands. The latest run has **1372/1858 covered commands
-   (73.84%)**, including **486 missed-command CSV records**. CSV commands may
+   summary uses commands. The latest run has **1432/1858 covered commands
+   (77.07%)**, including **426 missed-command CSV records**. CSV commands may
    contain embedded newlines; physical CSV line counts are not command counts.
 5. **No branch measurement:** This XML contains no branch counters. The absence
    of counters means branch coverage is unavailable, not zero or complete.
@@ -42,38 +42,38 @@ to obtain a passing run.
    results as if they were identical full-suite baselines.
 
 ## Current evidence and status
-Reviewed on **2026-11-24**. The latest retained module reports are:
-- [JaCoCo coverage](../../TestResults/phase2-auth/coverage.xml).
-- [Missed commands](../../TestResults/phase2-auth/missed-commands.csv).
-- [NUnit3 results](../../TestResults/phase2-auth/test-results.xml).
+Reviewed on **2026-12-01**. The latest retained module reports are:
+- [JaCoCo coverage](../../TestResults/phase2-final/coverage.xml).
+- [Missed commands](../../TestResults/phase2-final/missed-commands.csv).
+- [NUnit3 results](../../TestResults/phase2-final/test-results.xml).
 
 These are ignored, replaceable local artifacts, not committed release evidence.
 The full run used **PowerShell 7.7.0 on Windows / Pester 6.2.0**, without filters
-or native-clipboard opt-in.
-The module run spans **2026-11-24 08:32:40Z to 08:37:37Z** and contains
-**105 cases: 100 passed, 0 failed, 5 skipped**. The runner's recorded process exit
-code was **0**. Source state was commit `ff656bd` plus the uncommitted Phase 2
-test changes; no production source changed in this batch.
-The 18 selected auth/discovery/sender cases also passed on both PowerShell 7
-and Windows PowerShell 5.1, with exit code 0. The runner's five regression
-tests passed separately during its implementation and were not rerun here.
+or native-clipboard opt-in. It spans **2026-12-02 03:09:02Z to 03:14:12Z**
+(2026-12-01 19:09:02 to 19:14:12 local) and contains
+**125 cases: 120 passed, 0 failed, 5 skipped**. The runner's recorded process
+exit code was **0**. Source state was commit `8f7b07e` plus the uncommitted
+Phase 2 tests; no production source changed in Phase 2. All **69 selected
+Phase 2/helper/receiver/sender tests** also passed on Windows PowerShell 5.1.
+The five runner regression tests passed separately during runner implementation
+and were not rerun in this phase.
 
 | Module source | Covered / total lines | Coverage |
 | --- | ---: | ---: |
-| `Public/Receive-KlipAround.ps1` | 246/351 | 70.1% |
-| `Private/KlipAroundProtocol.ps1` | 296/368 | 80.4% |
-| `Public/Send-KlipAround.ps1` | 276/331 | 83.4% |
+| `Public/Receive-KlipAround.ps1` | 271/351 | 77.2% |
+| `Private/KlipAroundProtocol.ps1` | 305/368 | 82.9% |
+| `Public/Send-KlipAround.ps1` | 282/331 | 85.2% |
 | `Private/Clipboard.ps1` | 48/95 | 50.5% |
 | `Public/Test-KlipAroundPerformance.ps1` | 122/153 | 79.7% |
 | `KlipAround.psm1` | 0/12 | 0.0% |
 | `Public/New-KlipAroundBootstrap.ps1` | 59/66 | 89.4% |
 | `Private/Hashing.ps1` | 28/32 | 87.5% |
 | `Public/Test-KlipAroundTransport.ps1` | 27/28 | 96.4% |
-| **Total** | **1102/1436** | **76.7%** |
+| **Total** | **1142/1436** | **79.5%** |
 
 The five skips are two Linux-only stalled-xclip cases and three opt-in native
 Linux display/clipboard cases. Do not count them as passes or assume Windows
-results establish Linux/RDP behavior. The NUnit root says `Skipped` despite 100
+results establish Linux/RDP behavior. The NUnit root says `Skipped` despite 120
 passed cases; interpret case counts and failure records alongside the runner
 exit code, rather than treating that label as "nothing ran."
 
@@ -84,9 +84,9 @@ Do not recreate the legacy report as a prerequisite for further test work.
 | Phase | Current status |
 | --- | --- |
 | 1 | Delivered and validated; residual assertions explicitly carried into Phase 2. |
-| 2 | In progress: auth assertions and sender-test tag separation delivered; receiver recovery and helper work remain. |
-| 3 | Runner, usage documentation, and runner tests implemented; evidence procedure below applies now. |
-| 4 | Classification refined below; platform validation and final disposition remain pending. |
+| 2 | Completed and validated on Windows PowerShell 7 and 5.1; Linux/native clipboard validation remains a Phase 4 platform item. |
+| 3 | Completed; runner, usage documentation, runner regression tests, and evidence procedure are in place. |
+| 4 | In progress; residual classifications are drafted, with supported-platform validation and final disposition still pending. |
 
 ## Coverage goals
 1. Every auth-enforcement throw path (nonce validation, mixed-mode, rebinding) has a direct
@@ -110,10 +110,13 @@ Do not recreate the legacy report as a prerequisite for further test work.
   Restore changed environment variables and dispose streams/processes in cleanup.
   Native integration requires separate consent and dedicated endpoints; mocked
   clipboard transport is not equivalent evidence.
-- **Order:** Phase 3 tooling is already available. Work through Phase 2 in risk
-  order; its groups can be implemented independently when fixtures permit.
-  Re-run the unfiltered suite and coverage after Phase 2, then finalize Phase 4
-  classifications. No tooling or final-classification work blocks starting Phase 2.
+- **Order:** Phases 1 and 2 are complete, and Phase 3's runner is available.
+  Use it to gather unfiltered full-suite evidence on Windows PowerShell 5.1,
+  PowerShell 7 on Windows, and PowerShell 7 on Linux. Then inspect the missed
+  commands and close Phase 4 by mapping material gaps to focused assertions,
+  platform evidence, measurement limitations, or explicit deferrals. Keep
+  native clipboard/RDP checks opt-in and separate from simulated transport
+  results; do not claim those platforms validated without their evidence.
 
 ## Change plan
 
@@ -192,70 +195,57 @@ review below distinguishes delivery from remaining assertions.
 - Full Pester suite after Phase 1: **92 passed, 0 failed, 5 skipped** (previously 77 passed).
 
 ### Phase 2 — Remaining protocol assertions and focused unit tests
-**Status:** 🟨 In progress (2026-11-24); auth kickoff validated.
+**Status:** ✅ Completed and validated (2026-12-01).
 
 **Goal:** Prioritize remaining receiver/auth contracts over inexpensive
 percentage gains. Extend existing tests where practical; do not multiply every
 case across the whole transfer matrix.
 
-1. **Complete auth-enforcement assertions (first priority)**
-   - Sender: absent `AuthSenderNonce` in HELLO_ACK, complementing the existing
-     wrong-value case.
-   - Receiver: missing and incorrect `AuthReceiverNonce` after a valid HELLO;
-     use the correct bound sender nonce so the intended validation is reached.
-   - Authenticated HELLO: distinguish omitted `AuthRequired` from explicit
-     `false`. The kickoff preserves existing acceptance of omission when
-     signature/nonces are valid, while explicit `false` still rejects in
-     authenticated mode. Authentication remains opt-in under
+1. **Auth-enforcement assertions (completed)**
+   - Sender tests cover absent and wrong `AuthSenderNonce` in HELLO_ACK.
+   - Receiver tests cover missing and changed `AuthReceiverNonce` after a valid
+     HELLO, using the bound sender nonce so the intended validation is reached.
+   - Authenticated HELLO tests distinguish omitted `AuthRequired` from explicit
+     `false`. Existing acceptance of omission with valid signature/nonces is
+     preserved, while explicit `false` still rejects in authenticated mode.
+     Authentication remains opt-in under
      [MADR 0017](../decisions/0017-decline-auth-required-by-default-evolution.md).
      That decision does not itself specify the omitted-field rule; no new
      wire-policy tightening is introduced by this test-improvement batch.
-   - Session-less auth discovery: unsigned/invalidly signed HELLO followed by a
-     valid signed HELLO, then verify the bound session and echoed nonce context.
-     Capture and assert the existing malformed-discovery warning separately.
-   - In `Wait-KlipAroundMessage`, feed malformed/invalidly signed envelopes
-     before a valid message. Assert warning throttling and eventual acceptance
-     with deterministic polling mocks, rather than suppressing warnings.
+   - Session-less auth discovery tests reject unsigned/invalidly signed HELLO
+     before a valid signed HELLO and verify bound session/nonce context. The
+     malformed-discovery warning is asserted separately.
+   - `Wait-KlipAroundMessage` tests verify malformed/invalidly signed warning
+     throttling and eventual acceptance using deterministic polling mocks.
 
-2. **Receiver ordering, corruption recovery, and metadata guardrails**
-   - Deliver a valid burst in reverse order to exercise sorting.
-   - Deliver a sequence gap, then the missing block; assert exact
-     `AckNextSeq`/`MissingSeqs`, ordered output bytes, final length/hash, and no
-     duplicate writes when an already-buffered block is repeated.
-   - Corrupt one block checksum and retransmit it correctly. Assert a selective
-     rejection followed by successful completion; helper-only throws do not
-     establish receiver recovery.
-   - Use a small metadata rejection table for invalid file index/negative
-     length, HELLO/FILE_META block-size mismatch, and inconsistent total blocks.
-     Assert no FILE_META_ACK or destination replacement on rejection.
+2. **Receiver ordering, corruption recovery, and metadata guardrails
+   (completed)**
+   - Reverse-order, gap/duplicate, and corrupt-then-retransmit scenarios all
+     verify output ordering/integrity and exact ACK/SREJ progress through a full
+     mocked transfer.
+   - Six metadata rejection cases assert no FILE_META_ACK or destination
+     replacement; they cover invalid index, negative length, invalid/mismatched
+     block size, zero blocks, and inconsistent total-block count.
 
-3. **Real publish and wire-round-trip auth behavior**
-   - Call `Publish-KlipAroundMessage` with only the clipboard primitive mocked;
-     it remains **0/6 measured lines** because current state-machine tests mock
-     publication entirely.
-   - Parse the captured envelope and verify its HMAC with the configured key;
-     verify that unauthenticated publication has no auth metadata.
-   - Extend existing canonicalization regressions to verify after envelope
-     serialization/parsing, not only against the original object. Cover null
-     fields and empty/singleton/multiple block collections without collapsing
-     array shape. Keep the existing deterministic timestamp regression.
+3. **Real publish and wire-round-trip auth behavior (completed)**
+   - `Publish-KlipAroundMessage` is now covered **6/6 measured lines** by the
+     authenticated/unauthenticated tests with only clipboard writes mocked.
+   - Captured envelopes parse successfully; authenticated signatures verify,
+     unauthenticated messages omit Auth metadata, and null fields plus empty,
+     singleton, and multiple block collections preserve signed array shape.
+     The existing deterministic timestamp regression remains in place.
 
-4. **ACK invariants and bounded replay history**
-   - Extend the existing out-of-bounds ACK case with wrong file/total-block
-     context, regressing progress, and missing sequences outside valid bounds.
-     Assert no premature EOF/FIN after a rejected ACK.
-   - Configure a small supported auth-digest history limit and accept enough
-     signed messages to trigger eviction. Assert the bound and oldest removal
-     from both set and queue while retained digests remain replay-rejected.
-     Keep this independent of monotonic-ID filtering so rejection is attributed
-     to the correct mechanism.
+4. **ACK invariants and bounded replay history (completed)**
+   - Five invalid ACK cases cover file/total-block context, regressing
+     progress, and missing sequences below/above valid bounds; none publishes
+     FILE_EOF or FIN.
+   - A small digest-history bound verifies set/queue eviction and retained
+     digest replay rejection independently of monotonic-ID filtering.
 
-5. **Nonce contract (lower priority, not a 0%-coverage gap)**
-   - `New-KlipAroundAuthNonce` now has **5/5 measured lines** through in-process
-     auth tests. Add a focused decoding/length assertion for a non-default
-     supported size if the generation contract needs a direct regression.
-     Do not treat random uniqueness sampling or framework `ValidateRange`
-     behavior as a substitute for meaningful protocol tests.
+5. **Nonce contract (completed; not a 0%-coverage gap)**
+   - `New-KlipAroundAuthNonce` has **5/5 measured lines** and a focused
+     assertion that a non-default 32-byte nonce decodes to 32 bytes. No
+     probabilistic uniqueness sampling or framework-only range test was added.
 
 **Test organization**
 - **Completed in the kickoff:** mocked sender tests now have their own
@@ -291,20 +281,50 @@ case across the whole transfer matrix.
 - Full coverage validation: **100/0/5**, exit **0**, **1102/1436 lines (76.7%)**;
   instruction/command coverage **1372/1858 (73.84%)**, **486** missed commands.
   An interrupted first attempt was discarded and rerun to completion.
-- Remaining: receiver ordering/corruption/metadata cases (item 2), direct
-  publishing and wire-round-trip tests (item 3), ACK/replay bounds (item 4),
-  and any justified focused nonce-contract test (item 5).
+- **Receiver recovery (item 2):** reverse-order sorting, a sequence gap with
+  duplicate buffered blocks, and checksum corruption followed by retransmission
+  each complete a real mocked-protocol transfer. Tests assert exact ACK watermarks
+  and missing sequences, destination bytes/hash, EOF/FIN acknowledgments, and
+  cleanup. Six invalid metadata cases assert rejection before FILE_META_ACK and
+  preserve any existing destination file.
+- **Publishing and wire round trips (item 3):** authenticated and unauthenticated
+  `Publish-KlipAroundMessage` paths parse back from the captured envelope; the
+  signed form verifies against the configured key and the unsigned form omits
+  Auth. Null payload fields and empty/singleton/multiple generic block collections
+  preserve signature validity and array shape after serialization.
+- **ACK/replay bounds (item 4):** five invalid sender ACK cases cover file index,
+  total blocks, regressing watermark, and missing sequence values below/above
+  valid bounds; assertions ensure no FILE_EOF or FIN is published. A bounded
+  authentication-digest history test independently exercises eviction and
+  retained-digest replay rejection without a message watermark.
+- **Nonce contract (item 5):** a 32-byte decoded nonce is asserted directly.
+  No probabilistic uniqueness test was added.
+- Final validation: **120 passed / 0 failed / 5 skipped**, exit code **0**;
+  line coverage **1142/1436 (79.5%)**, command/instruction coverage
+  **1432/1858 (77.07%)**, **426** missed-command records. The five skips are
+  the two Linux-only stalled-xclip tests and three opt-in native Linux clipboard
+  tests listed above.
+- The focused Phase 2/helper/receiver/sender set passed **69/0/0** on Windows
+  PowerShell 5.1. PSScriptAnalyzer error-level checks and `git diff --check`
+  passed. The first targeted receiver run exposed shared `TestDrive` paths;
+  per-case destination isolation fixed the test fixture, and all receiver cases
+  then passed on both Windows runtimes. No production fix or auth-policy change
+  was required.
 
 **Phase 2 exit criteria**
-- Listed protocol cases assert externally observable rejection, recovery, or
-  bounded state, rather than merely executing the lines.
-- Real publication and receiver sorting/recovery are measured in-process.
-- Any newly exposed defect has a focused regression and documented disposition.
-- Targeted tests and the unfiltered module suite pass with exit code 0; record
-  skips and per-file coverage changes using Phase 3's procedure.
+- **Met:** planned auth, ACK, replay, receiver recovery/metadata, publication,
+  serialization, and nonce cases have focused assertions.
+- **Met:** real publication and receiver ordering/recovery execute in-process;
+  clipboard calls alone are mocked.
+- **Met:** no new production defect was exposed; optional AuthKey behavior
+  remains unchanged under MADR 0017.
+- **Met:** focused Phase 2 tests and unfiltered full suite pass on Windows,
+  with exit codes and skips recorded above. Linux-specific integration remains
+  explicitly pending Phase 4 and is not represented as a Phase 2 failure.
 
 ### Phase 3 — Reproducible coverage runner and evidence
-**Status:** ✅ Runner implemented; evidence summary updated (2026-11-24).
+**Status:** ✅ Completed (2026-12-01); runner, usage guidance, runner tests, and
+the current evidence summary are in place.
 
 **Goal:** Make the coverage metric stable and honest.
 
@@ -317,10 +337,10 @@ pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
 
 Default outputs are the three report names under `TestResults`. Preserve
 comparison runs with `-OutputDirectory` rather than overwriting evidence;
-the current evidence links above point to the separate `phase2-auth` run:
+the current evidence links above point to the separate `phase2-final` run:
 
 ```powershell
-pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -OutputDirectory .\TestResults\phase2-auth
+pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -OutputDirectory .\TestResults\phase2-final
 ```
 
 The runner fails on test/discovery failure, no runnable tests, or absent
@@ -347,8 +367,8 @@ baselines are understood.
    each completed phase. A filtered success is not a full-suite result.
 2. Record PowerShell/Pester versions, operating system, commit plus dirty-tree
    state, exact command/filters, native-clipboard opt-in state, and exit code.
-   The Phase 1 baseline predates its commit; the Phase 2 kickoff baseline is
-   `ff656bd` plus uncommitted tests. Do not attribute either solely to a commit.
+   The Phase 1 baseline predates its commit; the Phase 2 baseline is `8f7b07e`
+   plus uncommitted tests. Do not attribute either solely to a commit.
 3. Record per-case pass/fail/skip counts and reasons, plus JaCoCo totals and
    per-file changes. Update this document's current evidence summary.
 4. Run the separate runner regression suite after runner changes, using the
@@ -360,15 +380,31 @@ baselines are understood.
    on Windows; a focused Windows PowerShell 5.1 smoke test is not a full baseline.
 
 ### Phase 4 — Classify residual gaps, do not blanket-waive them
-**Status:** 🟨 Classification drafted; platform evidence and final review pending.
+**Status:** 🟨 In progress; classification is drafted, but supported-platform
+evidence and final residual-gap review remain pending.
 
-**Goal:** Distinguish missing assertions, tracer limitations, platform coverage,
-and deliberately deferred native checks. Reassess after Phase 2.
+**Goal:** With Phase 2 complete, distinguish missing assertions, tracer
+limitations, platform coverage, and deliberately deferred native checks.
+
+**Remaining actions**
+1. Run the unfiltered test suite on Windows PowerShell 5.1, PowerShell 7 on
+   Windows, and PowerShell 7 on Linux. Record runtime/Pester versions, skips,
+   and exit codes separately; focused tests are not a substitute for a full
+   platform run.
+2. Review the current missed-command report alongside source and assertions.
+   For each material region, add a focused test only when the behavior is
+   currently unasserted; otherwise record the measurement limitation or
+   evidence that supports its disposition.
+3. Keep Linux xclip and native clipboard/RDP results distinct. Run native
+   clipboard checks only with explicit consent and dedicated test endpoints;
+   simulated clipboard transport does not satisfy this action.
+4. Update the evidence summary and disposition table, then record final
+   outstanding risks and any explicitly accepted deferrals.
 
 | Area | Disposition / next evidence |
 | --- | --- |
-| Receiver ordering, ACK validation, replay bounds | Actionable remaining Phase 2 tests; not accepted gaps. |
-| Auth enforcement/discovery | Kickoff assertions added; preserve opt-in authentication and retain full authenticated transfer regressions. |
+| Receiver ordering, ACK validation, replay bounds | Phase 2 mocked protocol coverage added; platform integration evidence remains separate. |
+| Auth enforcement/discovery | Phase 2 assertions and full authenticated transfer regressions passed; preserve opt-in authentication. |
 | Module import-time lines | Instrumentation limitation; existing import tests still matter. |
 | Transfer runspaces and benchmark jobs | Measurement limitation, not permission to omit behavioral assertions. |
 | Clipboard wrapper functions | Unit-test routing, missing commands, empty reads, and error propagation with native commands mocked; do not require real clipboard access for these checks. |
@@ -382,17 +418,21 @@ platform test, a measurement limitation, or an explicit deferral. Native tests
 must never be enabled automatically in a shared environment.
 
 ## Expected outcome
-- Auth-enforcement and receiver recovery contracts gain direct positive/negative
-  assertions without sacrificing end-to-end transfer coverage.
+- Auth-enforcement and receiver recovery contracts now have direct
+  positive/negative assertions without sacrificing end-to-end transfer coverage.
 - Material uncovered regions have a documented disposition.
 - Coverage changes are measured honestly: Phase 1 was 75.7%; the Phase 2
-  kickoff is 76.7%, with the production line denominator unchanged.
+  kickoff was 76.7%; completed Phase 2 is 79.5%, with the production line
+  denominator unchanged.
   The earlier roughly-85% forecast was not supported by a line-by-line estimate
   and is withdrawn; behavioral exit criteria govern completion.
 
 ## Validation
 - Full Pester suite green after each phase, with the recorded process exit code.
-- Re-run coverage after Phase 2 and update current metrics and gap dispositions.
+- Phase 2's unfiltered coverage rerun and current metrics are recorded above.
+- Before Phase 4 sign-off, complete the full supported-platform test runs and
+  update residual-gap dispositions; do not infer platform coverage from the
+  Windows run.
 - Plan-only revisions do not imply a fresh test execution.
 
 ## Status log
@@ -412,3 +452,10 @@ must never be enabled automatically in a shared environment.
   are no longer matrix-tagged. MADR 0017 remains in force with no production
   authentication-policy changes. Full suite **100/0/5**, line coverage
   **76.7%**, focused tests **18/0/0** on PowerShell 7 and Windows PowerShell 5.1.
+- 2026-12-01: Completed remaining Phase 2 receiver recovery/metadata,
+  publication/wire-round-trip, ACK/replay, and nonce-contract cases. Full suite
+  **120/0/5**, exit **0**, line coverage **79.5%**, command coverage **77.07%**.
+  Focused Phase 2 tests **69/0/0** on Windows PowerShell 5.1; analyzer errors
+  and whitespace checks **0**. No production changes; MADR 0017 preserved.
+  Phase 3 is complete; Phase 4 remains open for full supported-platform runs
+  and final residual-gap disposition.

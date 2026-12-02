@@ -113,6 +113,45 @@ Describe 'KlipAround envelope and block helpers' {
             (Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'wrong-secret') | Should -BeFalse
         }
 
+        It 'generates a Base64 nonce containing the requested non-default byte length' {
+            $nonce = New-KlipAroundAuthNonce -ByteLength 32
+
+            [Convert]::FromBase64String($nonce).Length | Should -Be 32
+        }
+
+        It 'publishes a parseable envelope with authentication <Authenticated>' -TestCases @(
+            @{ Authenticated = $false }
+            @{ Authenticated = $true }
+        ) {
+            param($Authenticated)
+            $message = New-KlipAroundMessage -SessionId 'publish' -Role Sender -MessageType HELLO -Payload @{
+                FileCount = 0; AuthSenderNonce = 'sender-nonce'
+            }
+            $script:publishedEnvelope = $null
+            Mock Set-KlipAroundClipboardText {
+                param($Text)
+                $script:publishedEnvelope = $Text
+            }
+            $publishParameters = @{ Message = $message; TimeoutSeconds = 3 }
+            if ($Authenticated) { $publishParameters.AuthKey = 'shared-secret' }
+
+            $published = Publish-KlipAroundMessage @publishParameters
+            $parsed = ConvertFrom-KlipAroundEnvelope -Text $script:publishedEnvelope
+
+            $published.MessageId | Should -Be $message.MessageId
+            $parsed.MessageId | Should -Be $message.MessageId
+            $parsed.SessionId | Should -Be 'publish'
+            $parsed.MessageType | Should -Be 'HELLO'
+            if ($Authenticated) {
+                (Test-KlipAroundMessageAuthSignature -Message $parsed -AuthKey 'shared-secret') | Should -BeTrue
+                (Test-KlipAroundMessageAuthSignature -Message $parsed -AuthKey 'wrong-secret') | Should -BeFalse
+            }
+            else {
+                $parsed.Payload.PSObject.Properties.Name | Should -Not -Contain 'Auth'
+            }
+            Should -Invoke Set-KlipAroundClipboardText -Times 1 -Exactly -ParameterFilter { $TimeoutMilliseconds -eq 3000 }
+        }
+
         It 'supports authenticated payload canonicalization when payload fields contain null values' {
             $message = New-KlipAroundMessage -SessionId 'auth-null' -Role Sender -MessageType FILE_META -Payload @{
                 FileIndex       = 0
@@ -126,12 +165,23 @@ Describe 'KlipAround envelope and block helpers' {
 
             { Set-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret' } | Should -Not -Throw
             (Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret') | Should -BeTrue
+
+            $parsed = ConvertFrom-KlipAroundEnvelope -Text (ConvertTo-KlipAroundEnvelope -Message $message)
+            $parsed.Payload.PSObject.Properties.Name | Should -Contain 'OptionalField'
+            $parsed.Payload.OptionalField | Should -BeNullOrEmpty
+            (Test-KlipAroundMessageAuthSignature -Message $parsed -AuthKey 'shared-secret') | Should -BeTrue
         }
 
-        It 'supports authenticated payload canonicalization for generic enumerable block payloads' {
+        It 'round-trips authenticated generic enumerable payloads with <BlockCount> blocks' -TestCases @(
+            @{ BlockCount = 0 }
+            @{ BlockCount = 1 }
+            @{ BlockCount = 2 }
+        ) {
+            param($BlockCount)
             $blocks = [System.Collections.Generic.List[hashtable]]::new()
-            [void]$blocks.Add([ordered]@{ Seq = 0; Data = 'AAA=' })
-            [void]$blocks.Add([ordered]@{ Seq = 1; Data = 'BBB=' })
+            for ($i = 0; $i -lt $BlockCount; $i++) {
+                [void]$blocks.Add((New-KlipAroundDataBlock -Sequence $i -Bytes ([byte[]]@(1, 2, 3)) -ChecksumAlgorithm SHA256))
+            }
             $message = New-KlipAroundMessage -SessionId 'auth-enum' -Role Sender -MessageType DATA_BURST -Payload @{
                 FileIndex       = 0
                 StartSeq        = 0
@@ -141,6 +191,14 @@ Describe 'KlipAround envelope and block helpers' {
 
             { Set-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret' } | Should -Not -Throw
             (Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret') | Should -BeTrue
+
+            $parsed = ConvertFrom-KlipAroundEnvelope -Text (ConvertTo-KlipAroundEnvelope -Message $message)
+            ($parsed.Payload.Blocks -is [array]) | Should -BeTrue
+            $parsed.Payload.Blocks.Count | Should -Be $BlockCount
+            for ($i = 0; $i -lt $BlockCount; $i++) {
+                $parsed.Payload.Blocks[$i].Seq | Should -Be $i
+            }
+            (Test-KlipAroundMessageAuthSignature -Message $parsed -AuthKey 'shared-secret') | Should -BeTrue
         }
 
         It 'keeps auth signatures valid when timestamps have trailing-zero ticks after round-trip parsing' {
@@ -280,6 +338,55 @@ Describe 'KlipAround envelope and block helpers' {
 
             $received = Wait-KlipAroundMessage -SessionId 'auth-replay' -ExpectedRole Sender -ExpectedMessageType HELLO -TimeoutSeconds 1 -AuthKey 'shared-secret' -RequireAuthentication -SeenAuthDigests $seenAuthDigests -SeenAuthDigestOrder $seenAuthDigestOrder
             $received.MessageId | Should -Be $accepted.MessageId
+        }
+
+        It 'evicts old authentication digests while rejecting retained replays without a message watermark' {
+            $messages = @(for ($i = 0; $i -lt 4; $i++) {
+                $message = New-KlipAroundMessage -SessionId 'bounded-auth' -Role Sender -MessageType HELLO -Payload @{
+                    AuthRequired = $true; AuthSenderNonce = 'sender-nonce'
+                }
+                Set-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret'
+                $message
+            })
+            $digests = @($messages | ForEach-Object { Get-KlipAroundAuthSignature -Message $_ })
+            $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+            $order = [System.Collections.Generic.Queue[string]]::new()
+            $script:boundedAuthFrames = [System.Collections.Generic.Queue[string]]::new()
+            Mock New-KlipAroundClipboardListener { $null }
+            Mock Start-Sleep { }
+            Mock Get-KlipAroundClipboardText { $script:boundedAuthFrames.Dequeue() }
+            Mock Write-Debug { }
+            $waitParameters = @{
+                SessionId = 'bounded-auth'; ExpectedRole = 'Sender'; ExpectedMessageType = 'HELLO'
+                TimeoutSeconds = 5; AuthKey = 'shared-secret'; RequireAuthentication = $true
+                SeenAuthDigests = $seen; SeenAuthDigestOrder = $order; SeenAuthDigestsMaxCount = 2
+            }
+
+            for ($i = 0; $i -lt 3; $i++) {
+                $script:boundedAuthFrames.Enqueue((ConvertTo-KlipAroundEnvelope -Message $messages[$i]))
+                $received = Wait-KlipAroundMessage @waitParameters
+                $received.MessageId | Should -Be $messages[$i].MessageId
+                $seen.Count | Should -BeLessOrEqual 2
+                $order.Count | Should -BeLessOrEqual 2
+            }
+            $seen.Count | Should -Be 2
+            $seen.Contains($digests[0]) | Should -BeFalse
+            $seen.Contains($digests[1]) | Should -BeTrue
+            $seen.Contains($digests[2]) | Should -BeTrue
+            @($order.ToArray()) | Should -Be @($digests[1], $digests[2])
+
+            $script:boundedAuthFrames.Enqueue((ConvertTo-KlipAroundEnvelope -Message $messages[2]))
+            $script:boundedAuthFrames.Enqueue((ConvertTo-KlipAroundEnvelope -Message $messages[3]))
+            $received = Wait-KlipAroundMessage @waitParameters -Debug
+
+            $received.MessageId | Should -Be $messages[3].MessageId
+            $seen.Count | Should -Be 2
+            $seen.Contains($digests[1]) | Should -BeFalse
+            $seen.Contains($digests[2]) | Should -BeTrue
+            $seen.Contains($digests[3]) | Should -BeTrue
+            @($order.ToArray()) | Should -Be @($digests[2], $digests[3])
+            Should -Invoke Get-KlipAroundClipboardText -Times 5 -Exactly
+            Should -Invoke Write-Debug -Times 1 -Exactly -ParameterFilter { $Message -like '*replayed authentication digest*' }
         }
 
         It 'ignores sent and previously seen message IDs' {
@@ -880,6 +987,144 @@ Describe 'Received file names' {
     }
 }
 
+Describe 'Receiver recovery and metadata' {
+    InModuleScope KlipAround {
+        BeforeEach {
+            $script:receiverDestination = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            [void](New-Item -ItemType Directory -Path $script:receiverDestination)
+            $script:receiverFrames = [System.Collections.Generic.Queue[hashtable]]::new()
+            $script:receiverPublished = [System.Collections.Generic.List[hashtable]]::new()
+            Mock Wait-KlipAroundMessage {
+                if ($script:receiverFrames.Count -gt 0) {
+                    $message = $script:receiverFrames.Dequeue()
+                    if ($ExpectedMessageType -notcontains $message.MessageType) {
+                        throw "Unexpected fixture message '$($message.MessageType)' while waiting for '$ExpectedMessageType'."
+                    }
+                    return ConvertFrom-KlipAroundEnvelope -Text (ConvertTo-KlipAroundEnvelope -Message $message)
+                }
+                if ($DisableClipboardListener) {
+                    Start-Sleep -Seconds 3
+                    throw 'Timed out waiting for message types during FIN grace.'
+                }
+                throw 'Receiver fixture exhausted before transfer completion.'
+            }
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:receiverPublished.Add($Message)
+                return $Message
+            }
+        }
+
+        It 'reassembles and verifies a complete transfer with <Scenario>' -TestCases @(
+            @{ Scenario = 'reverse-ordered blocks' }
+            @{ Scenario = 'a gap and duplicate blocks' }
+            @{ Scenario = 'checksum corruption and retransmission' }
+        ) {
+            param($Scenario)
+            $bytes = New-Object byte[] 8292
+            for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = $i % 251 }
+            $source = Join-Path $script:receiverDestination 'source.bin'
+            [IO.File]::WriteAllBytes($source, $bytes)
+            $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+            $blocks = @(
+                (New-KlipAroundDataBlock -Sequence 0 -Bytes ([byte[]]$bytes[0..4095]) -ChecksumAlgorithm CRC32C)
+                (New-KlipAroundDataBlock -Sequence 1 -Bytes ([byte[]]$bytes[4096..8191]) -ChecksumAlgorithm CRC32C)
+                (New-KlipAroundDataBlock -Sequence 2 -Bytes ([byte[]]$bytes[8192..8291]) -ChecksumAlgorithm CRC32C)
+            )
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'receiver-recovery' -Role Sender -MessageType HELLO -Payload @{
+                FileCount = 1; BlockSize = 4096; WindowSize = 3
+            }))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'receiver-recovery' -Role Sender -MessageType FILE_META -Payload @{
+                FileIndex = 0; Name = 'recovered.bin'; Length = $bytes.Length
+                Sha256 = $hash; BlockSize = 4096; TotalBlocks = 3; BlockChecksumAlgorithm = 'CRC32C'
+            }))
+            $bursts = [System.Collections.Generic.List[object[]]]::new()
+            $expectedAcks = @(@{ Next = 3; Missing = @() })
+            switch ($Scenario) {
+                'reverse-ordered blocks' { $bursts.Add(@($blocks[2], $blocks[1], $blocks[0])) }
+                'a gap and duplicate blocks' {
+                    $bursts.Add(@($blocks[2]))
+                    $bursts.Add(@($blocks[0], $blocks[2]))
+                    $bursts.Add(@($blocks[0], $blocks[1]))
+                    $expectedAcks = @(
+                        @{ Next = 0; Missing = @(0, 1) }
+                        @{ Next = 1; Missing = @(1) }
+                        @{ Next = 3; Missing = @() }
+                    )
+                }
+                'checksum corruption and retransmission' {
+                    $corruptBlock = $blocks[1].Clone()
+                    $corruptBlock.Checksum = 'invalid'
+                    $bursts.Add(@($blocks[0], $corruptBlock, $blocks[2]))
+                    $bursts.Add(@($blocks[1]))
+                    $expectedAcks = @(
+                        @{ Next = 1; Missing = @(1) }
+                        @{ Next = 3; Missing = @() }
+                    )
+                }
+            }
+            foreach ($burstBlocks in $bursts) {
+                $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'receiver-recovery' -Role Sender -MessageType DATA_BURST -Payload @{
+                    FileIndex = 0; Blocks = $burstBlocks
+                }))
+            }
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'receiver-recovery' -Role Sender -MessageType FILE_EOF -Payload @{ FileIndex = 0; Sha256 = $hash }))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'receiver-recovery' -Role Sender -MessageType FIN -Payload @{ FileCount = 1; AckGraceSeconds = 3 }))
+
+            $received = @(Receive-KlipAround -DestinationPath $script:receiverDestination -SessionId 'receiver-recovery' -TimeoutSeconds 1 -PassThru)
+
+            $received.Count | Should -Be 1
+            $received[0].Length | Should -Be $bytes.Length
+            [Convert]::ToBase64String([IO.File]::ReadAllBytes($received[0].FullName)) | Should -Be ([Convert]::ToBase64String($bytes))
+            (Get-FileHash -LiteralPath $received[0].FullName -Algorithm SHA256).Hash | Should -Be $hash
+            $script:receiverFrames.Count | Should -Be 0
+            $acks = @($script:receiverPublished | Where-Object MessageType -eq 'ACK_REPORT')
+            $acks.Count | Should -Be $expectedAcks.Count
+            for ($i = 0; $i -lt $acks.Count; $i++) {
+                $acks[$i].Payload.FileIndex | Should -Be 0
+                $acks[$i].Payload.TotalBlocks | Should -Be 3
+                $acks[$i].Payload.AckNextSeq | Should -Be $expectedAcks[$i].Next
+                @($acks[$i].Payload.MissingSeqs) | Should -Be @($expectedAcks[$i].Missing)
+            }
+            @($script:receiverPublished | ForEach-Object { $_.MessageType }) | Should -Be (
+                @('HELLO_ACK', 'FILE_META_ACK') + (@('ACK_REPORT') * $expectedAcks.Count) + @('FILE_EOF_ACK', 'FIN_ACK')
+            )
+            $script:receiverPublished[-1].Payload.ReceivedFiles | Should -Be 1
+            @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
+        }
+
+        It 'rejects FILE_META with <Case> without acknowledging or replacing the destination' -TestCases @(
+            @{ Case = 'an invalid file index'; Property = 'FileIndex'; Value = 1; Expected = '*Invalid FILE_META file index*' }
+            @{ Case = 'a negative length'; Property = 'Length'; Value = -1; Expected = '*Invalid FILE_META length*' }
+            @{ Case = 'an undersized block'; Property = 'BlockSize'; Value = 1024; Expected = '*Invalid FILE_META block size*' }
+            @{ Case = 'a HELLO block-size mismatch'; Property = 'BlockSize'; Value = 8192; Expected = '*does not match HELLO block size*' }
+            @{ Case = 'zero total blocks'; Property = 'TotalBlocks'; Value = 0; Expected = '*Invalid FILE_META total block count*' }
+            @{ Case = 'an inconsistent block count'; Property = 'TotalBlocks'; Value = 2; Expected = '*does not match expected*' }
+        ) {
+            param($Property, $Value, $Expected)
+            $target = Join-Path $script:receiverDestination 'metadata.bin'
+            [IO.File]::WriteAllText($target, 'original')
+            $metadata = @{
+                FileIndex = 0; Name = 'metadata.bin'; Length = 1; Sha256 = ''
+                BlockSize = 4096; TotalBlocks = 1; BlockChecksumAlgorithm = 'CRC32C'
+            }
+            $metadata[$Property] = $Value
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'invalid-metadata' -Role Sender -MessageType HELLO -Payload @{
+                FileCount = 1; BlockSize = 4096; WindowSize = 3
+            }))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'invalid-metadata' -Role Sender -MessageType FILE_META -Payload $metadata))
+
+            { Receive-KlipAround -DestinationPath $script:receiverDestination -SessionId 'invalid-metadata' -Force -TimeoutSeconds 1 } |
+                Should -Throw $Expected
+
+            [IO.File]::ReadAllText($target) | Should -Be 'original'
+            Should -Invoke Publish-KlipAroundMessage -Times 1 -Exactly -ParameterFilter { $Message.MessageType -eq 'HELLO_ACK' }
+            Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_META_ACK' }
+            @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
+        }
+    }
+}
+
 Describe 'Benchmark safety and statistics' {
     InModuleScope KlipAround {
         It 'calculates odd and even medians' {
@@ -1455,6 +1700,47 @@ Describe 'KlipAround clipboard listener' {
 
                 { Send-KlipAround -Path $path -TimeoutSeconds 1 -MaxRetries 1 } |
                     Should -Throw '*out of bounds*'
+            }
+
+            It 'rejects an ACK_REPORT with <Case> before publishing EOF or FIN' -TestCases @(
+                @{ Case = 'a wrong file index'; Expected = '*Unexpected ACK_REPORT for file index*' }
+                @{ Case = 'a wrong total block count'; Expected = '*total block count*does not match expected*' }
+                @{ Case = 'regressing progress'; Expected = '*regressed from*' }
+                @{ Case = 'a missing sequence below the watermark'; Expected = '*out-of-range missing sequences*' }
+                @{ Case = 'a missing sequence beyond the file'; Expected = '*out-of-range missing sequences*' }
+            ) {
+                param($Case, $Expected)
+                $path = Join-Path $TestDrive 'ack-invariants.bin'
+                [IO.File]::WriteAllBytes($path, (New-Object byte[] 4097))
+                $script:ackInvariantCase = $Case
+                $script:ackInvariantCount = 0
+                Mock Publish-KlipAroundMessage { param($Message) return $Message }
+                Mock Wait-KlipAroundMessage {
+                    if ($ExpectedMessageType -eq 'HELLO_ACK') {
+                        return [pscustomobject]@{ MessageType = 'HELLO_ACK'; Payload = [pscustomobject]@{ Accepted = $true } }
+                    }
+                    if ($ExpectedMessageType -eq 'FILE_META_ACK') {
+                        return [pscustomobject]@{ MessageType = 'FILE_META_ACK'; Payload = [pscustomobject]@{ FileIndex = 0 } }
+                    }
+                    if ($ExpectedMessageType -ne 'ACK_REPORT') { throw "Unexpected wait for '$ExpectedMessageType'." }
+                    $script:ackInvariantCount++
+                    $payload = @{ FileIndex = 0; TotalBlocks = 2; AckNextSeq = 1; MissingSeqs = @() }
+                    switch ($script:ackInvariantCase) {
+                        'a wrong file index' { $payload.FileIndex = 1 }
+                        'a wrong total block count' { $payload.TotalBlocks = 3 }
+                        'regressing progress' { if ($script:ackInvariantCount -gt 1) { $payload.AckNextSeq = 0 } }
+                        'a missing sequence below the watermark' { $payload.MissingSeqs = @(0) }
+                        'a missing sequence beyond the file' { $payload.MissingSeqs = @(2) }
+                    }
+                    return [pscustomobject]@{ MessageType = 'ACK_REPORT'; Payload = [pscustomobject]$payload }
+                }
+
+                { Send-KlipAround -Path $path -SessionId 'ack-invariants' -BlockSize 4096 -WindowSize 1 -TimeoutSeconds 1 } |
+                    Should -Throw $Expected
+
+                Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter {
+                    $Message.MessageType -in @('FILE_EOF', 'FIN')
+                }
             }
 
             It 'completes a mocked transfer with SREJ resend and reports results' {
