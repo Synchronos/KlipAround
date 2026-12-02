@@ -1,6 +1,7 @@
 # KlipAround Test Coverage Improvement Plan (Working Document)
 
 ## Purpose
+
 Close behavior and assertion gaps identified from coverage and source inspection.
 The original 2026-11-23 baseline was **905/1428 lines (63.4%)**. Phase 1 measured
 **1087/1436 lines (75.7%)**; completed Phase 2 now measures
@@ -8,7 +9,9 @@ The original 2026-11-23 baseline was **905/1428 lines (63.4%)**. Phase 1 measure
 test selection; a high percentage alone does not establish protocol correctness.
 
 ## Scope
+
 Files expected to change:
+
 - [Module tests](../../Tests/KlipAround.Tests.ps1) (behavioral improvements).
 - [Coverage runner](../../Build/Invoke-KlipAroundTests.ps1),
   [runner tests](../../Build/Invoke-KlipAroundTests.Tests.ps1), and
@@ -21,6 +24,7 @@ validation as a deviation. Do not weaken assertions or increase timeouts merely
 to obtain a passing run.
 
 ## Measurement caveats (read before interpreting coverage numbers)
+
 1. **Execution is not assertion:** A covered line can lack a meaningful check;
    an uncovered line can run in an uninstrumented child runspace. Inspect both
    source and tests before classifying a gap.
@@ -42,7 +46,9 @@ to obtain a passing run.
    results as if they were identical full-suite baselines.
 
 ## Current evidence and status
+
 Reviewed on **2026-12-01**. The latest retained module reports are:
+
 - [JaCoCo coverage](../../TestResults/phase2-final/coverage.xml).
 - [Missed commands](../../TestResults/phase2-final/missed-commands.csv).
 - [NUnit3 results](../../TestResults/phase2-final/test-results.xml).
@@ -89,6 +95,7 @@ Do not recreate the legacy report as a prerequisite for further test work.
 | 4 | In progress; residual classifications are drafted, with supported-platform validation and final disposition still pending. |
 
 ## Coverage goals
+
 1. Every auth-enforcement throw path (nonce validation, mixed-mode, rebinding) has a direct
    negative test.
 2. The sender retransmission/ACK state machine has in-process assertions on published message
@@ -98,6 +105,7 @@ Do not recreate the legacy report as a prerequisite for further test work.
    pending platform checks, or explicit deferrals with rationale.
 
 ## Testing strategy and execution order
+
 - **App type:** PowerShell CLI using a clipboard-based messaging protocol;
   containers and browser testing are not applicable.
 - **Reuse:** Extend the existing Pester suite and in-memory transport harness.
@@ -121,6 +129,7 @@ Do not recreate the legacy report as a prerequisite for further test work.
 ## Change plan
 
 ### Phase 1 — Untested protocol logic (high risk ÷ effort)
+
 **Status:** ✅ Delivered (2026-11-23); see residual assertions below.
 
 **Original targets:** Add in-process sender-state assertions, auth negatives,
@@ -159,7 +168,8 @@ review below distinguishes delivery from remaining assertions.
    - Single `-TestCases` table: checksum mismatch, declared-length vs actual mismatch,
      unsupported/unexpected checksum algorithm, oversize declared length.
 
-**Phase 1 acceptance review**
+#### Phase 1 acceptance review
+
 - Sender state-machine, retry, discovery, and the implemented rejection cases
   pass; the exact published message-type sequence is asserted.
 - The original "all listed throw paths" criterion was broader than the delivered
@@ -169,7 +179,8 @@ review below distinguishes delivery from remaining assertions.
   The Phase 2 kickoff below adds the nonce cases and records existing
   omitted-flag acceptance without tightening authentication policy.
 
-**Phase 1 implementation notes**
+#### Phase 1 implementation notes
+
 - Added **10 `It` definitions / 15 expanded cases**: sender state machine and
   ACK-timeout retry, three sender auth negatives, three receiver auth negatives,
   session-less discovery, and a six-case malformed-block table. The mixed-mode
@@ -183,7 +194,8 @@ review below distinguishes delivery from remaining assertions.
   expected-algorithm mismatch, missing checksum, and oversized encoded content.
   Declared-length maximum enforcement already had a separate test.
 
-**Phase 1 deviations from original plan**
+#### Phase 1 deviations from original plan
+
 - **Production fix (strict-mode safe property access):** The auth assertion scriptblocks in
   `Send-KlipAround.ps1` and `Receive-KlipAround.ps1` read `AuthSenderNonce`/`AuthReceiverNonce`
   directly; under `Set-StrictMode`, messages genuinely missing those properties threw
@@ -191,10 +203,12 @@ review below distinguishes delivery from remaining assertions.
   "missing nonce" paths unreachable. Changed to guarded `PSObject.Properties.Name` lookups so
   the documented validation errors fire. Behavior for well-formed messages is unchanged.
 
-**Phase 1 validation evidence**
+#### Phase 1 validation evidence
+
 - Full Pester suite after Phase 1: **92 passed, 0 failed, 5 skipped** (previously 77 passed).
 
 ### Phase 2 — Remaining protocol assertions and focused unit tests
+
 **Status:** ✅ Completed and validated (2026-12-01).
 
 **Goal:** Prioritize remaining receiver/auth contracts over inexpensive
@@ -247,7 +261,8 @@ case across the whole transfer matrix.
      assertion that a non-default 32-byte nonce decodes to 32 bytes. No
      probabilistic uniqueness sampling or framework-only range test was added.
 
-**Test organization**
+#### Test organization
+
 - **Completed in the kickoff:** mocked sender tests now have their own
   `Mocked sender protocol` group outside the `TransferMatrix` parent. Excluding
   the matrix no longer excludes these in-process state-machine/auth assertions.
@@ -256,7 +271,8 @@ case across the whole transfer matrix.
   parsing, and checksum helpers where those contracts are under test. Avoid
   mocks at the very boundary the test claims to validate.
 
-**Phase 2 kickoff delivery**
+#### Phase 2 kickoff delivery
+
 - Eight additional expanded cases: missing sender nonce at the sender,
   missing/changed receiver nonce after HELLO, three signed session-less
   discovery cases, and two warning-throttling/reset cases.
@@ -311,7 +327,8 @@ case across the whole transfer matrix.
   then passed on both Windows runtimes. No production fix or auth-policy change
   was required.
 
-**Phase 2 exit criteria**
+#### Phase 2 exit criteria
+
 - **Met:** planned auth, ACK, replay, receiver recovery/metadata, publication,
   serialization, and nonce cases have focused assertions.
 - **Met:** real publication and receiver ordering/recovery execute in-process;
@@ -323,6 +340,7 @@ case across the whole transfer matrix.
   explicitly pending Phase 4 and is not represented as a Phase 2 failure.
 
 ### Phase 3 — Reproducible coverage runner and evidence
+
 **Status:** ✅ Completed (2026-12-01); runner, usage guidance, runner tests, and
 the current evidence summary are in place.
 
@@ -348,7 +366,8 @@ coverage. Its displayed coverage target is informational, not an enforced gate.
 Do not add an arbitrary percentage gate until behavior gaps and platform
 baselines are understood.
 
-**Coverage runner implementation**
+#### Coverage runner implementation
+
 - Added `Build/Invoke-KlipAroundTests.ps1` using Pester 6.2.0 configuration,
   detailed console output, module-only coverage, JaCoCo XML, NUnit3 results,
   and a missed-command CSV under `TestResults` by default.
@@ -362,7 +381,8 @@ baselines are understood.
   (the latter required exposing the existing Pester installation through its
   process-local `PSModulePath`).
 
-**Evidence procedure for subsequent work**
+#### Evidence procedure for subsequent work
+
 1. Run targeted names during implementation, then the unfiltered runner for
    each completed phase. A filtered success is not a full-suite result.
 2. Record PowerShell/Pester versions, operating system, commit plus dirty-tree
@@ -380,13 +400,15 @@ baselines are understood.
    on Windows; a focused Windows PowerShell 5.1 smoke test is not a full baseline.
 
 ### Phase 4 — Classify residual gaps, do not blanket-waive them
+
 **Status:** 🟨 In progress; classification is drafted, but supported-platform
 evidence and final residual-gap review remain pending.
 
 **Goal:** With Phase 2 complete, distinguish missing assertions, tracer
 limitations, platform coverage, and deliberately deferred native checks.
 
-**Remaining actions**
+#### Remaining actions
+
 1. Run the unfiltered test suite on Windows PowerShell 5.1, PowerShell 7 on
    Windows, and PowerShell 7 on Linux. Record runtime/Pester versions, skips,
    and exit codes separately; focused tests are not a substitute for a full
@@ -418,6 +440,7 @@ platform test, a measurement limitation, or an explicit deferral. Native tests
 must never be enabled automatically in a shared environment.
 
 ## Expected outcome
+
 - Auth-enforcement and receiver recovery contracts now have direct
   positive/negative assertions without sacrificing end-to-end transfer coverage.
 - Material uncovered regions have a documented disposition.
@@ -428,6 +451,7 @@ must never be enabled automatically in a shared environment.
   and is withdrawn; behavioral exit criteria govern completion.
 
 ## Validation
+
 - Full Pester suite green after each phase, with the recorded process exit code.
 - Phase 2's unfiltered coverage rerun and current metrics are recorded above.
 - Before Phase 4 sign-off, complete the full supported-platform test runs and
@@ -436,6 +460,7 @@ must never be enabled automatically in a shared environment.
 - Plan-only revisions do not imply a fresh test execution.
 
 ## Status log
+
 - 2026-11-23: Plan created from coverage analysis of `coverage.xml`
   (905/1428 lines, 63.4%). No phases started.
 - 2026-11-23: Phase 1 delivered — 10 new definitions / 15 expanded cases
