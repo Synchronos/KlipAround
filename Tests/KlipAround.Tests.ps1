@@ -572,6 +572,20 @@ Describe 'Module import paths' {
     }
 }
 
+Describe 'File hashing' {
+    InModuleScope KlipAround {
+        It 'hashes an existing file and reports a missing file path' {
+            $path = Join-Path $TestDrive 'payload.bin'
+            [IO.File]::WriteAllBytes($path, [byte[]]@(1, 2, 3))
+
+            Get-KlipAroundSha256HexForFile -Path $path |
+                Should -Be (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            { Get-KlipAroundSha256HexForFile -Path (Join-Path $TestDrive 'missing.bin') } |
+                Should -Throw '*Cannot find path*'
+        }
+    }
+}
+
 Describe 'Offline bootstrap installer' {
     BeforeEach {
         $script:bootstrapTestRoot = Join-Path (Get-Item -LiteralPath $TestDrive).FullName ([guid]::NewGuid().ToString('N'))
@@ -684,6 +698,12 @@ Describe 'Offline bootstrap installer' {
         [IO.File]::ReadAllText($script:bootstrapPath) | Should -Be 'existing'
         New-KlipAroundBootstrap -Path $script:bootstrapPath -Force | Out-Null
         [IO.File]::ReadAllText($script:bootstrapPath) | Should -Match '\$expectedHash'
+    }
+
+    It 'rejects a bootstrap output path without a .ps1 extension' {
+        $invalidPath = Join-Path $script:bootstrapTestRoot 'install.txt'
+        { New-KlipAroundBootstrap -Path $invalidPath } | Should -Throw '*must have a .ps1 extension*'
+        Test-Path -LiteralPath $invalidPath | Should -BeFalse
     }
 
     It 'does not write into module script directories or when using WhatIf' {
@@ -1133,6 +1153,61 @@ Describe 'Benchmark safety and statistics' {
             Get-KlipAroundMedian -SortedValues @(1, 2, 3, 4, 5, 6, 7) | Should -Be 4
         }
 
+        It 'rejects unsupported block and window values before starting a benchmark' -TestCases @(
+            @{ Parameter = 'BlockSizesKB'; Value = 3; Expected = '*BlockSizesKB value*outside supported*' }
+            @{ Parameter = 'WindowSizes'; Value = 65; Expected = '*WindowSizes value*outside supported*' }
+        ) {
+            param($Parameter, $Value, $Expected)
+            $parameters = @{
+                DestinationPath = $TestDrive
+                BlockSizesKB = @(4)
+                WindowSizes = @(1)
+                Iterations = 1
+                TestFileSizeMB = 1
+                TimeoutSeconds = 10
+            }
+            $parameters[$Parameter] = @($Value)
+
+            { Test-KlipAroundPerformance @parameters } | Should -Throw $Expected
+        }
+
+        It 'reports successful transfer metrics and writes the result CSV' {
+            $script:benchmarkReceiverFolder = $null
+            $csvDirectory = Join-Path $TestDrive 'benchmark-output'
+            $csvPath = Join-Path $csvDirectory 'metrics.csv'
+            Mock Start-Job {
+                param($ArgumentList)
+                $script:benchmarkReceiverFolder = $ArgumentList[2]
+                [pscustomobject]@{ Id = 123 }
+            }
+            Mock Start-Sleep { }
+            Mock Send-KlipAround {
+                param([string]$Path)
+                $targetPath = Join-Path $script:benchmarkReceiverFolder (Split-Path -Path $Path -Leaf)
+                Copy-Item -LiteralPath $Path -Destination $targetPath
+            }
+            Mock Wait-Job { [pscustomobject]@{ Id = $Id } }
+            Mock Get-Job { [pscustomobject]@{ State = 'Completed' } }
+            Mock Receive-Job { }
+            Mock Remove-Job { }
+
+            $result = Test-KlipAroundPerformance -DestinationPath $TestDrive -BlockSizesKB 4 -WindowSizes 1 -Iterations 1 -TestFileSizeMB 1 -TimeoutSeconds 10 -OutputCsvPath $csvPath
+
+            $result.Results.Count | Should -Be 1
+            $result.Results[0].Succeeded | Should -BeTrue
+            $result.Results[0].HashMatch | Should -BeTrue
+            $result.Results[0].Error | Should -BeNullOrEmpty
+            $result.Summary[0].Successes | Should -Be 1
+            $result.Summary[0].SuccessRate | Should -Be 100
+            $result.Recommendation.BlockSizeKB | Should -Be 4
+            $csvRows = @(Import-Csv -LiteralPath $csvPath)
+            $csvRows.Count | Should -Be 1
+            Test-Path -LiteralPath $csvDirectory | Should -BeTrue
+            Test-Path -LiteralPath $result.Results[0].ReceiveFolderPath | Should -BeFalse
+            Should -Invoke Send-KlipAround -Times 1 -Exactly
+            Should -Invoke Remove-Job -Times 1 -Exactly
+        }
+
         It 'does not overwrite pre-existing files in the destination' {
             $oldRun = Join-Path $TestDrive 'B4-W1-CCRC32C-I1'
             $null = New-Item -Path $oldRun -ItemType Directory
@@ -1203,6 +1278,151 @@ Describe 'Test-KlipAroundTransport' {
             $result = Test-KlipAroundTransport -ProbeClipboardBytes 4096 -NoRestoreClipboard
             $result.Succeeded | Should -BeFalse
             $result.Message | Should -Match 'Clipboard unavailable'
+        }
+    }
+}
+
+Describe 'Clipboard command wrappers' {
+    InModuleScope KlipAround {
+        It 'routes writes through xclip on PowerShell Core Linux' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip wrapper is used only on PowerShell Core Linux.'
+                return
+            }
+
+            Mock Invoke-KlipAroundXclip { }
+            Set-KlipAroundClipboardText -Text 'clipboard payload' -TimeoutMilliseconds 1234
+
+            Should -Invoke Invoke-KlipAroundXclip -Times 1 -Exactly -ParameterFilter {
+                $Operation -eq 'Write' -and $Text -eq 'clipboard payload' -and $TimeoutMilliseconds -eq 1234
+            }
+        }
+
+        It 'reads non-empty text through xclip on PowerShell Core Linux' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip wrapper is used only on PowerShell Core Linux.'
+                return
+            }
+
+            Mock Invoke-KlipAroundXclip { return 'clipboard payload' }
+            Get-KlipAroundClipboardText -TimeoutMilliseconds 2345 | Should -Be 'clipboard payload'
+            Should -Invoke Invoke-KlipAroundXclip -Times 1 -Exactly -ParameterFilter {
+                $Operation -eq 'Read' -and $TimeoutMilliseconds -eq 2345
+            }
+        }
+
+        It 'rejects empty text returned by xclip on PowerShell Core Linux' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip wrapper is used only on PowerShell Core Linux.'
+                return
+            }
+
+            Mock Invoke-KlipAroundXclip { return '  ' }
+            { Get-KlipAroundClipboardText } | Should -Throw '*Clipboard is empty or does not contain text*'
+        }
+
+        It 'propagates <Operation> errors from xclip on PowerShell Core Linux' -TestCases @(
+            @{ Operation = 'Read' }
+            @{ Operation = 'Write' }
+        ) {
+            param($Operation)
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip wrapper is used only on PowerShell Core Linux.'
+                return
+            }
+
+            Mock Invoke-KlipAroundXclip { throw 'Simulated xclip failure.' }
+            if ($Operation -eq 'Read') {
+                { Get-KlipAroundClipboardText } | Should -Throw '*Simulated xclip failure*'
+            }
+            else {
+                { Set-KlipAroundClipboardText -Text 'clipboard payload' } | Should -Throw '*Simulated xclip failure*'
+            }
+        }
+
+        It 'writes through Set-Clipboard outside PowerShell Core Linux' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Set-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return 'available' } -ParameterFilter { $Name -eq 'Set-Clipboard' }
+            Mock Set-Clipboard { }
+            Set-KlipAroundClipboardText -Text 'clipboard payload'
+
+            Should -Invoke Set-Clipboard -Times 1 -Exactly -ParameterFilter {
+                $Value -eq 'clipboard payload' -and $ErrorAction -eq 'Stop'
+            }
+        }
+
+        It 'fails explicitly when Set-Clipboard is unavailable' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Set-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return $null } -ParameterFilter { $Name -eq 'Set-Clipboard' }
+            { Set-KlipAroundClipboardText -Text 'clipboard payload' } |
+                Should -Throw '*Set-Clipboard is not available*'
+        }
+
+        It 'propagates Set-Clipboard write failures' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Set-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return 'available' } -ParameterFilter { $Name -eq 'Set-Clipboard' }
+            Mock Set-Clipboard { throw 'Simulated clipboard write failure.' }
+            { Set-KlipAroundClipboardText -Text 'clipboard payload' } |
+                Should -Throw '*Simulated clipboard write failure*'
+        }
+
+        It 'reads raw text through Get-Clipboard outside PowerShell Core Linux' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Get-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return 'available' } -ParameterFilter { $Name -eq 'Get-Clipboard' }
+            Mock Get-Clipboard { return 'clipboard payload' }
+            Get-KlipAroundClipboardText | Should -Be 'clipboard payload'
+
+            Should -Invoke Get-Clipboard -Times 1 -Exactly -ParameterFilter {
+                $Raw -and $ErrorAction -eq 'Stop'
+            }
+        }
+
+        It 'fails explicitly when Get-Clipboard is unavailable' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Get-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return $null } -ParameterFilter { $Name -eq 'Get-Clipboard' }
+            { Get-KlipAroundClipboardText } | Should -Throw '*Get-Clipboard is not available*'
+        }
+
+        It 'rejects empty text returned by Get-Clipboard' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Get-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return 'available' } -ParameterFilter { $Name -eq 'Get-Clipboard' }
+            Mock Get-Clipboard { return '  ' }
+            { Get-KlipAroundClipboardText } | Should -Throw '*Clipboard is empty or does not contain text*'
+        }
+
+        It 'propagates Get-Clipboard read failures' {
+            if ($PSVersionTable.PSEdition -eq 'Core' -and $IsLinux) {
+                Set-ItResult -Skipped -Because 'Get-Clipboard is not the Linux clipboard backend.'
+                return
+            }
+
+            Mock Get-Command { return 'available' } -ParameterFilter { $Name -eq 'Get-Clipboard' }
+            Mock Get-Clipboard { throw 'Simulated clipboard read failure.' }
+            { Get-KlipAroundClipboardText } | Should -Throw '*Simulated clipboard read failure*'
         }
     }
 }

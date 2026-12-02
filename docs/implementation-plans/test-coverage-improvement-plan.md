@@ -4,7 +4,7 @@
 
 Close behavior and assertion gaps identified from coverage and source inspection.
 The original 2026-11-23 baseline was **905/1428 lines (63.4%)**. Phase 1 measured
-**1087/1436 lines (75.7%)**; completed Phase 2 now measures
+**1087/1436 lines (75.7%)**; completed Phase 2 measured
 **1142/1436 lines (79.5%)**. Coverage guides
 test selection; a high percentage alone does not establish protocol correctness.
 
@@ -16,6 +16,8 @@ Files expected to change:
 - [Coverage runner](../../Build/Invoke-KlipAroundTests.ps1),
   [runner tests](../../Build/Invoke-KlipAroundTests.Tests.ps1), and
   [contributor instructions](../../CONTRIBUTING.md) (instrumentation and usage).
+- [Packaging tests](../../Build/New-KlipAroundPackage.Tests.ps1) (keep release
+  metadata assertions aligned with the module manifest).
 - This document (status, evidence summary, and gap classification).
 
 Tests and documentation are the primary scope. If a regression test reveals a
@@ -47,22 +49,26 @@ to obtain a passing run.
 
 ## Current evidence and status
 
-Reviewed on **2026-12-01**. The latest retained module reports are:
+Reviewed on **2026-12-01**. The retained Phase 2 baseline reports are:
 
 - [JaCoCo coverage](../../TestResults/phase2-final/coverage.xml).
 - [Missed commands](../../TestResults/phase2-final/missed-commands.csv).
 - [NUnit3 results](../../TestResults/phase2-final/test-results.xml).
 
-These are ignored, replaceable local artifacts, not committed release evidence.
-The full run used **PowerShell 7.7.0 on Windows / Pester 6.2.0**, without filters
-or native-clipboard opt-in. It spans **2026-12-02 03:09:02Z to 03:14:12Z**
-(2026-12-01 19:09:02 to 19:14:12 local) and contains
-**125 cases: 120 passed, 0 failed, 5 skipped**. The runner's recorded process
-exit code was **0**. Source state was commit `8f7b07e` plus the uncommitted
-Phase 2 tests; no production source changed in Phase 2. All **69 selected
-Phase 2/helper/receiver/sender tests** also passed on Windows PowerShell 5.1.
-The five runner regression tests passed separately during runner implementation
-and were not rerun in this phase.
+These Phase 2 artifacts are ignored, replaceable local files, not committed
+release evidence. The full baseline run used **PowerShell 7.7.0 on Windows /
+Pester 6.2.0**, without filters or native-clipboard opt-in. It spans
+**2026-12-02 03:09:02Z to 03:14:12Z** (2026-12-01 19:09:02 to 19:14:12 local)
+and contains **125 cases: 120 passed, 0 failed, 5 skipped**. The runner's
+recorded process exit code was **0**. Source state was commit `8f7b07e` plus
+the uncommitted Phase 2 tests; no production source changed in Phase 2. All
+**69 selected Phase 2/helper/receiver/sender tests** also passed on Windows
+PowerShell 5.1. The five runner regression tests passed separately during
+runner implementation and were not rerun in this phase.
+
+The Phase 2 full run measured **1142/1436 lines (79.5%)** and
+**1432/1858 commands (77.07%)**, including **426 missed-command CSV records**.
+Its per-file line-coverage breakdown was:
 
 | Module source | Covered / total lines | Coverage |
 | --- | ---: | ---: |
@@ -77,22 +83,70 @@ and were not rerun in this phase.
 | `Public/Test-KlipAroundTransport.ps1` | 27/28 | 96.4% |
 | **Total** | **1142/1436** | **79.5%** |
 
-The five skips are two Linux-only stalled-xclip cases and three opt-in native
-Linux display/clipboard cases. Do not count them as passes or assume Windows
-results establish Linux/RDP behavior. The NUnit root says `Skipped` despite 120
-passed cases; interpret case counts and failure records alongside the runner
-exit code, rather than treating that label as "nothing ran."
+Phase 2's five skips were two Linux-only stalled-xclip cases and three opt-in
+native Linux display/clipboard cases. Do not count them as passes or assume
+Windows results establish Linux/RDP behavior. The NUnit root says `Skipped`
+despite 120 passed cases; interpret case counts and failure records alongside
+the runner exit code, rather than treating that label as "nothing ran."
 
 The legacy root `coverage-report.md` is absent in the current worktree. This
 plan retains its historical baseline; current summaries use the runner artifacts.
 Do not recreate the legacy report as a prerequisite for further test work.
 
+### Phase 4 full-platform evidence
+
+The unfiltered full suite ran with Pester 6.2.0 on all three supported
+runtimes. For the Windows PowerShell 5.1 run, the process-local `PSModulePath`
+included the existing Pester installation. Each run exited **0** with **0
+failed** cases; the NUnit root is `Skipped` because each matrix run includes
+expected platform-specific skips.
+
+| Runtime | Pester | Cases (passed / failed / skipped) | Exit | Lines | Instructions | Missed commands |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Windows PowerShell 5.1.26100.9818 | 6.2.0 | 142 (131 / 0 / 11) | 0 | 1141/1436 (79.5%) | 1451/1858 (78.1%) | 407 |
+| PowerShell 7.7.0 on Windows | 6.2.0 | 142 (132 / 0 / 10) | 0 | 1175/1436 (81.8%) | 1492/1858 (80.3%) | 366 |
+| PowerShell 7.7.0 on Ubuntu/WSL | 6.2.0 | 142 (131 / 0 / 11) | 0 | 1162/1436 (80.9%) | 1478/1858 (79.5%) | 380 |
+
+Per-file line counts show the expected platform-specific clipboard difference;
+the measured source denominator remains **1436 lines** on each runtime.
+
+| Module source | Windows PowerShell 5.1 | PowerShell 7 on Windows | PowerShell 7 on Ubuntu |
+| --- | ---: | ---: | ---: |
+| `KlipAround.psm1` | 0/12 (0.0%) | 0/12 (0.0%) | 0/12 (0.0%) |
+| `Private/Clipboard.ps1` | 26/95 (27.4%) | 59/95 (62.1%) | 46/95 (48.4%) |
+| `Private/Hashing.ps1` | 30/32 (93.8%) | 30/32 (93.8%) | 30/32 (93.8%) |
+| `Private/KlipAroundProtocol.ps1` | 304/368 (82.6%) | 305/368 (82.9%) | 305/368 (82.9%) |
+| `Public/New-KlipAroundBootstrap.ps1` | 60/66 (90.9%) | 60/66 (90.9%) | 60/66 (90.9%) |
+| `Public/Receive-KlipAround.ps1` | 271/351 (77.2%) | 271/351 (77.2%) | 271/351 (77.2%) |
+| `Public/Send-KlipAround.ps1` | 282/331 (85.2%) | 282/331 (85.2%) | 282/331 (85.2%) |
+| `Public/Test-KlipAroundPerformance.ps1` | 141/153 (92.2%) | 141/153 (92.2%) | 141/153 (92.2%) |
+| `Public/Test-KlipAroundTransport.ps1` | 27/28 (96.4%) | 27/28 (96.4%) | 27/28 (96.4%) |
+| **Total** | **1141/1436 (79.5%)** | **1175/1436 (81.8%)** | **1162/1436 (80.9%)** |
+
+Windows runs skip Linux-only xclip cases; the Windows PowerShell 5.1 run also
+skips the Core-only xclip-unavailable case. Ubuntu skips Windows clipboard
+cmdlet/listener cases. Native X11 clipboard transfers remain opt-in and were
+skipped; no native clipboard or RDP endpoint was exercised. Linux xclip
+unavailable/display/timeout subprocess tests did run on Ubuntu/WSL, which
+validates those subprocess error cases but does not certify native clipboard
+integration. These reports are ignored local artifacts under `TestResults`:
+
+- [Windows PowerShell 5.1 coverage](../../TestResults/phase4-windows-pwsh51-final-rerun/coverage.xml),
+  [missed commands](../../TestResults/phase4-windows-pwsh51-final-rerun/missed-commands.csv),
+  [NUnit results](../../TestResults/phase4-windows-pwsh51-final-rerun/test-results.xml).
+- [Windows PowerShell 7 coverage](../../TestResults/phase4-windows-pwsh7-final/coverage.xml),
+  [missed commands](../../TestResults/phase4-windows-pwsh7-final/missed-commands.csv),
+  [NUnit results](../../TestResults/phase4-windows-pwsh7-final/test-results.xml).
+- [Ubuntu PowerShell 7 coverage](../../TestResults/phase4-linux-pwsh7-final/coverage.xml),
+  [missed commands](../../TestResults/phase4-linux-pwsh7-final/missed-commands.csv),
+  [NUnit results](../../TestResults/phase4-linux-pwsh7-final/test-results.xml).
+
 | Phase | Current status |
 | --- | --- |
 | 1 | Delivered and validated; residual assertions explicitly carried into Phase 2. |
-| 2 | Completed and validated on Windows PowerShell 7 and 5.1; Linux/native clipboard validation remains a Phase 4 platform item. |
+| 2 | Completed; Windows PowerShell 7 and 5.1 were validated in Phase 2, and the Phase 4 matrix now also validates Ubuntu PowerShell 7. Native clipboard/RDP checks remain opt-in. |
 | 3 | Completed; runner, usage documentation, runner regression tests, and evidence procedure are in place. |
-| 4 | In progress; residual classifications are drafted, with supported-platform validation and final disposition still pending. |
+| 4 | Completed with full-platform evidence and explicit residual dispositions; native clipboard/RDP integration remains deferred. |
 
 ## Coverage goals
 
@@ -119,11 +173,10 @@ Do not recreate the legacy report as a prerequisite for further test work.
   Native integration requires separate consent and dedicated endpoints; mocked
   clipboard transport is not equivalent evidence.
 - **Order:** Phases 1 and 2 are complete, and Phase 3's runner is available.
-  Use it to gather unfiltered full-suite evidence on Windows PowerShell 5.1,
-  PowerShell 7 on Windows, and PowerShell 7 on Linux. Then inspect the missed
-  commands and close Phase 4 by mapping material gaps to focused assertions,
-  platform evidence, measurement limitations, or explicit deferrals. Keep
-  native clipboard/RDP checks opt-in and separate from simulated transport
+  Phase 4 used it for unfiltered full-suite evidence on Windows PowerShell 5.1,
+  PowerShell 7 on Windows, and PowerShell 7 on Linux, then mapped remaining
+  command gaps to assertions, measurement limitations, or explicit deferrals.
+  Keep native clipboard/RDP checks opt-in and separate from simulated transport
   results; do not claim those platforms validated without their evidence.
 
 ## Change plan
@@ -336,8 +389,10 @@ case across the whole transfer matrix.
 - **Met:** no new production defect was exposed; optional AuthKey behavior
   remains unchanged under MADR 0017.
 - **Met:** focused Phase 2 tests and unfiltered full suite pass on Windows,
-  with exit codes and skips recorded above. Linux-specific integration remains
-  explicitly pending Phase 4 and is not represented as a Phase 2 failure.
+  with exit codes and skips recorded above. At Phase 2 close, Linux-specific
+  validation was reserved for Phase 4 and was not represented as a Phase 2
+  failure; Phase 4 later validated Linux unit/subprocess tests, while native
+  clipboard/RDP integration remains deferred.
 
 ### Phase 3 — Reproducible coverage runner and evidence
 
@@ -396,67 +451,73 @@ baselines are understood.
    separate checks; the module coverage runner does not certify them.
 5. Repeat full module tests on the supported Windows PowerShell 5.1,
    PowerShell 7 on Windows, and PowerShell 7 on Linux CI matrix before claiming
-   cross-platform validation. The recorded full coverage run is PowerShell 7
-   on Windows; a focused Windows PowerShell 5.1 smoke test is not a full baseline.
+   cross-platform validation. At Phase 3 completion the full run was only
+   recorded on Windows PowerShell 7; Phase 4's matrix above now provides the
+   required full-suite evidence for all three runtimes.
 
 ### Phase 4 — Classify residual gaps, do not blanket-waive them
 
-**Status:** 🟨 In progress; classification is drafted, but supported-platform
-evidence and final residual-gap review remain pending.
+**Status:** ✅ Completed (2026-12-01); full supported-platform runs and residual
+dispositions are recorded above. Native clipboard/RDP integration remains
+explicitly deferred.
 
 **Goal:** With Phase 2 complete, distinguish missing assertions, tracer
 limitations, platform coverage, and deliberately deferred native checks.
 
-#### Remaining actions
+#### Completed actions
 
-1. Run the unfiltered test suite on Windows PowerShell 5.1, PowerShell 7 on
-   Windows, and PowerShell 7 on Linux. Record runtime/Pester versions, skips,
-   and exit codes separately; focused tests are not a substitute for a full
-   platform run.
-2. Review the current missed-command report alongside source and assertions.
-   For each material region, add a focused test only when the behavior is
-   currently unasserted; otherwise record the measurement limitation or
-   evidence that supports its disposition.
-3. Keep Linux xclip and native clipboard/RDP results distinct. Run native
-   clipboard checks only with explicit consent and dedicated test endpoints;
-   simulated clipboard transport does not satisfy this action.
-4. Update the evidence summary and disposition table, then record final
-   outstanding risks and any explicitly accepted deferrals.
+1. Ran the unfiltered suite on Windows PowerShell 5.1, PowerShell 7 on Windows,
+   and PowerShell 7 on Ubuntu/WSL. Versions, skips, exit codes, and coverage
+   are recorded in the platform evidence table.
+2. Reviewed the missed-command reports against source and tests. Added direct
+   clipboard-wrapper assertions, benchmark bounds and successful-result
+   coverage, a file-hash assertion, and a bootstrap output-extension guard.
+3. Kept Linux xclip subprocess cases separate from native clipboard/RDP
+   integration. Linux-only missing-tool, display, and timeout tests passed;
+   native checks remain opt-in and were not enabled.
+4. Updated the evidence summary and classified the remaining instrumentation
+   limits and deferred error paths below.
 
-| Area | Disposition / next evidence |
+| Area | Final disposition |
 | --- | --- |
 | Receiver ordering, ACK validation, replay bounds | Phase 2 mocked protocol coverage added; platform integration evidence remains separate. |
 | Auth enforcement/discovery | Phase 2 assertions and full authenticated transfer regressions passed; preserve opt-in authentication. |
-| Module import-time lines | Instrumentation limitation; existing import tests still matter. |
-| Transfer runspaces and benchmark jobs | Measurement limitation, not permission to omit behavioral assertions. |
-| Clipboard wrapper functions | Unit-test routing, missing commands, empty reads, and error propagation with native commands mocked; do not require real clipboard access for these checks. |
-| Native clipboard/RDP transfers | Deferred environment validation; use explicit consent and dedicated test endpoints. The simulated matrix replaces clipboard primitives and does not establish native transport coverage. |
-| Linux xclip subprocesses | Existing stalled-process tests are skipped on this Windows run. Require Linux execution evidence; not a blanket accepted gap. |
-| Listener compilation/fallback | Fresh-process setup is possible; defer brittle compiler-failure simulation unless justified by risk. A cached type or failed compiler is a different condition from absent assertions. |
-| Remaining benchmark/bootstrap/error paths | Review concrete missed commands after higher-risk tests; accept/defer with a reason rather than assuming entire helpers are covered. |
+| Module import-time lines | `KlipAround.psm1` remains 0/12 on all runtimes because import-time initialization precedes tracing; the module import-path behavior test passes. Keep these lines in the denominator. |
+| Transfer runspaces and benchmark jobs | The transfer matrix passes on all runtimes, and a deterministic mocked benchmark-success case asserts transfer/hash results, summary, recommendation, CSV output, and cleanup. Child-job import/receiver work is not measured by the profiler. |
+| Clipboard wrapper functions | Added mocked routing, command-missing, empty-read, and error-propagation tests for the platform-specific clipboard wrappers. They do not access a native clipboard. |
+| Linux xclip subprocesses | Linux-only missing-tool, missing-display, and timeout tests pass on Ubuntu/WSL. Process-start failures, unexpected nonzero exits, and exceptional cleanup remain unforced; no real X11 clipboard was used. |
+| Native clipboard/RDP transfers | Explicitly deferred: no consent or isolated test endpoints were provided. The Linux opt-in flag enables tests but does not establish consent or isolation. Any future native run requires explicit operator approval and a disposable, isolated endpoint; see the [contributor instructions](../../CONTRIBUTING.md#simulated-versus-native-testing). Simulated transport and xclip error tests do not establish native clipboard or RDP behavior. |
+| Benchmark receiver-job errors | The success path and existing sender/cleanup failures are asserted. The missed-command report still includes receiver-job timeout/state errors, missing output files, and hash-mismatch paths; these diagnostic cases are deferred and are not represented as covered. |
+| Bootstrap and hashing | Existing installer integrity/overwrite/WhatIf tests remain in place; added a `.ps1` extension guard and direct existing/missing-file SHA-256 helper assertions. Other temporary-file cleanup warnings remain residual error paths. |
+| Listener compilation/fallback | Compiler-failure simulation remains deferred; the operational listener and normal import paths are exercised. No compiler failure was observed or claimed as tested. |
 
 Final review must map material missed regions to an asserted contract, a named
 platform test, a measurement limitation, or an explicit deferral. Native tests
-must never be enabled automatically in a shared environment.
+must never be enabled automatically in a shared environment; any manual run
+must follow the consent and isolation procedure in the
+[contributor instructions](../../CONTRIBUTING.md#simulated-versus-native-testing).
 
 ## Expected outcome
 
 - Auth-enforcement and receiver recovery contracts now have direct
   positive/negative assertions without sacrificing end-to-end transfer coverage.
-- Material uncovered regions have a documented disposition.
+- Material uncovered regions have a documented disposition, including
+  runspace/tracer limitations and native integration deferrals.
 - Coverage changes are measured honestly: Phase 1 was 75.7%; the Phase 2
   kickoff was 76.7%; completed Phase 2 is 79.5%, with the production line
-  denominator unchanged.
+  denominator unchanged. Phase 4 measured 79.5% on Windows PowerShell 5.1,
+  81.8% on Windows PowerShell 7, and 80.9% on Ubuntu PowerShell 7.
   The earlier roughly-85% forecast was not supported by a line-by-line estimate
   and is withdrawn; behavioral exit criteria govern completion.
 
 ## Validation
 
-- Full Pester suite green after each phase, with the recorded process exit code.
-- Phase 2's unfiltered coverage rerun and current metrics are recorded above.
-- Before Phase 4 sign-off, complete the full supported-platform test runs and
-  update residual-gap dispositions; do not infer platform coverage from the
-  Windows run.
+- Full unfiltered Pester suite: **142 cases, 0 failures, exit 0** on all three
+  supported runtimes; platform-specific skips and coverage are listed above.
+- Packaging regression tests: **2 passed, 0 failed**.
+- CI-equivalent PSScriptAnalyzer run: **0 errors**; `git diff --check` passed.
+- Native clipboard/RDP integration was not run and remains deferred; do not
+  infer it from the simulated transfer matrix.
 - Plan-only revisions do not imply a fresh test execution.
 
 ## Status log
@@ -482,5 +543,13 @@ must never be enabled automatically in a shared environment.
   **120/0/5**, exit **0**, line coverage **79.5%**, command coverage **77.07%**.
   Focused Phase 2 tests **69/0/0** on Windows PowerShell 5.1; analyzer errors
   and whitespace checks **0**. No production changes; MADR 0017 preserved.
-  Phase 3 is complete; Phase 4 remains open for full supported-platform runs
-  and final residual-gap disposition.
+  Phase 3 is complete; at this point Phase 4 remained open for full
+  supported-platform runs and final residual-gap disposition.
+- 2026-12-01: Completed Phase 4 with **142 cases / 0 failures / exit 0** on
+  Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu PowerShell 7.
+  Added focused clipboard-wrapper, benchmark, hashing, and bootstrap tests;
+  aligned the packaging release-notes assertion with the module manifest.
+  Package tests passed **2/0**, PSScriptAnalyzer reported **0 errors**, and
+  whitespace validation passed. No production source changed. Native
+  clipboard/RDP checks and listed benchmark/xclip error branches remain
+  explicitly deferred or unmeasured.

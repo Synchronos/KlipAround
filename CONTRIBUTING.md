@@ -131,23 +131,38 @@ PowerShell instances. They cover boundary sizes, checksum modes, input styles,
 replacement, and dropped acknowledgments without using the desktop clipboard.
 The Windows listener test starts a real listener but is not a real transfer.
 
-The Linux native probe and transfer case are opt-in. Run them only on a
-dedicated test X11-compatible display, with no important clipboard contents:
+The Linux native probe and transfer case are opt-in, overwrite clipboard
+contents, and do not restore them. Obtain explicit operator approval before
+running them; setting `KLIPAROUND_TEST_REAL_CLIPBOARD=1` is only a test gate,
+not proof of consent or isolation.
+
+Run these tests only in a disposable Linux environment using a private test
+X11-compatible display (for example, Xvfb). Confirm that the display is not
+the host desktop display and that no host X11 socket, clipboard, or clipboard-
+enabled remote desktop is forwarded to it. Do not run them on a normal
+workstation display or a shared CI runner. Destroy the disposable environment
+afterward; do not rely on clipboard restoration. These tests do not certify
+Windows native clipboard or RDP behavior.
 
 ```powershell
-$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '1'
+$hadClipboardOptIn = Test-Path Env:\KLIPAROUND_TEST_REAL_CLIPBOARD
+$previousClipboardOptIn = $env:KLIPAROUND_TEST_REAL_CLIPBOARD
 try {
+    $env:KLIPAROUND_TEST_REAL_CLIPBOARD = '1'
     Invoke-Pester -Path .\Tests\KlipAround.Tests.ps1
 }
 finally {
-    Remove-Item Env:\KLIPAROUND_TEST_REAL_CLIPBOARD
+    if ($hadClipboardOptIn) {
+        $env:KLIPAROUND_TEST_REAL_CLIPBOARD = $previousClipboardOptIn
+    }
+    else {
+        Remove-Item Env:\KLIPAROUND_TEST_REAL_CLIPBOARD
+    }
 }
 ```
 
-This example assumes the variable was initially unset. If it already has a
-value, preserve and restore it instead. These tests overwrite clipboard
-contents, do not restore them, and do not certify RDP redirection. See the
-[compatibility record](docs/compatibility.md) for evidence and outstanding gaps.
+See the [compatibility record](docs/compatibility.md) for evidence and
+outstanding gaps.
 
 ## Change expectations
 

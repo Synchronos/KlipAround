@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Use this guide with the [command help](../README.md#get-help-topics) and
-[compatibility record](compatibility.md). It describes KlipAround 1.0.1.
+[compatibility record](compatibility.md). It describes KlipAround 1.0.4.
 
 ## Before diagnosing a transfer
 

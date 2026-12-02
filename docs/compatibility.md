@@ -25,11 +25,17 @@ resume after a command exits. See [protocol semantics](protocol-v2.md) and
 | --- | --- | --- |
 | Simulated two-party transfer | Automated coverage | Tests exercise boundary-sized files, both checksums, pipeline/path inputs, replacement, and dropped acknowledgments. Native clipboard calls are replaced for these cases. |
 | Windows change listener | Automated coverage | A Windows-only test starts and disposes an operational listener. This does not establish a native end-to-end file transfer. |
-| Native Linux clipboard probe and transfer | Opt-in coverage, not verified by the baseline runs | Dedicated tests require `KLIPAROUND_TEST_REAL_CLIPBOARD=1` and an accessible test X11 display. They overwrite clipboard contents. |
+| Native Linux clipboard probe and transfer | Opt-in coverage, not verified by the recorded runs | Tests require `KLIPAROUND_TEST_REAL_CLIPBOARD=1` and a private test X11 display in a disposable environment, with no host display or clipboard forwarding. They overwrite and do not restore clipboard contents. The flag is not proof of consent or isolation. |
 | Windows native two-process file transfer | Unverified by the recorded release validation | Requires dedicated execution against the actual desktop clipboard. |
 | Clipboard-enabled RDP between endpoints | Unverified by the recorded release validation | A local probe or simulated test does not establish remote two-way redirection. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
 | Network-isolated bootstrap installation | Partially covered | Tests install/import the embedded payload without fetching module files; the recorded host was not established to be network-isolated. |
+
+Obtain explicit operator approval before any native clipboard test. The Linux
+test gate does not enforce approval or isolate the display. See the
+[contributor instructions](../CONTRIBUTING.md#simulated-versus-native-testing)
+for the isolation and cleanup procedure. Native Windows clipboard and
+clipboard-enabled RDP validation remain separate, unverified scenarios.
 
 ## Recorded 1.0.1 release validation
 

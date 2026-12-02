@@ -2,6 +2,7 @@ Describe 'KlipAround release package' {
     BeforeAll {
         $script:projectRoot = Split-Path $PSScriptRoot -Parent
         $script:buildScript = Join-Path $PSScriptRoot 'New-KlipAroundPackage.ps1'
+        $script:manifest = Test-ModuleManifest -Path (Join-Path $script:projectRoot 'KlipAround.psd1')
     }
 
     It 'packages the module, help, documentation, and tests without smoke artifacts' {
@@ -39,7 +40,7 @@ Describe 'KlipAround release package' {
             }
             $nuspec.package.metadata.projectUrl | Should -Be 'https://github.com/Synchronos/KlipAround'
             $nuspec.package.metadata.readme | Should -Be 'README.md'
-            $nuspec.package.metadata.releaseNotes | Should -Be 'https://github.com/Synchronos/KlipAround/blob/1.0.3/RELEASE-NOTES.md'
+            $nuspec.package.metadata.releaseNotes | Should -Be $script:manifest.ReleaseNotes
             $metadata = $nuspec.package.metadata
             $metadata.license.type | Should -Be 'expression'
             $metadata.license.InnerText | Should -Be 'MIT'

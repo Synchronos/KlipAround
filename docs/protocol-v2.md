@@ -1,6 +1,6 @@
 # Clipboard protocol v2
 
-This is an implementation-grounded wire reference for KlipAround 1.0.1, not a
+This is an implementation-grounded wire reference for KlipAround 1.0.4, not a
 claim that every possible input is schema-validated. The implementation is in
 [protocol helpers](../Private/KlipAroundProtocol.ps1),
 [sender](../Public/Send-KlipAround.ps1), and
@@ -64,7 +64,7 @@ accepted.
 Indexes and sequence numbers are zero-based. Lengths and block sizes are byte
 counts before Base64 encoding. Hashes are hexadecimal strings.
 
-| Message | Role | Fields emitted by 1.0.1 |
+| Message | Role | Fields emitted by 1.0.4 |
 | --- | --- | --- |
 | `HELLO` | Sender | `FileCount`, `WindowSize`, `BlockSize`, `SenderHost`, `SenderUser`, `StartedUtc`. Host/user fields are descriptive metadata, not trusted identity. |
 | `HELLO_ACK` | Receiver | `Accepted: true`, `ReceiverHost`. |

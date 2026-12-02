@@ -1,6 +1,6 @@
 # KlipAround architecture
 
-This document describes the implemented architecture of KlipAround 1.0.1
+This document describes the implemented architecture of KlipAround 1.0.4
 using the [arc42](https://arc42.org/) structure. It is based on the source,
 tests, [README](../README.md), and [architectural decision records](decisions/README.md).
 Where the project has no documented target or guarantee, none is assumed.

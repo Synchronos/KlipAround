@@ -163,13 +163,14 @@ Clipboard reads and writes are bounded by the transfer timeout. A read started
 near a message deadline may finish up to one polling interval later. A stalled
 `xclip` process is stopped and reported as an error.
 
-Linux clipboard integration tests are opt-in because they overwrite clipboard
-contents. Run them only against a dedicated test X11 display:
-
-```powershell
-$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '1'
-Invoke-Pester -Path ./Tests/KlipAround.Tests.ps1
-```
+Linux clipboard integration tests overwrite clipboard contents and do not
+restore them. Run them only with explicit operator approval in a disposable
+environment using a private test X11 display, such as Xvfb, with no host display
+or clipboard forwarding. The `KLIPAROUND_TEST_REAL_CLIPBOARD` flag only enables
+the tests; it does not provide consent or isolation. Do not enable it on a
+normal workstation or shared CI runner. See the
+[contributor instructions](CONTRIBUTING.md#simulated-versus-native-testing)
+for the run and cleanup procedure.
 
 ## Recommended workflow
 

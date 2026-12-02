@@ -28,6 +28,10 @@ round trip and leaves the probe on the clipboard.
 * Good, because a default probe cannot silently destroy non-text clipboard data.
 * Bad, because callers must explicitly opt in and the original clipboard
   contents are not restored after an authorized probe.
+* The native Linux test opt-in is not itself operator consent or an isolation
+  boundary. Native integration runs require explicit approval and a disposable,
+  isolated test endpoint; see the
+  [contributor instructions](../../CONTRIBUTING.md#simulated-versus-native-testing).
 
 ### Confirmation
 
