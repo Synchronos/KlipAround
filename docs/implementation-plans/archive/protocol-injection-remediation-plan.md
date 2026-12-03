@@ -175,8 +175,8 @@ unfiltered Pester 6.2.0 run on PowerShell 7.7.0 completed with **120 passed,
 0 failed, 5 skipped** and process exit code **0**. The five skips are Linux-only
 xclip tests and explicitly opt-in native Linux clipboard tests; this run
 validates the simulated transport matrix, not native clipboard or RDP behavior.
-Later full-platform results and current coverage dispositions are recorded in
-the [test coverage improvement plan](../test-coverage-improvement-plan.md).
+Later full-platform results and coverage dispositions are recorded in the
+[archived test coverage improvement plan](test-coverage-improvement-plan.md).
 The Phase 2 coverage invocation was:
 
 ```powershell

@@ -1,4 +1,4 @@
-# KlipAround Test Coverage Improvement Plan (Working Document)
+# KlipAround Test Coverage Improvement Plan (Archived)
 
 ## Purpose
 
@@ -12,11 +12,11 @@ test selection; a high percentage alone does not establish protocol correctness.
 
 Files expected to change:
 
-- [Module tests](../../Tests/KlipAround.Tests.ps1) (behavioral improvements).
-- [Coverage runner](../../Build/Invoke-KlipAroundTests.ps1),
-  [runner tests](../../Build/Invoke-KlipAroundTests.Tests.ps1), and
-  [contributor instructions](../../CONTRIBUTING.md) (instrumentation and usage).
-- [Packaging tests](../../Build/New-KlipAroundPackage.Tests.ps1) (keep release
+- [Module tests](../../../Tests/KlipAround.Tests.ps1) (behavioral improvements).
+- [Coverage runner](../../../Build/Invoke-KlipAroundTests.ps1),
+  [runner tests](../../../Build/Invoke-KlipAroundTests.Tests.ps1), and
+  [contributor instructions](../../../CONTRIBUTING.md) (instrumentation and usage).
+- [Packaging tests](../../../Build/New-KlipAroundPackage.Tests.ps1) (keep release
   metadata assertions aligned with the module manifest).
 - This document (status, evidence summary, and gap classification).
 
@@ -37,7 +37,7 @@ to obtain a passing run.
    Script-level initialization may therefore appear uncovered. Do not remove
    these files from the denominator just to improve the percentage.
 4. **Different units:** JaCoCo reports line/instruction counts; Pester's console
-   summary uses commands. The latest run has **1432/1858 covered commands
+   summary uses commands. The Phase 2 full run had **1432/1858 covered commands
    (77.07%)**, including **426 missed-command CSV records**. CSV commands may
    contain embedded newlines; physical CSV line counts are not command counts.
 5. **No branch measurement:** This XML contains no branch counters. The absence
@@ -47,13 +47,13 @@ to obtain a passing run.
    instrumentation with each run; do not compare filtered or cross-platform
    results as if they were identical full-suite baselines.
 
-## Current evidence and status
+## Evidence and status at completion
 
 Reviewed on **2026-12-01**. The retained Phase 2 baseline reports are:
 
-- [JaCoCo coverage](../../TestResults/phase2-final/coverage.xml).
-- [Missed commands](../../TestResults/phase2-final/missed-commands.csv).
-- [NUnit3 results](../../TestResults/phase2-final/test-results.xml).
+- [JaCoCo coverage](../../../TestResults/phase2-final/coverage.xml).
+- [Missed commands](../../../TestResults/phase2-final/missed-commands.csv).
+- [NUnit3 results](../../../TestResults/phase2-final/test-results.xml).
 
 These Phase 2 artifacts are ignored, replaceable local files, not committed
 release evidence. The full baseline run used **PowerShell 7.7.0 on Windows /
@@ -89,8 +89,8 @@ Windows results establish Linux/RDP behavior. The NUnit root says `Skipped`
 despite 120 passed cases; interpret case counts and failure records alongside
 the runner exit code, rather than treating that label as "nothing ran."
 
-The legacy root `coverage-report.md` is absent in the current worktree. This
-plan retains its historical baseline; current summaries use the runner artifacts.
+The legacy root `coverage-report.md` was absent when this plan was completed.
+This plan retains its historical baseline; subsequent summaries use runner artifacts.
 Do not recreate the legacy report as a prerequisite for further test work.
 
 ### Phase 4 full-platform evidence
@@ -131,17 +131,17 @@ unavailable/display/timeout subprocess tests did run on Ubuntu/WSL, which
 validates those subprocess error cases but does not certify native clipboard
 integration. These reports are ignored local artifacts under `TestResults`:
 
-- [Windows PowerShell 5.1 coverage](../../TestResults/phase4-windows-pwsh51-final-rerun/coverage.xml),
-  [missed commands](../../TestResults/phase4-windows-pwsh51-final-rerun/missed-commands.csv),
-  [NUnit results](../../TestResults/phase4-windows-pwsh51-final-rerun/test-results.xml).
-- [Windows PowerShell 7 coverage](../../TestResults/phase4-windows-pwsh7-final/coverage.xml),
-  [missed commands](../../TestResults/phase4-windows-pwsh7-final/missed-commands.csv),
-  [NUnit results](../../TestResults/phase4-windows-pwsh7-final/test-results.xml).
-- [Ubuntu PowerShell 7 coverage](../../TestResults/phase4-linux-pwsh7-final/coverage.xml),
-  [missed commands](../../TestResults/phase4-linux-pwsh7-final/missed-commands.csv),
-  [NUnit results](../../TestResults/phase4-linux-pwsh7-final/test-results.xml).
+- [Windows PowerShell 5.1 coverage](../../../TestResults/phase4-windows-pwsh51-final-rerun/coverage.xml),
+  [missed commands](../../../TestResults/phase4-windows-pwsh51-final-rerun/missed-commands.csv),
+  [NUnit results](../../../TestResults/phase4-windows-pwsh51-final-rerun/test-results.xml).
+- [Windows PowerShell 7 coverage](../../../TestResults/phase4-windows-pwsh7-final/coverage.xml),
+  [missed commands](../../../TestResults/phase4-windows-pwsh7-final/missed-commands.csv),
+  [NUnit results](../../../TestResults/phase4-windows-pwsh7-final/test-results.xml).
+- [Ubuntu PowerShell 7 coverage](../../../TestResults/phase4-linux-pwsh7-final/coverage.xml),
+  [missed commands](../../../TestResults/phase4-linux-pwsh7-final/missed-commands.csv),
+  [NUnit results](../../../TestResults/phase4-linux-pwsh7-final/test-results.xml).
 
-| Phase | Current status |
+| Phase | Status at completion |
 | --- | --- |
 | 1 | Delivered and validated; residual assertions explicitly carried into Phase 2. |
 | 2 | Completed; Windows PowerShell 7 and 5.1 were validated in Phase 2, and the Phase 4 matrix now also validates Ubuntu PowerShell 7. Native clipboard/RDP checks remain opt-in. |
@@ -190,7 +190,7 @@ session-less receiver discovery, and block-expansion error cases. The acceptance
 review below distinguishes delivery from remaining assertions.
 
 1. **Sender full state machine with mocked waits**
-   ([`Send-KlipAround`](../../Public/Send-KlipAround.ps1))
+   ([`Send-KlipAround`](../../../Public/Send-KlipAround.ps1))
    - Extend the existing mocked `Wait-KlipAroundMessage`/`Publish-KlipAroundMessage` harness
      to script a complete transfer: `HELLO_ACK` → `FILE_META_ACK` → partial `ACK_REPORT`
      with `MissingSeqs` → completing `ACK_REPORT` → `FILE_EOF_ACK` → `FIN_ACK`.
@@ -200,8 +200,8 @@ review below distinguishes delivery from remaining assertions.
      (covers the burst retry loop without exhausting `MaxRetries`).
 
 2. **Auth assertion negative paths**
-   ([sender](../../Public/Send-KlipAround.ps1),
-   [receiver](../../Public/Receive-KlipAround.ps1))
+   ([sender](../../../Public/Send-KlipAround.ps1),
+   [receiver](../../../Public/Receive-KlipAround.ps1))
    - Sender: mocked `HELLO_ACK` with wrong/missing `AuthSenderNonce` → throws sender nonce
      validation error; mocked follow-up message with changed `AuthReceiverNonce` → throws
      receiver nonce validation error.
@@ -210,14 +210,14 @@ review below distinguishes delivery from remaining assertions.
      throws auth-required-HELLO error.
 
 3. **Session-less receiver start**
-   ([`Receive-KlipAround`](../../Public/Receive-KlipAround.ps1))
+   ([`Receive-KlipAround`](../../../Public/Receive-KlipAround.ps1))
    - Mock `Get-KlipAroundClipboardText` to serve a valid sender `HELLO` envelope; call
      `Receive-KlipAround` without `-SessionId`; assert session binding to the HELLO's
      session and normal progression to `HELLO_ACK`.
    - Negative case: malformed clipboard payloads first, then a valid HELLO — assert the
      malformed-payload warning counter does not abort discovery.
 
-4. **[`Expand-KlipAroundDataBlock`](../../Private/KlipAroundProtocol.ps1) error branches**
+4. **[`Expand-KlipAroundDataBlock`](../../../Private/KlipAroundProtocol.ps1) error branches**
    - Single `-TestCases` table: checksum mismatch, declared-length vs actual mismatch,
      unsupported/unexpected checksum algorithm, oversize declared length.
 
@@ -276,7 +276,7 @@ case across the whole transfer matrix.
      `false`. Existing acceptance of omission with valid signature/nonces is
      preserved, while explicit `false` still rejects in authenticated mode.
      Authentication remains opt-in under
-     [MADR 0017](../decisions/0017-decline-auth-required-by-default-evolution.md).
+     [MADR 0017](../../decisions/0017-decline-auth-required-by-default-evolution.md).
      That decision does not itself specify the omitted-field rule; no new
      wire-policy tightening is introduced by this test-improvement batch.
    - Session-less auth discovery tests reject unsigned/invalidly signed HELLO
@@ -397,7 +397,7 @@ case across the whole transfer matrix.
 ### Phase 3 — Reproducible coverage runner and evidence
 
 **Status:** ✅ Completed (2026-12-01); runner, usage guidance, runner tests, and
-the current evidence summary are in place.
+the completion evidence summary are in place.
 
 **Goal:** Make the coverage metric stable and honest.
 
@@ -410,7 +410,7 @@ pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
 
 Default outputs are the three report names under `TestResults`. Preserve
 comparison runs with `-OutputDirectory` rather than overwriting evidence;
-the current evidence links above point to the separate `phase2-final` run:
+the Phase 2 evidence links above point to the separate `phase2-final` run:
 
 ```powershell
 pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -OutputDirectory .\TestResults\phase2-final
@@ -445,7 +445,7 @@ baselines are understood.
    The Phase 1 baseline predates its commit; the Phase 2 baseline is `8f7b07e`
    plus uncommitted tests. Do not attribute either solely to a commit.
 3. Record per-case pass/fail/skip counts and reasons, plus JaCoCo totals and
-   per-file changes. Update this document's current evidence summary.
+   per-file changes. Update this document's evidence summary.
 4. Run the separate runner regression suite after runner changes, using the
    documented contributor command. Packaging tests and analyzer checks remain
    separate checks; the module coverage runner does not certify them.
@@ -486,7 +486,7 @@ limitations, platform coverage, and deliberately deferred native checks.
 | Transfer runspaces and benchmark jobs | The transfer matrix passes on all runtimes, and a deterministic mocked benchmark-success case asserts transfer/hash results, summary, recommendation, CSV output, and cleanup. Child-job import/receiver work is not measured by the profiler. |
 | Clipboard wrapper functions | Added mocked routing, command-missing, empty-read, and error-propagation tests for the platform-specific clipboard wrappers. They do not access a native clipboard. |
 | Linux xclip subprocesses | Linux-only missing-tool, missing-display, and timeout tests pass on Ubuntu/WSL. Process-start failures, unexpected nonzero exits, and exceptional cleanup remain unforced; no real X11 clipboard was used. |
-| Native clipboard/RDP transfers | Explicitly deferred: no consent or isolated test endpoints were provided. The Linux opt-in flag enables tests but does not establish consent or isolation. Any future native run requires explicit operator approval and a disposable, isolated endpoint; see the [contributor instructions](../../CONTRIBUTING.md#simulated-versus-native-testing). Simulated transport and xclip error tests do not establish native clipboard or RDP behavior. |
+| Native clipboard/RDP transfers | Explicitly deferred: no consent or isolated test endpoints were provided. The Linux opt-in flag enables tests but does not establish consent or isolation. Any future native run requires explicit operator approval and a disposable, isolated endpoint; see the [contributor instructions](../../../CONTRIBUTING.md#simulated-versus-native-testing). Simulated transport and xclip error tests do not establish native clipboard or RDP behavior. |
 | Benchmark receiver-job errors | The success path and existing sender/cleanup failures are asserted. The missed-command report still includes receiver-job timeout/state errors, missing output files, and hash-mismatch paths; these diagnostic cases are deferred and are not represented as covered. |
 | Bootstrap and hashing | Existing installer integrity/overwrite/WhatIf tests remain in place; added a `.ps1` extension guard and direct existing/missing-file SHA-256 helper assertions. Other temporary-file cleanup warnings remain residual error paths. |
 | Listener compilation/fallback | Compiler-failure simulation remains deferred; the operational listener and normal import paths are exercised. No compiler failure was observed or claimed as tested. |
@@ -495,7 +495,7 @@ Final review must map material missed regions to an asserted contract, a named
 platform test, a measurement limitation, or an explicit deferral. Native tests
 must never be enabled automatically in a shared environment; any manual run
 must follow the consent and isolation procedure in the
-[contributor instructions](../../CONTRIBUTING.md#simulated-versus-native-testing).
+[contributor instructions](../../../CONTRIBUTING.md#simulated-versus-native-testing).
 
 ## Expected outcome
 
