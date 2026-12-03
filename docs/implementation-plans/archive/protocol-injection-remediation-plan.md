@@ -170,12 +170,14 @@ for the current protocol revision.
    file after verification. Recovery tests assert received bytes, final length,
    and SHA256.
 
-**Latest regression validation (2026-12-01, Windows):** The unfiltered Pester
-6.2.0 run on PowerShell 7.7.0 completed with **120 passed, 0 failed, 5 skipped**
-and process exit code **0**. The five skips are Linux-only xclip tests and
-explicitly opt-in native Linux clipboard tests; this run validates the simulated
-transport matrix, not native clipboard or RDP behavior. The most recent
-coverage invocation was:
+**Phase 2 regression validation (historical; 2026-12-01, Windows):** The
+unfiltered Pester 6.2.0 run on PowerShell 7.7.0 completed with **120 passed,
+0 failed, 5 skipped** and process exit code **0**. The five skips are Linux-only
+xclip tests and explicitly opt-in native Linux clipboard tests; this run
+validates the simulated transport matrix, not native clipboard or RDP behavior.
+Later full-platform results and current coverage dispositions are recorded in
+the [test coverage improvement plan](../test-coverage-improvement-plan.md).
+The Phase 2 coverage invocation was:
 
 ```powershell
 pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -OutputDirectory .\TestResults\phase2-final
