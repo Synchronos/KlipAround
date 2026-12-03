@@ -106,6 +106,10 @@ and installation are shown separately in [section 7](#7-deployment-view).
 | Offline deployability ([Q4](#q4-offline-installation)) | Ship the same module through a staged Gallery package or a self-contained script for endpoints that cannot reach the Gallery. [ADR 0008](decisions/0008-generate-offline-bootstrap-installers.md), [0009](decisions/0009-build-isolated-gallery-packages.md). |
 | Operability ([Q6](#q6-operability)) | Surface clipboard failures instead of silently switching to a process-local clipboard. Keep diagnostics explicit and exercise failure paths in CI. [ADR 0003](decisions/0003-use-xclip-for-linux-clipboard.md), [0011](decisions/0011-validate-supported-platforms-in-ci.md). |
 
+The proposed optional compression extension in [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
+is not implemented in KlipAround 1.0.4; it is a proposal, not part of the
+deployed runtime architecture described in this document.
+
 ## 5. Building block view
 
 ### 5.1 C4 container view
@@ -199,6 +203,11 @@ session/role filters help distinguish relevant messages and ignore duplicates;
 they are not authentication credentials.
 See the [protocol reference](protocol-v2.md) for field definitions, sequencing,
 retry timing, compatibility behavior, and error semantics.
+
+The [proposed compression extension](protocol-v2.md#proposed-optional-compression-extension)
+would add optional session capability negotiation and per-block GZip
+compression. It does not add a runtime service or change the current component
+boundaries.
 
 ## 6. Runtime view
 
@@ -371,6 +380,29 @@ Transfers use and replace clipboard contents. The transport probe refuses to
 access the clipboard without `-NoRestoreClipboard`; with that switch it
 overwrites the clipboard and does not restore previous contents.
 
+### Proposed optional compression (not implemented)
+
+The proposed design negotiates `gzip` in `HELLO` / `HELLO_ACK`, then considers
+each block independently. The sender uses compressed bytes only when the full
+serialized block is smaller; otherwise that block keeps the existing raw
+representation. Missing capability negotiation means raw blocks, preserving
+interoperability with existing peers. The receiver would decompress within
+the declared block-size limit and verify the existing checksum against the
+original bytes; file-level SHA-256 and staging behavior remain unchanged.
+
+The proposed `-NoCompression` switch on `Send-KlipAround` suppresses the
+sender's offer; on `Receive-KlipAround` it declines compression. Either side
+therefore forces raw blocks for that session. The same switch on
+`Test-KlipAroundPerformance` would apply to both internal endpoints, enabling
+an otherwise identical raw-only comparison run; benchmark output should
+identify the selected mode.
+
+GZip/DEFLATE is proposed as the initial algorithm because its built-in .NET
+implementation spans Windows PowerShell 5.1 and PowerShell 7. This choice is
+not yet benchmarked against representative files or runtimes. See
+[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
+and the [protocol proposal](protocol-v2.md#proposed-optional-compression-extension).
+
 ### Observability and testing
 
 Commands expose progress, verbose messages, errors, and optional raw-envelope
@@ -387,9 +419,10 @@ dated results. For operator recovery, see [troubleshooting](troubleshooting.md).
 The [MADR decision index](decisions/README.md) records the historical
 decisions, including the clipboard transport, platform adapters, safe staging,
 retry protocol, v2 framing, offline installation, Gallery packaging, consent
-for clipboard probes, CI, and release metadata. The index notes where historical
-ordering is approximate. [Section 4](#4-solution-strategy) links individual
-decisions to the goals and constraints they address.
+for clipboard probes, CI, and release metadata, plus the proposed compression
+design. The index notes where historical ordering is approximate.
+[Section 4](#4-solution-strategy) links individual decisions to the goals and
+constraints they address.
 
 ## 10. Quality requirements
 
@@ -442,6 +475,20 @@ When `xclip` is missing or the X11 display is inaccessible, the Linux adapter
 must report the clipboard problem rather than silently fall back to a
 process-local clipboard. Tests exercise both conditions.
 
+### Q7: Compression proposal
+
+If compression is not selected in the session handshake, or compressing an
+individual block does not make its serialized representation smaller, the
+sender must use the existing raw block format. If a block is compressed, the
+receiver must enforce compressed-input and decompressed-output bounds, restore
+exactly the declared original block length, and verify its checksum over the
+original bytes. These are proposed acceptance criteria, not implemented or
+tested behavior; interoperability must be tested in both directions with an
+unchanged 1.0.4 peer. `-NoCompression` on either transfer endpoint must
+suppress negotiation and keep the session raw; the performance benchmark's
+switch must apply this setting to both internal endpoints and label its output
+so raw and opportunistic results can be compared.
+
 No numerical throughput, recovery-time, availability, or maximum-file-size
 service-level target is specified. The benchmark reports observed performance
 for selected block sizes, windows, and checksum algorithms rather than
@@ -457,6 +504,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no peer authentication or encryption. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | Proposed only: cap compressed input and decompressed output at the negotiated block limits, verify decompressed length and checksum, and keep whole-file SHA-256 verification. See [Q7](#q7-compression-proposal) and [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 
@@ -487,5 +535,6 @@ These are in suggested priority order by consequence.
 | Window | The configured maximum number of blocks in a burst. |
 | `ACK_REPORT` | Receiver response containing cumulative progress and optional missing sequences. |
 | Partial file | Unique temporary receive file that is promoted only after verification. |
+| Compression negotiation | Proposed session-level selection of a block compression format; absent selection means raw blocks. |
 | Bootstrap | Generated standalone script that installs an embedded module payload offline. |
 | `-NoRestoreClipboard` | Explicit consent for the transport probe to replace and not restore clipboard contents. |

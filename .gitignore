@@ -15,6 +15,7 @@
 *.log
 *.tmp
 *.swp
+__pycache__/
 .vs/
 .DS_Store
 Thumbs.db

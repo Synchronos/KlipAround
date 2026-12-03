@@ -7,6 +7,10 @@ claim that every possible input is schema-validated. The implementation is in
 [receiver](../Public/Receive-KlipAround.ps1). Architecture and rationale remain
 in the [arc42](architecture.md) and [ADRs](decisions/README.md).
 
+The compression extension described below is a proposal, not part of the
+1.0.4 implementation. The rest of this document describes current wire
+behavior unless explicitly marked as proposed.
+
 ## Transport and compatibility
 
 Two concurrently running endpoints take turns replacing and reading a shared
@@ -145,6 +149,112 @@ The public sender accepts block sizes from 4096 through 1048576 bytes and
 windows from 1 through 64 blocks. A burst includes Base64 expansion plus JSON
 and framing overhead; these parameter limits are not clipboard capacity
 guarantees.
+
+## Proposed optional compression extension
+
+This design is not implemented in KlipAround 1.0.4. It proposes an optional
+protocol-v2 extension; a peer that does not explicitly negotiate compression
+continues to exchange the existing raw block format.
+
+### Negotiation and compatibility
+
+Compression is negotiated once per session using optional fields in the
+message `Payload`:
+
+| Message | Proposed field | Meaning |
+| --- | --- | --- |
+| `HELLO` | `CompressionOffers: ["gzip"]` | Sender's supported compression formats, ordered by sender preference. |
+| `HELLO_ACK` | `CompressionAlgorithm: "gzip"` | Receiver's selected format; it must have appeared in the sender's offer. |
+
+An absent `CompressionAlgorithm` means no compression for the session. A sender
+must not send compressed blocks unless it receives a valid selection. A
+selection that was not offered is a protocol error, not a reason to guess or
+silently continue with compressed data. The selected algorithm remains fixed
+for the session, including repeated `HELLO_ACK` responses.
+
+The proposed local `-NoCompression` switch is available on both
+`Send-KlipAround` and `Receive-KlipAround`:
+
+| Command | Proposed behavior with `-NoCompression` |
+| --- | --- |
+| `Send-KlipAround` | Omits `CompressionOffers`; sends raw blocks. |
+| `Receive-KlipAround` | Does not select a compression algorithm, even when the sender offers one. |
+| `Test-KlipAroundPerformance` | Applies the switch to both internal transfer endpoints for a raw-only benchmark. |
+
+The switch is local command behavior, not a wire field. Setting it on either
+transfer endpoint is sufficient to make that session use raw blocks: the
+sender either makes no offer or receives no selection. Omitting it leaves the
+normal opportunistic negotiation and per-block size comparison in effect.
+Benchmark runs with and without the switch should use identical matrix inputs
+and report which mode was used.
+
+This is designed for backward-compatible fallback without changing the
+`Protocol` value:
+
+* A new sender's offer is an optional payload field. A receiver that does not
+  support it ignores it and sends its ordinary `HELLO_ACK`; the new sender sees
+  no selection and sends raw blocks.
+* A new receiver selects no algorithm when an older sender provides no offer.
+  It sends the ordinary raw-block flow.
+* Therefore, an older peer never receives a compressed block. This expectation
+  must be verified by interoperability tests against the released 1.0.4
+  package before implementation is considered wire-compatible.
+
+Keep negotiation data in `Payload`: authenticated mode signs the payload, so
+offers and selections are covered by the existing message HMAC. Do not add
+compression negotiation as new top-level envelope fields.
+
+### Per-block representation
+
+`BlockSize`, `TotalBlocks`, file `Length`, and `FILE_EOF.Sha256` continue to
+describe the original, uncompressed file bytes. A raw block retains the current
+shape. A compressed block retains the existing `Seq`, `Length`, checksum, and
+`Data` fields, with `Length` and the checksum referring to original bytes and
+`Data` carrying compressed bytes. It adds:
+
+| Field | Proposed meaning |
+| --- | --- |
+| `Compression` | Lowercase algorithm identifier `gzip`. Omitted for a raw block. |
+| `CompressedLength` | Exact compressed byte count before Base64 encoding. Present only for a compressed block. |
+| `Length` | Original, uncompressed block byte count. |
+| `Data` | Base64 of exactly one complete GZip member when compressed; Base64 of original bytes when raw. |
+| `ChecksumAlgorithm`, `Checksum` | Existing algorithm and checksum over the original, uncompressed bytes. |
+
+The sender compresses a block only if its complete serialized block
+representation, including Base64 expansion and compression metadata, is
+smaller than the raw representation. Otherwise it sends that block in the
+existing raw form. A burst can therefore contain both raw and compressed
+blocks. This per-block fallback avoids whole-file buffering, bounds working
+memory by the existing block/window limits, and keeps retries block-oriented.
+
+The receiver validates compressed length and encoded input bounds before
+decompression, limits output to the declared original `Length` and negotiated
+`BlockSize`, requires the decompressed byte count to match `Length`, and then
+checks the existing block checksum over those decompressed bytes. Malformed,
+truncated, oversized, trailing, or mismatching data must not be accepted as a
+block.
+The existing whole-file SHA-256 verification remains unchanged. The precise
+compressed-input bound must account for GZip's worst-case expansion and be
+tested at the maximum supported block size.
+
+### Algorithm choice and limits
+
+The proposed initial wire format is GZip (the GZip wrapper around DEFLATE),
+implemented with the platform's built-in `GZipStream`. This API is available
+on the .NET Framework used by Windows PowerShell 5.1 and on modern .NET used
+by PowerShell 7. Brotli may offer a different size/CPU tradeoff, but it is not
+available on the .NET Framework runtime and therefore cannot be the only
+algorithm for the supported runtime matrix. Compression level is a sender
+implementation choice, not a negotiated wire field; benchmark it on supported
+runtimes before choosing a default. See the [.NET GZipStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.gzipstream?view=netframework-4.8.1)
+and [.NET BrotliStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.brotlistream?view=net-8.0).
+
+Compression is an optimization, not a security feature. Decompression must be
+bounded even for authenticated sessions, since authentication does not remove
+resource-exhaustion risks. If compression is not negotiated or a block does
+not become smaller, raw v2 behavior is preserved. If compression or
+decompression itself fails, report/reject that failure rather than disguising
+it as a successful raw transfer.
 
 ## Transfer states
 
