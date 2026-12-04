@@ -1,0 +1,208 @@
+metadata:
+  generated: '2026-12-04'
+  generated_utc: '2026-12-04T06:04:27Z'
+  source_plan_sha256: 3c0e99a26d1701fd708edeb09d4e74f736536f87217c2a9f473ecc6299d22db4
+  source_spec: spec.md
+  target_plan: plan.md
+summary:
+  total_requirements: 12
+  covered_requirements: 12
+  missing_requirements: 0
+  coverage_percentage: 100.0
+requirements:
+- req_id: REQ-001
+  req_description: Capable peers negotiate a session compression format; an absent
+    selection produces raw blocks, an unoffered selection is rejected, and negotiation
+    remains stable through retries.
+  plan_mapping:
+    phase: Phase-3, Phase-5
+    phase_name: Session negotiation and transfer (P1), Documentation and validation
+    items:
+    - item_id: '3.1'
+      description: — Handshake and override
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-002
+  req_description: The sender chooses compression independently per block only when
+    its complete serialized representation is smaller; otherwise it uses the existing
+    raw format.
+  plan_mapping:
+    phase: Phase-2, Phase-3, Phase-5
+    phase_name: Foundational block codec, Session negotiation and transfer (P1), Documentation
+      and validation
+    items:
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-003
+  req_description: The receiver accepts mixed negotiated compressed and raw blocks,
+    restores original bytes in sequence, and preserves retries and file boundaries.
+  plan_mapping:
+    phase: Phase-2, Phase-3, Phase-5
+    phase_name: Foundational block codec, Session negotiation and transfer (P1), Documentation
+      and validation
+    items:
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-004
+  req_description: Lengths and block/file checksums describe original bytes; an unverified
+    file is never promoted over an existing destination.
+  plan_mapping:
+    phase: Phase-2, Phase-3, Phase-5
+    phase_name: Foundational block codec, Session negotiation and transfer (P1), Documentation
+      and validation
+    items:
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-005
+  req_description: The receiver bounds compressed input and decompressed output and
+    rejects malformed, truncated, trailing, oversized, unnegotiated, or length/checksum-mismatched
+    compressed data.
+  plan_mapping:
+    phase: Phase-1, Phase-2, Phase-3, Phase-5
+    phase_name: Feasibility and baseline, Foundational block codec, Session negotiation
+      and transfer (P1), Documentation and validation
+    items:
+    - item_id: '1.1'
+      description: — Strict GZip feasibility
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-006
+  req_description: '`-NoCompression` suppresses the sender''s offer or the receiver''s
+    selection; either endpoint forces a raw session.'
+  plan_mapping:
+    phase: Phase-3, Phase-4, Phase-5
+    phase_name: Session negotiation and transfer (P1), Benchmark override and comparisons
+      (P2), Documentation and validation
+    items:
+    - item_id: '3.1'
+      description: — Handshake and override
+    - item_id: '4.1'
+      description: — Benchmark behavior
+    - item_id: '5.1'
+      description: — Documentation
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-007
+  req_description: '`Test-KlipAroundPerformance -NoCompression` applies the setting
+    to both internal endpoints and identifies the mode in results.'
+  plan_mapping:
+    phase: Phase-4, Phase-5
+    phase_name: Benchmark override and comparisons (P2), Documentation and validation
+    items:
+    - item_id: '4.1'
+      description: — Benchmark behavior
+    - item_id: '5.1'
+      description: — Documentation
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-008
+  req_description: Existing v2 peers interoperate through raw fallback in both sender/receiver
+    directions, including authentication where supported.
+  plan_mapping:
+    phase: Phase-1, Phase-3, Phase-5
+    phase_name: Feasibility and baseline, Session negotiation and transfer (P1), Documentation
+      and validation
+    items:
+    - item_id: '1.2'
+      description: — Interoperability baseline
+    - item_id: '3.1'
+      description: — Handshake and override
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-009
+  req_description: Compression failures surface explicitly and do not silently masquerade
+    as successful raw fallback.
+  plan_mapping:
+    phase: Phase-2, Phase-3, Phase-5
+    phase_name: Foundational block codec, Session negotiation and transfer (P1), Documentation
+      and validation
+    items:
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '3.1'
+      description: — Handshake and override
+    - item_id: '3.2'
+      description: — Sender/receiver integration
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-010
+  req_description: The feature works on supported Windows PowerShell 5.1 and PowerShell
+    7 Windows/Linux runtimes without a new runtime dependency.
+  plan_mapping:
+    phase: Phase-1, Phase-2, Phase-4, Phase-5
+    phase_name: Feasibility and baseline, Foundational block codec, Benchmark override
+      and comparisons (P2), Documentation and validation
+    items:
+    - item_id: '1.1'
+      description: — Strict GZip feasibility
+    - item_id: '2.1'
+      description: — Block representation and bounded decoding
+    - item_id: '4.2'
+      description: — Representative measurements
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-011
+  req_description: Public help and relevant user, protocol, architecture, and release
+    documentation describe implemented behavior and limitations.
+  plan_mapping:
+    phase: Phase-5
+    phase_name: Documentation and validation
+    items:
+    - item_id: '5.1'
+      description: — Documentation
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+- req_id: REQ-012
+  req_description: Benchmarks compare raw and opportunistic transfers using matched
+    inputs and record serialized sizes, end-to-end times, environments, and limitations
+    without asserting an unsupported speed guarantee.
+  plan_mapping:
+    phase: Phase-4, Phase-5
+    phase_name: Benchmark override and comparisons (P2), Documentation and validation
+    items:
+    - item_id: '4.1'
+      description: — Benchmark behavior
+    - item_id: '4.2'
+      description: — Representative measurements
+    - item_id: '5.2'
+      description: — Release-quality verification
+  notes: Generated from task references; semantic review is required.
+missing_requirements: []
+orphan_plan_items: []
+validation:
+  passed: false
+  errors:
+  - Quality gate has not been run.
+  warnings:
+  - ID coverage does not establish semantic coverage or implementation evidence.

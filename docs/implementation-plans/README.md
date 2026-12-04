@@ -90,8 +90,9 @@ each phase rather than repeating it in a second place.
 5. Review requirement/task references when either changes. Any supplementary
    checkpoint is a snapshot until its owner refreshes and verifies it; stale
    snapshots must be identified, not presented as current passing evidence.
-6. When complete, record the outcome and unresolved gaps, then archive the
-   plan according to the project's normal documentation practice.
+6. When complete, record the outcome and unresolved gaps, then move the entire
+   feature folder, including its snapshots, to [archive](archive/README.md).
+   Existing standalone archived plans remain in place.
 
 AI assistants should read the whole plan and linked constraints before acting,
 follow dependencies, update the plan with observed evidence, and report
@@ -110,11 +111,13 @@ python -m venv .\TestResults\plan-tools-venv
 .\TestResults\plan-tools-venv\Scripts\python.exe -m pip install -r .\Build\plan_tools\requirements.txt
 .\TestResults\plan-tools-venv\Scripts\python.exe .\Build\plan_tools\generate_checkpoints.py `
     .\docs\implementation-plans\compression\plan.md `
-    .\TestResults\compression-plan-snapshot
+    .\docs\implementation-plans\compression\snapshots\2026-12-04-review-01
 ```
 
 On Linux, use the virtual environment's `bin/python` in place of the Windows
-`Scripts\python.exe`. Choose an output directory that does **not** already exist.
+`Scripts\python.exe`. Create the feature's `snapshots` parent directory first,
+then choose a dated output directory that does **not** already exist; use the
+UTC date and a distinguishing suffix for multiple runs.
 To run the generator's focused tests, use:
 
 ```powershell
@@ -124,7 +127,8 @@ To run the generator's focused tests, use:
 The generator checks the ID and plan-item conventions above and rejects
 duplicate, missing, or undefined references. It creates a copy of the plan
 with a requirement mapping table, a requirements-only `spec.md`, and YAML
-checkpoints. Pass `--constitution <path>` to copy an existing constitution into
+checkpoints, plus `review.md` for provenance and review status. Pass
+`--constitution <path>` to copy an existing constitution into
 the snapshot; copying one does not ratify it. Existing output paths are
 rejected, so choose a new directory for each run. Requirement and task
 descriptions can use indented continuation lines; fenced code blocks are
@@ -135,8 +139,39 @@ additional adaptation for external gates that do not recognize withdrawals.
 
 These are derived snapshots, not a full feature specification, a quality-gate
 verdict, or proof of implementation. Both checkpoints deliberately record that
-the quality gate has not run. The copied plan's relative links remain relative
-to the source plan; consult the original for those links. An external gate may
+the quality gate has not run. Links in the copied plan may not work from the
+snapshot directory; consult the original plan. An external gate may
 also require an applicable constitution and additional specification or test
 strategy details. Review the content and inputs before relying on its output.
 Nothing automatically refreshes snapshots or runs this generator in CI.
+
+## Snapshot lifecycle and archive
+
+The active feature's `plan.md` is authoritative. Its `snapshots/<UTC-date>-<label>/`
+directories contain historical, derived audit support, not instructions or
+current status. Each generated snapshot records the SHA-256 of the exact source
+plan bytes and a UTC generation timestamp in `review.md` and both checkpoints.
+When the output is under the source plan's directory, the source link remains
+valid if the entire feature folder is moved. For output elsewhere, the source
+is identified by name and hash rather than a potentially private path.
+
+Before using a snapshot, compare its recorded hash to the current source, for
+example:
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\docs\implementation-plans\compression\plan.md
+```
+
+Different hashes mean the snapshot is stale; a matching hash establishes only
+source identity, not semantic correctness. Generate a new dated directory when
+the plan changes or a fresh review is needed. Never overwrite generated files
+in an existing snapshot. A reviewer may update `review.md` to record the
+reviewer or tool, UTC date, scope, outcome, and any evidence location; leave it
+pending until review occurs. Record an actual gate result separately with its
+inputs and limitations, rather than changing the generated checkpoints to
+suggest that generation ran a gate.
+
+Archive completed feature folders together under `archive/`; preserve the
+snapshot and review history. Archived plans, legacy standalone archive files,
+and all snapshots are historical context, not current instructions. These
+conventions guide maintainers and agents but are not automatically enforced.

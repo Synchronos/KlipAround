@@ -1,11 +1,14 @@
 """Generate review snapshots from the KlipAround Markdown plan format."""
 
 import argparse
+import hashlib
+import os
 import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 try:
     import yaml
@@ -29,6 +32,8 @@ WITHDRAWN = re.compile(r"^\[Withdrawn\](?:\s+(.*))?$", re.IGNORECASE | re.DOTALL
 
 @dataclass
 class Requirement:
+    """Represent a plan requirement and its withdrawal status."""
+
     id: str
     description: str
     withdrawn: bool
@@ -36,6 +41,8 @@ class Requirement:
 
 @dataclass
 class Task:
+    """Represent a plan task and its completion status."""
+
     id: str
     item: str
     requirements: list[str]
@@ -46,12 +53,15 @@ class Task:
 
 @dataclass
 class Item:
+    """Represent a numbered plan item and its enclosing phase."""
+
     id: str
     phase: str
     description: str
 
 
 def description_and_withdrawal(text: str, label: str) -> tuple[str, bool]:
+    """Normalize a description and require a reason for withdrawn entries."""
     description = " ".join(line.strip() for line in text.splitlines()).strip()
     match = WITHDRAWN.match(description)
     if match and not (match.group(1) or "").strip():
@@ -60,6 +70,7 @@ def description_and_withdrawal(text: str, label: str) -> tuple[str, bool]:
 
 
 def parse_plan(text: str) -> tuple[dict[str, Requirement], dict[str, str], dict[str, Item], dict[str, Task]]:
+    """Extract plan entries and reject malformed or inconsistent references."""
     tokens = MarkdownIt().parse(text)
     lines = text.splitlines()
     for token in tokens:
@@ -110,7 +121,7 @@ def parse_plan(text: str) -> tuple[dict[str, Requirement], dict[str, str], dict[
                 match = ITEM.match(content)
                 if match:
                     item_id = f"{match.group(1)}.{match.group(2)}"
-                    if phase != match.group(1):
+                    if phase is None or phase != match.group(1):
                         raise ValueError(f"Plan item {item_id} is outside its matching phase.")
                     if item_id in items:
                         raise ValueError(f"Duplicate plan item {item_id}.")
@@ -184,8 +195,10 @@ def parse_plan(text: str) -> tuple[dict[str, Requirement], dict[str, str], dict[
 
 
 def create_snapshot(plan_path: Path, output: Path, constitution: Path | None) -> None:
+    """Write a traceability snapshot without overwriting an existing directory."""
     plan_path = plan_path.resolve(strict=True)
-    text = plan_path.read_text(encoding="utf-8-sig")
+    plan_bytes = plan_path.read_bytes()
+    text = plan_bytes.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     constitution_text = constitution.read_bytes() if constitution else None
     requirements, phases, items, tasks = parse_plan(text)
     active_requirements = [req for req in requirements.values() if not req.withdrawn]
@@ -206,7 +219,7 @@ def create_snapshot(plan_path: Path, output: Path, constitution: Path | None) ->
         "Extracted from the source plan for review; this is not a complete feature specification.",
         "", "## Requirements", "",
     ]
-    requirement_mappings = []
+    requirement_mappings: list[dict[str, object]] = []
     for req in active_requirements:
         related = [task for task in active_tasks if req.id in task.requirements]
         related_item_ids = list(dict.fromkeys(task.item for task in related))
@@ -227,22 +240,26 @@ def create_snapshot(plan_path: Path, output: Path, constitution: Path | None) ->
             "notes": "Generated from task references; semantic review is required.",
         })
 
-    generated = datetime.now(timezone.utc).date().isoformat()
-    spec_checkpoint = {
-        "metadata": {"generated": generated, "source_spec": "spec.md", "target_plan": "plan.md"},
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    source_sha256 = hashlib.sha256(plan_bytes).hexdigest()
+    provenance = {"generated": generated_at[:10], "generated_utc": generated_at,
+                  "source_plan_sha256": source_sha256}
+    spec_warnings = ["ID coverage does not establish semantic coverage or implementation evidence."]
+    spec_checkpoint: dict[str, object] = {
+        "metadata": {**provenance, "source_spec": "spec.md", "target_plan": "plan.md"},
         "summary": {"total_requirements": len(active_requirements), "covered_requirements": len(active_requirements),
                     "missing_requirements": 0, "coverage_percentage": 100.0},
         "requirements": requirement_mappings, "missing_requirements": [], "orphan_plan_items": [],
         "validation": {"passed": False, "errors": ["Quality gate has not been run."],
-                       "warnings": ["ID coverage does not establish semantic coverage or implementation evidence."]},
+                       "warnings": spec_warnings},
     }
-    phase_entries = []
-    upstream = []
+    phase_entries: list[dict[str, object]] = []
+    upstream: list[dict[str, object]] = []
     for phase_id, phase_name in phases.items():
         phase_items = [item for item in active_items if item.phase == phase_id]
         if not phase_items:
             continue
-        entries = []
+        entries: list[dict[str, object]] = []
         for item in phase_items:
             related = [task for task in active_tasks if task.item == item.id]
             refs = list(dict.fromkeys(ref for task in related for ref in task.requirements))
@@ -253,28 +270,46 @@ def create_snapshot(plan_path: Path, output: Path, constitution: Path | None) ->
             })
             upstream.append({"plan_item": item.id, "source_requirements": refs, "tasks": [task.id for task in related]})
         phase_entries.append({"phase_id": f"Phase-{phase_id}", "phase_name": phase_name, "items": entries})
-    task_checkpoint = {
-        "metadata": {"generated": generated, "source_plan": "plan.md", "target_tasks": "plan.md"},
+    task_warnings = ["Task references do not establish implementation or test success."]
+    task_checkpoint: dict[str, object] = {
+        "metadata": {**provenance, "source_plan": "plan.md", "target_tasks": "plan.md"},
         "summary": {"total_plan_items": len(active_items), "covered_plan_items": len(active_items),
                     "missing_plan_items": 0, "coverage_percentage": 100.0,
                     "total_tasks_generated": len(active_tasks), "orphan_tasks": 0},
         "phases": phase_entries, "missing_plan_items": [], "orphan_tasks": [], "upstream_trace": upstream,
         "validation": {"passed": False, "errors": ["Quality gate has not been run."],
-                       "warnings": ["Task references do not establish implementation or test success."]},
+                       "warnings": task_warnings},
     }
     if withdrawn:
         warning = "Withdrawn entries are excluded from mappings but remain in the copied plan; review external-gate compatibility."
-        spec_checkpoint["validation"]["warnings"].append(warning)
-        task_checkpoint["validation"]["warnings"].append(warning)
+        spec_warnings.append(warning)
+        task_warnings.append(warning)
         print(f"Warning: {warning}", file=sys.stderr)
 
-    notice = (f"> Generated snapshot of {plan_path}; relative links refer to the source plan's location. "
-              "Not a quality-gate verdict.\n\n")
+    output_path = output.resolve()
+    if output_path.is_relative_to(plan_path.parent):
+        relative_source = Path(os.path.relpath(plan_path, output_path)).as_posix()
+        source_reference = f"[{plan_path.name}]({quote(relative_source, safe='/.-_~')})"
+    else:
+        source_reference = f"`{plan_path.name}` (locate the original by its SHA-256)"
+    notice = (f"> Historical snapshot of {source_reference}; not an authoritative plan or quality-gate verdict. "
+              "Links in the copied plan may not resolve here; consult the original.\n\n")
+    review = (
+        "# Snapshot provenance and review\n\n"
+        f"- Source: {source_reference}\n"
+        f"- Source SHA-256 (exact bytes): `{source_sha256}`\n"
+        f"- Generated (UTC): {generated_at}\n"
+        "- Review status: pending; no reviewer or review outcome recorded.\n"
+        "- Quality gate: not run.\n\n"
+        "This snapshot is historical evidence, not current instructions. Compare the source hash "
+        "with the current plan before relying on its mappings.\n"
+    )
     output.mkdir()
     checkpoints = output / "checkpoints"
     checkpoints.mkdir()
     (output / "plan.md").write_text(notice + text.rstrip() + "\n\n" + "\n".join(table) + "\n", encoding="utf-8")
     (output / "spec.md").write_text("\n".join(spec_lines) + "\n", encoding="utf-8")
+    (output / "review.md").write_text(review, encoding="utf-8")
     for name, data in (("spec-to-plan.yaml", spec_checkpoint), ("plan-to-tasks.yaml", task_checkpoint)):
         (checkpoints / name).write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
     if constitution_text is not None:
@@ -286,6 +321,7 @@ def create_snapshot(plan_path: Path, output: Path, constitution: Path | None) ->
 
 
 def main() -> None:
+    """Parse command-line arguments and report snapshot generation errors."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", type=Path, help="authoritative Markdown plan")
     parser.add_argument("output", type=Path, help="new output directory (must not exist)")

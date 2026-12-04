@@ -22,8 +22,8 @@ and the superseded artifacts were removed.
 The [compression plan](../implementation-plans/compression/plan.md) now pilots
 a [single-document format](../implementation-plans/README.md) with numbered
 requirements and task references, combining a working plan with lightweight
-traceability. An optional generator produces disposable mapping and checkpoint
-snapshots from the plan without changing it. It uses Python with Markdown and
+traceability. An optional generator produces dated mapping and checkpoint
+snapshots beside the plan without changing it. It uses Python with Markdown and
 YAML libraries; this planning tool is separate from the PowerShell module.
 
 Which style should be used for future implementation work, and when is the
@@ -95,7 +95,10 @@ items and excludes withdrawn work from active mappings, while retaining it in
 the copied plan. It emits checkpoints marked as not yet validated and a derived
 requirements-only specification. A full external quality gate still needs an
 applicable constitution and may require additional specification and testing
-details. Generated snapshots are not automatically synchronized. Neither ID
+details. Retained snapshots record source hashes, generation time, and pending
+review; completed feature folders and snapshots move together to the archive.
+Snapshots and archived plans are historical context, not current instructions.
+Generated snapshots are not automatically synchronized. Neither ID
 coverage nor a `passed` field proves implementation, test success, or ongoing
 synchronization.
 

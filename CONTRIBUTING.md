@@ -4,6 +4,8 @@ KlipAround is a PowerShell module. Start with the [README](README.md),
 [architecture](docs/architecture.md), and [decision index](docs/decisions/README.md).
 Use the [protocol reference](docs/protocol-v2.md) for wire behavior.
 For planned changes, see the [implementation plan format and template](docs/implementation-plans/README.md).
+Active plans are authoritative; snapshots and archived plans are historical
+context, not current instructions.
 
 ## Development setup
 
