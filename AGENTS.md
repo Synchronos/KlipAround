@@ -35,9 +35,10 @@ command blocks into this file.
   policy, and partial-file cleanup.
 * Add focused regression cases to the existing test suite for changed behavior.
 * [.editorconfig](.editorconfig) sets the file basics (UTF-8, LF, final newline,
-  four-space indentation, two for YAML). There is no analyzer settings file or
-  other style configuration. Match surrounding code, and do not fix unrelated
-  analyzer warnings.
+  four-space indentation, two for YAML), and
+  [PSScriptAnalyzerSettings.psd1](PSScriptAnalyzerSettings.psd1) holds the
+  analyzer settings (errors only, as in CI). Match surrounding code, and do not
+  fix unrelated analyzer warnings.
 
 ## Safety
 

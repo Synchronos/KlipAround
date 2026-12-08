@@ -112,7 +112,7 @@ In PowerShell 7, also run the CI analysis and packaging checks:
 ```powershell
 $ErrorActionPreference = 'Stop'
 Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-$errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -ErrorAction Stop)
+$errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop)
 if ($errors.Count -gt 0) {
     $errors | Format-List
     throw "PSScriptAnalyzer found $($errors.Count) error(s)."
@@ -125,7 +125,8 @@ Invoke-Pester -Configuration $config
 ```
 
 Package tests build under Pester's test directory; they do not publish.
-CI gates analyzer errors, not every warning. Do not suppress new warnings
+CI gates analyzer errors, not every warning; the gate is defined by the
+[settings file](PSScriptAnalyzerSettings.psd1) and `-Severity Error`. Do not suppress new warnings
 without understanding them or fix unrelated baseline warnings as incidental work.
 
 ### Simulated versus native testing

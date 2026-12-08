@@ -49,7 +49,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-          $errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -ErrorAction Stop)
+          $errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop)
           if ($errors.Count -gt 0) {
               $errors | Format-List
               throw "PSScriptAnalyzer found $($errors.Count) error(s)."
