@@ -26,6 +26,18 @@ These guides are maintained in the
 package includes this README, release notes, and command/about help, but not
 the repository's `docs` directory or contributor guide.
 
+## Requirements
+
+* Windows PowerShell 5.1 or PowerShell 7 on Windows, or PowerShell 7 on Linux.
+* Both endpoints run KlipAround and share a text clipboard, for example through
+  clipboard-enabled Remote Desktop redirection.
+* Linux also needs `xclip` and an accessible X11 or XWayland display. Native
+  Wayland-only and headless sessions are not supported.
+* Transfers, probes, and benchmarks overwrite clipboard contents.
+
+See [compatibility and validation](docs/compatibility.md) for what has and has
+not been verified.
+
 ## Design goals
 
 KlipAround is intentionally optimized for clipboard-driven transfer rather than serial/modem interoperability. The protocol goals are:
@@ -174,6 +186,9 @@ normal workstation or shared CI runner. See the
 for the run and cleanup procedure.
 
 ## Recommended workflow
+
+The examples use Windows paths; on Linux, substitute existing POSIX paths
+(for example `/tmp/inbox`).
 
 1. Start receiver on destination machine/session.
 2. Start sender on source machine/session.
