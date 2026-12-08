@@ -5,7 +5,8 @@ KlipAround is a PowerShell module. Start with the [README](README.md),
 Use the [protocol reference](docs/protocol-v2.md) for wire behavior.
 For planned changes, see the [implementation plan format and template](docs/implementation-plans/README.md).
 Active plans are authoritative; snapshots and archived plans are historical
-context, not current instructions.
+context, not current instructions. AI assistants should also read
+[AGENTS.md](AGENTS.md).
 
 ## Development setup
 
@@ -111,7 +112,7 @@ In PowerShell 7, also run the CI analysis and packaging checks:
 ```powershell
 $ErrorActionPreference = 'Stop'
 Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
-$errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -ErrorAction Stop)
+$errors = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop)
 if ($errors.Count -gt 0) {
     $errors | Format-List
     throw "PSScriptAnalyzer found $($errors.Count) error(s)."
@@ -124,7 +125,8 @@ Invoke-Pester -Configuration $config
 ```
 
 Package tests build under Pester's test directory; they do not publish.
-CI gates analyzer errors, not every warning. Do not suppress new warnings
+CI gates analyzer errors, not every warning; the gate is defined by the
+[settings file](PSScriptAnalyzerSettings.psd1) and `-Severity Error`. Do not suppress new warnings
 without understanding them or fix unrelated baseline warnings as incidental work.
 
 ### Simulated versus native testing
@@ -170,6 +172,9 @@ outstanding gaps.
 ## Change expectations
 
 * Follow the existing public/private script organization and naming.
+* Write the module and its dependent scripts in PowerShell. Project
+  meta-tools, such as the Python planning tools in `Build/plan_tools`, may use
+  another suitable language.
 * Add focused regression cases to the existing test suite for changed behavior.
   Run the smallest relevant checks first, then the release matrix as appropriate.
 * Keep source/received paths literal where intended; preserve filename validation,
@@ -193,7 +198,8 @@ contents must be clearly marked.
 
 ## Before submitting
 
-Describe the problem, focused changes, validation command/results, and any
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Report
+vulnerabilities per the [security policy](SECURITY.md). Describe the problem, focused changes, validation command/results, and any
 remaining gap. Exclude credentials, private paths, raw clipboard envelopes,
 generated installers, and temporary outputs. Review `git diff --check` and the
 staged diff. Publishing is a separate maintainer action governed by the

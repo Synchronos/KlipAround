@@ -19,11 +19,24 @@ See the [release notes](RELEASE-NOTES.md) for changes by version.
 | [Architectural decisions](docs/decisions/README.md) | Decisions and their rationale in MADR format. |
 | [Contributing](CONTRIBUTING.md) | Development setup, existing checks, and change expectations. |
 | [Release checklist](docs/releasing.md) | Validate, publish, and independently verify an exact release package. |
+| [Security policy](SECURITY.md) | Trust model summary and how to report a vulnerability. |
 
 These guides are maintained in the
 [source repository](https://github.com/Synchronos/KlipAround). The Gallery
 package includes this README, release notes, and command/about help, but not
 the repository's `docs` directory or contributor guide.
+
+## Requirements
+
+* Windows PowerShell 5.1 or PowerShell 7 on Windows, or PowerShell 7 on Linux.
+* Both endpoints run KlipAround and share a text clipboard, for example through
+  clipboard-enabled Remote Desktop redirection.
+* Linux also needs `xclip` and an accessible X11 or XWayland display. Native
+  Wayland-only and headless sessions are not supported.
+* Transfers, probes, and benchmarks overwrite clipboard contents.
+
+See [compatibility and validation](docs/compatibility.md) for what has and has
+not been verified.
 
 ## Design goals
 
@@ -174,6 +187,9 @@ for the run and cleanup procedure.
 
 ## Recommended workflow
 
+The examples use Windows paths; on Linux, substitute existing POSIX paths
+(for example `/tmp/inbox`).
+
 1. Start receiver on destination machine/session.
 2. Start sender on source machine/session.
 3. Keep both commands running until transfer completes.
@@ -213,6 +229,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-TimeoutSeconds` (default `90`): response timeout
 - `-MaxRetries` (default `5`): retries before failure
 - `-SessionId`: optional explicit session identity
+- `-AuthKey`: optional shared key that enables HMAC-signed, nonce-bound
+  authenticated mode; both endpoints must use the same key
+- `-PassThru`: return transfer summary details
 
 ### Receive-KlipAround
 
@@ -220,6 +239,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-TimeoutSeconds` (default `90`)
 - `-Force`: overwrite existing files
 - `-SessionId`: optional explicit session identity
+- `-AuthKey`: optional shared key; the receiver then requires signed messages
+  and rejects unauthenticated senders
+- `-PassThru`: return the written files
 
 ## Diagnostics
 
