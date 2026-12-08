@@ -213,6 +213,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-TimeoutSeconds` (default `90`): response timeout
 - `-MaxRetries` (default `5`): retries before failure
 - `-SessionId`: optional explicit session identity
+- `-AuthKey`: optional shared key that enables HMAC-signed, nonce-bound
+  authenticated mode; both endpoints must use the same key
+- `-PassThru`: return transfer summary details
 
 ### Receive-KlipAround
 
@@ -220,6 +223,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-TimeoutSeconds` (default `90`)
 - `-Force`: overwrite existing files
 - `-SessionId`: optional explicit session identity
+- `-AuthKey`: optional shared key; the receiver then requires signed messages
+  and rejects unauthenticated senders
+- `-PassThru`: return the written files
 
 ## Diagnostics
 

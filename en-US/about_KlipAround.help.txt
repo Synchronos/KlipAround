@@ -50,7 +50,13 @@ EXAMPLES
         PS> New-KlipAroundBootstrap -Path .\Install-KlipAround.ps1
         PS> .\Install-KlipAround.ps1 -Scope CurrentUser
 
+    Example 7: Authenticate a transfer with a shared key
+
+        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -AuthKey $key
+        PS> Send-KlipAround -Path C:\Temp\Sample.bin -AuthKey $key
+
 NOTES
+    * Use the same -AuthKey on both ends or omit it on both; mixed use is rejected.
     * Sender and receiver must run concurrently in clipboard-connected sessions.
     * The transport probe replaces clipboard contents only with -NoRestoreClipboard.
     * Progress bars are shown for overall transfer and per-file block progress.

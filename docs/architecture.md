@@ -368,8 +368,11 @@ unique partial file; existing files require explicit replacement.
 ### Security and trust
 
 Clipboard text contains protocol metadata and Base64 file content. Base64 and
-checksums provide neither confidentiality nor peer authentication. An actor
-with clipboard access can observe or replace messages; use only a trusted
+checksums provide neither confidentiality nor peer authentication. The
+optional `-AuthKey` mode ([ADR 0016](decisions/0016-add-optional-authkey-authentication-mode.md),
+[protocol](protocol-v2.md#authenticated-mode--authkey)) adds HMAC-SHA256
+message signatures and nonce binding, but it is off by default and does not
+encrypt content. Without it, an actor with clipboard access can observe or replace messages; use only a trusted
 clipboard connection and trusted endpoints. Debug output can include raw
 envelopes and thus file content. Treat a generated bootstrap script as
 executable code from its source: its embedded SHA-256 check is not a signature.
@@ -502,7 +505,7 @@ These are in suggested priority order by consequence.
 
 | Risk | Impact | Mitigation and verification status |
 | --- | --- | --- |
-| Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no peer authentication or encryption. See [security and trust](#security-and-trust). |
+| Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
 | Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | Proposed only: cap compressed input and decompressed output at the negotiated block limits, verify decompressed length and checksum, and keep whole-file SHA-256 verification. See [Q7](#q7-compression-proposal) and [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |

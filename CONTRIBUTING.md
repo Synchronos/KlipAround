@@ -5,7 +5,8 @@ KlipAround is a PowerShell module. Start with the [README](README.md),
 Use the [protocol reference](docs/protocol-v2.md) for wire behavior.
 For planned changes, see the [implementation plan format and template](docs/implementation-plans/README.md).
 Active plans are authoritative; snapshots and archived plans are historical
-context, not current instructions.
+context, not current instructions. AI assistants should also read
+[AGENTS.md](AGENTS.md).
 
 ## Development setup
 
@@ -170,6 +171,9 @@ outstanding gaps.
 ## Change expectations
 
 * Follow the existing public/private script organization and naming.
+* Write the module and its dependent scripts in PowerShell. Project
+  meta-tools, such as the Python planning tools in `Build/plan_tools`, may use
+  another suitable language.
 * Add focused regression cases to the existing test suite for changed behavior.
   Run the smallest relevant checks first, then the release matrix as appropriate.
 * Keep source/received paths literal where intended; preserve filename validation,
