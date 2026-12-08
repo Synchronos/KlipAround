@@ -19,6 +19,7 @@ See the [release notes](RELEASE-NOTES.md) for changes by version.
 | [Architectural decisions](docs/decisions/README.md) | Decisions and their rationale in MADR format. |
 | [Contributing](CONTRIBUTING.md) | Development setup, existing checks, and change expectations. |
 | [Release checklist](docs/releasing.md) | Validate, publish, and independently verify an exact release package. |
+| [Security policy](SECURITY.md) | Trust model summary and how to report a vulnerability. |
 
 These guides are maintained in the
 [source repository](https://github.com/Synchronos/KlipAround). The Gallery

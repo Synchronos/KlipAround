@@ -197,7 +197,8 @@ contents must be clearly marked.
 
 ## Before submitting
 
-Describe the problem, focused changes, validation command/results, and any
+Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Report
+vulnerabilities per the [security policy](SECURITY.md). Describe the problem, focused changes, validation command/results, and any
 remaining gap. Exclude credentials, private paths, raw clipboard envelopes,
 generated installers, and temporary outputs. Review `git diff --check` and the
 staged diff. Publishing is a separate maintainer action governed by the

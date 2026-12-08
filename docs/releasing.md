@@ -20,6 +20,9 @@ the version tag matches `HEAD`, run tests, push Git refs, or publish.
 - [ ] Review public help, [README](../README.md), architecture, protocol, and
   compatibility claims for the release's changes. Record unverified native
   clipboard or RDP scenarios rather than implying they passed.
+- [ ] Update documents that state the current version (for example "KlipAround
+  1.0.4" in the architecture, protocol, and troubleshooting guides), and the
+  [compatibility record](compatibility.md) baseline or a dated evidence entry.
 - [ ] Run the checks in [CONTRIBUTING](../CONTRIBUTING.md) across the
   [CI matrix](../.github/workflows/ci.yml). Resolve failures and review skips.
 - [ ] Commit and review all intended release changes. Confirm CI succeeded

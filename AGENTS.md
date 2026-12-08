@@ -85,4 +85,6 @@ generated checkpoints record that no gate was run.
 
 Follow [Before submitting](CONTRIBUTING.md#before-submitting): describe the
 problem, focused changes, validation commands and results, and remaining gaps.
-Review `git diff --check` and the staged diff. There is no pull request template.
+Review `git diff --check` and the staged diff. Use the
+[pull request template](.github/PULL_REQUEST_TEMPLATE.md). Report security
+issues per the [security policy](SECURITY.md), not in public issues or PRs.
