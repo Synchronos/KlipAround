@@ -34,8 +34,10 @@ command blocks into this file.
 * Preserve literal-path handling, filename validation, the explicit overwrite
   policy, and partial-file cleanup.
 * Add focused regression cases to the existing test suite for changed behavior.
-* No repository style configuration (such as `.editorconfig`) exists. Match
-  surrounding code, and do not fix unrelated analyzer warnings.
+* [.editorconfig](.editorconfig) sets the file basics (UTF-8, LF, final newline,
+  four-space indentation, two for YAML). There is no analyzer settings file or
+  other style configuration. Match surrounding code, and do not fix unrelated
+  analyzer warnings.
 
 ## Safety
 
