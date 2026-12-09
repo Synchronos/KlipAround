@@ -69,6 +69,10 @@ command blocks into this file.
   compatibility on both endpoints.
 * Architectural changes: add or supersede an [ADR](docs/decisions/README.md) and
   update the [architecture](docs/architecture.md).
+* When reconstructing a decision, distinguish source evidence from inference,
+  leave uncertain dates unset, and identify unsupported rationale as unknown.
+  Document later changes in a new or superseding record rather than silently
+  changing the historical decision.
 * Documents that state the current version (for example "KlipAround 1.0.4")
   must be reviewed whenever the module version changes.
 
@@ -78,7 +82,9 @@ For planned work, follow the active feature's plan,
 `docs/implementation-plans/<feature>/plan.md`, and the
 [implementation plan guide](docs/implementation-plans/README.md). The plan
 format is a pilot (ADR 0019 is proposed); the guide describes the conventions
-but they are not automatically enforced.
+but they are not automatically enforced. Read the whole plan and linked
+constraints before acting, follow dependencies, update the plan with observed
+evidence, and report unexecuted checks.
 
 Generated snapshots under `snapshots/` and everything under
 `docs/implementation-plans/archive/` are historical context, not current

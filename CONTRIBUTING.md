@@ -213,6 +213,14 @@ full module test run unless they change executable examples or validation toolin
 Review examples against command help; examples that publish or alter clipboard
 contents must be clearly marked.
 
+## Integrating changes with uncommitted work
+
+Review the actual incoming PR and its base before integrating it. Before and
+after the integration, compare the tracked staged and unstaged changes and
+account for untracked paths and their contents. Avoid exposing sensitive
+contents in records or output. Nonoverlapping paths alone do not establish that
+local work survived; investigate any unexpected differences or conflicts.
+
 ## Before submitting
 
 Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Report

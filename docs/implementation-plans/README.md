@@ -79,14 +79,21 @@ each phase rather than repeating it in a second place.
    phases by actual dependencies. Name relevant paths and make tasks actionable.
 2. Review that each active requirement has appropriate implementation and
    verification work, and that each task's references are meaningful. Record
-   feasibility gates and decisions that block implementation.
+   feasibility gates and decisions that block implementation. For a risky
+   assumption, specify the required behavior and relevant runtime families;
+   keep dependent work blocked until the gate's evidence is sufficient.
 3. During execution, update task checkboxes and phase status in the same change
    as the work where practical. Record deviations and new decisions rather than
    rewriting history. Do not mark a task complete when a required check is
    skipped or blocked.
-4. Record commands, runtime/environment, outcomes, skips, and limitations
-   appropriate to the work. Distinguish planned checks from results and
-   simulated evidence from native integration evidence.
+4. Before validation, identify the required cases, environments, inputs,
+   safety restrictions, and pass conditions. Record commands, actual case
+   counts and outcomes, skips, and limitations appropriate to the work.
+   Distinguish planned checks from results and simulated evidence from native
+   integration evidence. When using an external artifact, record separately
+   the evidence for source identity, published artifact identity, the artifact
+   actually loaded, and observed behavior, as applicable; one does not prove
+   the others.
 5. Review requirement/task references when either changes. Any supplementary
    checkpoint is a snapshot until its owner refreshes and verifies it; stale
    snapshots must be identified, not presented as current passing evidence.
@@ -94,10 +101,12 @@ each phase rather than repeating it in a second place.
    feature folder, including its snapshots, to [archive](archive/README.md).
    Existing standalone archived plans remain in place.
 
-AI assistants should read the whole plan and linked constraints before acting,
-follow dependencies, update the plan with observed evidence, and report
-unexecuted checks. Other planning workflows may require additional artifacts
-or their own task syntax; these IDs alone do not guarantee compatibility.
+Other planning workflows may require additional artifacts or their own task
+syntax; these IDs alone do not guarantee compatibility.
+Before using such a workflow, check its required inputs and whether existing
+artifacts satisfy them. Obtain or create missing inputs when needed; do not
+present generated summaries as full specifications or unratified documents as
+approved constitutions.
 Record planning-methodology observations separately in
 [methodology observations](methodology-observations.md), not in feature plans.
 
@@ -165,15 +174,16 @@ Get-FileHash -Algorithm SHA256 .\docs\implementation-plans\compression\plan.md
 ```
 
 Different hashes mean the snapshot is stale; a matching hash establishes only
-source identity, not semantic correctness. Hashes cover exact bytes, including
-line endings, so Git checkout conversion can cause a mismatch even when the
-visible text is unchanged. Generate a new dated directory when the plan changes
-or a fresh review is needed. Never overwrite generated files in an existing
-snapshot. A reviewer may update `review.md` to record the
-reviewer or tool, UTC date, scope, outcome, and any evidence location; leave it
-pending until review occurs. Record an actual gate result separately with its
-inputs and limitations, rather than changing the generated checkpoints to
-suggest that generation ran a gate.
+source identity, not semantic correctness. Compare against the original source
+plan, not the generated copy with its added notice and mapping table. Hashes
+cover exact bytes, including line endings, so Git checkout conversion can cause
+a mismatch even when the visible text is unchanged. Generate a new dated
+directory when the plan changes or a fresh review is needed. Never overwrite
+generated files in an existing snapshot. A reviewer may update `review.md` to
+record the reviewer or tool, UTC date, scope, outcome, and any evidence
+location; leave it pending until review occurs. Record an actual gate result
+separately with its inputs and limitations, rather than changing the generated
+checkpoints to suggest that generation ran a gate.
 
 Archive completed feature folders together under `archive/`; preserve the
 snapshot and review history. Archived plans, legacy standalone archive files,

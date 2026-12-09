@@ -83,9 +83,12 @@ passing interoperability evidence.
 
 - [x] T002 [REQ-008] [Plan:1.2] Extend the harness in `Tests/KlipAround.Tests.ps1` to exercise an isolated, verified 1.0.4 endpoint alongside the checkout endpoint over shared simulated transport; cover both directions and record package identity.
 
-**Acceptance criteria:** Record a viable, tested strict validation approach and
-verified legacy endpoint identity. If either is unavailable, record the
-blocker rather than claiming the gate passed.
+**Acceptance criteria:** Record a strict validation approach that passes the
+complete, malformed, truncated, corrupt, trailing, concatenated, and bounded
+output cases on both .NET runtime families. Record source and published package
+identity, the loaded endpoint paths, and successful simulated transfers for all
+four legacy pairings. If either gate lacks required evidence, record the blocker
+rather than claiming it passed.
 
 ### Phase 2: Foundational block codec
 
@@ -112,8 +115,9 @@ selection rule and verify maximum-block cases.
 - [ ] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-010] [Plan:2.1] Implement the negotiated encoding and strict bounded decoder in `Private/KlipAroundProtocol.ps1`, using only the API approach verified by T001.
 - [ ] T005 [REQ-005, REQ-009, REQ-010] [Plan:2.1] Add malformed, truncated, corrupt trailer, trailing/concatenated member, oversized input/output, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; prove invalid bytes cannot be accepted.
 
-**Acceptance criteria:** Focused codec tests pass, the raw default remains
-compatible, and malformed or unnegotiated input is rejected within bounds.
+**Acceptance criteria:** Focused codec tests pass with their runtimes and
+outcomes recorded, the raw default remains compatible, and malformed or
+unnegotiated input is rejected within bounds.
 
 ### Phase 3: Session negotiation and transfer (P1)
 
@@ -147,9 +151,10 @@ safe staging, explicit overwrite policy, and partial-file cleanup.
 - [ ] T008 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Wire `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated messages, and original-byte hashing.
 - [ ] T009 [REQ-001, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Extend `Tests/KlipAround.Tests.ps1` with negotiated mixed-block transfers, SREJ/lost ACK, authenticated transfer and tampering, malformed-block recovery, empty and boundary files, SHA-256 verification, overwrite policy and destination preservation, partial-file cleanup, and both new/1.0.4 peer directions.
 
-**Acceptance criteria:** Negotiation and transfer tests pass, invalid blocks
-are not accepted or promoted, and both legacy pairings transfer matching bytes
-without sending compressed blocks to the old peer.
+**Acceptance criteria:** Record passing negotiation and transfer test results,
+including authenticated cases. Invalid blocks are not accepted or promoted;
+both legacy directions, signed and unsigned, transfer matching bytes without
+sending compressed blocks to the old peer.
 
 ### Phase 4: Benchmark override and comparisons (P2)
 
@@ -184,10 +189,11 @@ operator approval and isolated endpoints; record unavailable runtimes as gaps.
 
 - [ ] T012 [REQ-010, REQ-012] [Plan:4.2] Use `Tests/KlipAround.Tests.ps1` harness or a task-local measurement script to run matched in-memory workload comparisons; record measurements and methodology in this plan without committing generated payloads or private data.
 
-**Acceptance criteria:** Both endpoints receive the override, output identifies
-the requested mode, and matched workloads on all three supported runtimes
-report sizes, times, environments, integrity results, and measurement
-limitations. An unavailable runtime remains an explicit validation gap.
+**Acceptance criteria:** Tests confirm that both endpoints receive the override
+and output identifies the requested mode. Matched workloads on all three
+supported runtimes report sizes, times, environments, integrity results, and
+measurement limitations. An unavailable runtime remains an explicit validation
+gap.
 
 ### Phase 5: Documentation and validation
 
@@ -223,19 +229,29 @@ unavailable runtime or compatibility evidence.
 - [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012] [Plan:5.2] Run focused and full checks described in `CONTRIBUTING.md` and `.github/workflows/ci.yml`, including both legacy endpoint pairings; review the matched benchmark evidence, and record results, skips, and limitations in this plan.
 
 **Acceptance criteria:** Documentation reflects verified behavior; focused and
-unfiltered tests pass on the supported matrix, with checks, skips, and any
-remaining gaps recorded. Unavailable platforms are not claimed as validated.
+unfiltered tests pass on the supported matrix, and analyzer and package checks
+pass. Record commands, counts, skips, and remaining gaps. Required skipped
+checks and unavailable platforms are not claimed as validated.
 
 ## Validation and evidence
 
-**Planned:** Primary evidence is isolated Pester coverage and the documented three-runtime
-matrix. Test signed and unsigned sessions, old/new peer pairings, raw/mixed
-blocks, retry behavior, malicious inputs, staging safety, benchmark propagation,
-and matching file hashes. Native clipboard and RDP validation are separate,
-explicitly authorized activities; skipped or unavailable checks remain gaps.
-The benchmark currently creates random bytes: use a separate matched-input
-harness for compressible and already-compressed data unless the user approves
-an expanded benchmark interface.
+**Planned:** Use isolated Pester tests and the three-runtime matrix described
+in the phases above. Required cases cover strict decoding, signed and unsigned
+old/new peer pairings, raw/mixed blocks, retries, malicious inputs, staging
+safety, benchmark propagation, and matching file hashes. For a required test,
+the named case must run and pass; an exit code alone, a skipped case, or a
+filter that excludes it is not passing evidence. Record exact commands,
+runtimes, counts, and limitations.
+
+The Phase 1 gate requires a verified 1.0.4 package: establish source and
+published-package identity, verify which modules each endpoint loaded, and
+record transfer results separately. The strict decoding gate must pass on both
+.NET runtime families before T004. The benchmark currently creates random
+bytes: use a separate matched-input harness for compressible and
+already-compressed data unless the user approves an expanded benchmark
+interface. Native clipboard and RDP validation are separate, explicitly
+authorized activities; follow the isolation requirements in contributor
+guidance. Simulated results do not prove native transport compatibility.
 
 **Results (2026-12-04 UTC):**
 
@@ -260,16 +276,16 @@ an expanded benchmark interface.
   These observations demonstrate that `GZipStream` alone is not the strict
   validation approach; no viable complete single-member validator has yet
   been established. T001 and the dependent decoder remain incomplete.
-- The retained `KlipAround.1.0.4.nupkg` and an independent `Save-PSResource`
-  PSGallery download both had SHA-256
-  `B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
-  The archive metadata identifies source commit
+- Source identity: archive metadata identifies source commit
   `61a44c6637d668ac94212ee55311b88559abc9f0`, matching remote tag `1.0.4`.
   Fifteen packaged payload files matched that tag after line-ending
-  normalization, and installed and checkout module paths were distinct in
-  separate runspaces. Those checks alone did not establish
-  package publication identity or execute a transfer; the Gallery hash
-  comparison was performed separately.
+  normalization.
+- Published-package identity: the retained `KlipAround.1.0.4.nupkg` and an
+  independent `Save-PSResource` PSGallery download both had SHA-256
+  `B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+- Loaded modules: installed and checkout module paths were distinct in
+  separate runspaces. These identity and path checks did not themselves
+  execute a transfer.
 - The `*Multi-file transfer*` Pester filter ran the existing simulated matrix
   and four added 1.0.4/checkout cases (both directions, unsigned and
   authenticated) on each Windows runtime: 23 passed, 0 failed, 1 skipped,
@@ -279,7 +295,7 @@ an expanded benchmark interface.
   endpoint's imported module path. Received file SHA-256 matched the input.
   Windows PowerShell again imported Pester 6.2.0 by explicit manifest path.
 - Compression implementation, Linux runtime, native clipboard/RDP, and
-  benchmark checks have not been run.
+  compression benchmark comparisons had not been run.
 
 **Additional feasibility probe (2026-12-09 UTC):** A raw `DeflateStream`
 probe removed the final byte from a GZip member's DEFLATE payload. On Windows
@@ -306,6 +322,31 @@ T001 remains open pending a tested approach on both runtimes.
   path. A filtered run excluding the legacy cases was rejected as required.
   These results cover simulated transfers only, not the full suite or native
   clipboard/RDP.
+
+**Windows readiness checks (2026-12-09 UTC):** In fresh processes with
+`KLIPAROUND_TEST_REAL_CLIPBOARD=0`, ran the unfiltered module suite on both
+Windows runtimes using:
+
+```powershell
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+Invoke-Pester -Configuration $config
+```
+
+PowerShell 7.7.1 reported 143 passed, 0 failed, 10 skipped, and 0 not run;
+Windows PowerShell 5.1.26100.9818 reported 142 passed, 0 failed, 11 skipped,
+and 0 not run. Both exited 0; Windows PowerShell used the existing Pester
+module directory in its process-local module path. These are pre-compression
+Windows results, not evidence of the future feature or native transfer behavior.
+
+In PowerShell 7, `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
+.\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop` reported
+zero errors. The contributor-documented Pester configuration for
+`.\Build\New-KlipAroundPackage.Tests.ps1` reported 2 passed, 0 failed,
+0 skipped, exit 0. Linux, native clipboard/RDP, and compression benchmark
+comparisons remain unverified.
 
 ## Decisions, deviations, and open items
 
