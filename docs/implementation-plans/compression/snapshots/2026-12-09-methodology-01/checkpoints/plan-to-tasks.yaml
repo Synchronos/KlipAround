@@ -1,0 +1,219 @@
+metadata:
+  generated: '2026-12-09'
+  generated_utc: '2026-12-09T07:26:34Z'
+  source_plan_sha256: 7a050f4024f3ea61add85687e1bdb36fdb305b88234065798110e3f54961c125
+  source_plan: plan.md
+  target_tasks: plan.md
+summary:
+  total_plan_items: 9
+  covered_plan_items: 9
+  missing_plan_items: 0
+  coverage_percentage: 100.0
+  total_tasks_generated: 15
+  orphan_tasks: 0
+phases:
+- phase_id: Phase-1
+  phase_name: Feasibility and baseline
+  items:
+  - item_id: '1.1'
+    description: — Strict GZip feasibility
+    tasks:
+    - task_id: T001
+      description: In `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip
+        contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record
+        the actual API behavior and viable validation approach.
+    notes: ''
+  - item_id: '1.2'
+    description: — Interoperability baseline
+    tasks:
+    - task_id: T002
+      description: Extend the harness in `Tests/KlipAround.Tests.ps1` to exercise
+        an isolated, verified 1.0.4 endpoint alongside the checkout endpoint over
+        shared simulated transport; cover both directions and record package identity.
+    notes: ''
+- phase_id: Phase-2
+  phase_name: Foundational block codec
+  items:
+  - item_id: '2.1'
+    description: — Block representation and bounded decoding
+    tasks:
+    - task_id: T003
+      description: Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw
+        fallback, exact serialized-size comparison, empty/single-byte/max blocks,
+        both checksums, and mixed data.
+    - task_id: T004
+      description: Implement the negotiated encoding and strict bounded decoder in
+        `Private/KlipAroundProtocol.ps1`, using only the API approach verified by
+        T001.
+    - task_id: T005
+      description: Add malformed, truncated, corrupt trailer, trailing/concatenated
+        member, oversized input/output, length mismatch, unnegotiated format, checksum
+        mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; prove
+        invalid bytes cannot be accepted.
+    notes: ''
+- phase_id: Phase-3
+  phase_name: Session negotiation and transfer (P1)
+  items:
+  - item_id: '3.1'
+    description: — Handshake and override
+    tasks:
+    - task_id: T006
+      description: Add sender/receiver negotiation, `-NoCompression` separately on
+        each endpoint, legacy-field-absence, invalid selection, retry consistency,
+        and authenticated handshake cases in `Tests/KlipAround.Tests.ps1`.
+    - task_id: T007
+      description: Implement offer and selection handling in `Public/Send-KlipAround.ps1`
+        and `Public/Receive-KlipAround.ps1`, including all repeated `HELLO_ACK` paths.
+    notes: ''
+  - item_id: '3.2'
+    description: — Sender/receiver integration
+    tasks:
+    - task_id: T008
+      description: Wire `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1`
+        and `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated
+        messages, and original-byte hashing.
+    - task_id: T009
+      description: Extend `Tests/KlipAround.Tests.ps1` with negotiated mixed-block
+        transfers, SREJ/lost ACK, authenticated transfer and tampering, malformed-block
+        recovery, empty and boundary files, SHA-256 verification, overwrite policy
+        and destination preservation, partial-file cleanup, and both new/1.0.4 peer
+        directions.
+    notes: ''
+- phase_id: Phase-4
+  phase_name: Benchmark override and comparisons (P2)
+  items:
+  - item_id: '4.1'
+    description: — Benchmark behavior
+    tasks:
+    - task_id: T010
+      description: Add `-NoCompression` propagation and mode labeling to `Public/Test-KlipAroundPerformance.ps1`
+        for both endpoints and output shapes.
+    - task_id: T011
+      description: Extend benchmark tests in `Tests/KlipAround.Tests.ps1` to assert
+        sender/job switch propagation, default behavior, result/summary/CSV labels,
+        and failure handling.
+    notes: ''
+  - item_id: '4.2'
+    description: — Representative measurements
+    tasks:
+    - task_id: T012
+      description: Use `Tests/KlipAround.Tests.ps1` harness or a task-local measurement
+        script to run matched in-memory workload comparisons; record measurements
+        and methodology in this plan without committing generated payloads or private
+        data.
+    notes: ''
+- phase_id: Phase-5
+  phase_name: Documentation and validation
+  items:
+  - item_id: '5.1'
+    description: — Documentation
+    tasks:
+    - task_id: T013
+      description: Update `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`,
+        `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`,
+        and `README.md` to document actual command behavior.
+    - task_id: T014
+      description: Reconcile `docs/protocol-v2.md`, `docs/architecture.md`, `docs/troubleshooting.md`,
+        `docs/decisions/0018-negotiate-optional-per-block-gzip-compression.md`, and
+        `RELEASE-NOTES.md` with verified behavior and pending evidence.
+    notes: ''
+  - item_id: '5.2'
+    description: — Release-quality verification
+    tasks:
+    - task_id: T015
+      description: Run focused and full checks described in `CONTRIBUTING.md` and
+        `.github/workflows/ci.yml`, including both legacy endpoint pairings; review
+        the matched benchmark evidence, and record results, skips, and limitations
+        in this plan.
+    notes: ''
+missing_plan_items: []
+orphan_tasks: []
+upstream_trace:
+- plan_item: '1.1'
+  source_requirements:
+  - REQ-005
+  - REQ-010
+  tasks:
+  - T001
+- plan_item: '1.2'
+  source_requirements:
+  - REQ-008
+  tasks:
+  - T002
+- plan_item: '2.1'
+  source_requirements:
+  - REQ-002
+  - REQ-003
+  - REQ-004
+  - REQ-005
+  - REQ-009
+  - REQ-010
+  tasks:
+  - T003
+  - T004
+  - T005
+- plan_item: '3.1'
+  source_requirements:
+  - REQ-001
+  - REQ-006
+  - REQ-008
+  - REQ-009
+  tasks:
+  - T006
+  - T007
+- plan_item: '3.2'
+  source_requirements:
+  - REQ-002
+  - REQ-003
+  - REQ-004
+  - REQ-005
+  - REQ-008
+  - REQ-009
+  - REQ-001
+  tasks:
+  - T008
+  - T009
+- plan_item: '4.1'
+  source_requirements:
+  - REQ-006
+  - REQ-007
+  - REQ-012
+  tasks:
+  - T010
+  - T011
+- plan_item: '4.2'
+  source_requirements:
+  - REQ-010
+  - REQ-012
+  tasks:
+  - T012
+- plan_item: '5.1'
+  source_requirements:
+  - REQ-006
+  - REQ-007
+  - REQ-011
+  tasks:
+  - T013
+  - T014
+- plan_item: '5.2'
+  source_requirements:
+  - REQ-001
+  - REQ-002
+  - REQ-003
+  - REQ-004
+  - REQ-005
+  - REQ-006
+  - REQ-007
+  - REQ-008
+  - REQ-009
+  - REQ-010
+  - REQ-011
+  - REQ-012
+  tasks:
+  - T015
+validation:
+  passed: false
+  errors:
+  - Quality gate has not been run.
+  warnings:
+  - Task references do not establish implementation or test success.
