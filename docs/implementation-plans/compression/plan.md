@@ -2,7 +2,8 @@
 
 ## Purpose
 
-**Status:** Draft; implementation and validation have not started.
+**Status:** Approved; Phase 1 is in progress, with strict decoding feasibility
+still blocking codec implementation.
 
 Extend protocol v2 with negotiated, independent GZip blocks and raw fallback
 for unsupported peers or blocks that do not shrink. Add `-NoCompression` to
@@ -53,7 +54,8 @@ compression requirements and tasks.
 
 **Goal:** Establish strict GZip feasibility and a verified legacy endpoint.
 
-**Status:** Planned.
+**Status:** Interoperability baseline complete on Windows; strict decoding
+feasibility remains open.
 
 **Dependencies:** None.
 
@@ -74,9 +76,12 @@ identity and provenance before use, and otherwise obtain a verified release
 package through the documented release process. Use isolated module paths and
 distinct runspaces/processes, proving the legacy endpoint loads the extracted
 package rather than the checkout. Do not publish, alter existing packages, or
-use a real clipboard without explicit permission.
+use a real clipboard without explicit permission. For compatibility validation,
+use the contributor-documented `-RequireLegacyCompatibility` runner mode so
+missing packages, filtered-out cases, and skipped cases cannot be mistaken for
+passing interoperability evidence.
 
-- [ ] T002 [REQ-008] [Plan:1.2] Extend the harness in `Tests/KlipAround.Tests.ps1` to exercise an isolated, verified 1.0.4 endpoint alongside the checkout endpoint over shared simulated transport; cover both directions and record package identity.
+- [x] T002 [REQ-008] [Plan:1.2] Extend the harness in `Tests/KlipAround.Tests.ps1` to exercise an isolated, verified 1.0.4 endpoint alongside the checkout endpoint over shared simulated transport; cover both directions and record package identity.
 
 **Acceptance criteria:** Record a viable, tested strict validation approach and
 verified legacy endpoint identity. If either is unavailable, record the
@@ -232,8 +237,75 @@ The benchmark currently creates random bytes: use a separate matched-input
 harness for compressible and already-compressed data unless the user approves
 an expanded benchmark interface.
 
-**Results:** Compression implementation, compatibility, runtime, and
-benchmark checks have not been run.
+**Results (2026-12-04 UTC):**
+
+- Generated an [approval-time traceability snapshot](snapshots/2026-12-04-approved-01/review.md).
+  Its mappings are unreviewed and neither external quality gate was run.
+  Later plan edits make that snapshot historical, not current status.
+- A [post-baseline traceability snapshot](snapshots/2026-12-04-baseline-01/review.md)
+  records an earlier plan state. The [updated snapshot](snapshots/2026-12-04-baseline-02/review.md)
+  was reviewed against its matching plan state on 2026-12-09 UTC; subsequent
+  plan edits make it historical. The review was limited to mappings and was
+  not a quality-gate verdict.
+- The in-memory `GZipStream feasibility characterization` Pester cases passed
+  on Windows PowerShell 5.1.26100.9818 (CLR 4.0.30319.42000, .NET Framework
+  release 534296) and PowerShell 7.7.0 (.NET 11.0.0): 5 passed, 0 failed,
+  0 skipped, exit 0 on each; the rest of the suite was not run by this
+  filter. Windows PowerShell loaded the already-installed Pester 6.2.0
+  manifest by explicit path because it was not on its module search path.
+- In direct in-memory probes, both runtimes accepted a complete member, a
+  one-byte-truncated trailer, and trailing data, and rejected a corrupt
+  trailer. Windows PowerShell returned the first member for concatenated
+  input; PowerShell 7 returned both. Bounded reads detected excess output.
+  These observations demonstrate that `GZipStream` alone is not the strict
+  validation approach; no viable complete single-member validator has yet
+  been established. T001 and the dependent decoder remain incomplete.
+- The retained `KlipAround.1.0.4.nupkg` and an independent `Save-PSResource`
+  PSGallery download both had SHA-256
+  `B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+  The archive metadata identifies source commit
+  `61a44c6637d668ac94212ee55311b88559abc9f0`, matching remote tag `1.0.4`.
+  Fifteen packaged payload files matched that tag after line-ending
+  normalization, and installed and checkout module paths were distinct in
+  separate runspaces. Those checks alone did not establish
+  package publication identity or execute a transfer; the Gallery hash
+  comparison was performed separately.
+- The `*Multi-file transfer*` Pester filter ran the existing simulated matrix
+  and four added 1.0.4/checkout cases (both directions, unsigned and
+  authenticated) on each Windows runtime: 23 passed, 0 failed, 1 skipped,
+  exit 0; 127 other cases were not run. The skipped case was the
+  opt-in Linux native clipboard test. Each legacy case checked the archive
+  hash, extracted it into an isolated test directory, and verified each
+  endpoint's imported module path. Received file SHA-256 matched the input.
+  Windows PowerShell again imported Pester 6.2.0 by explicit manifest path.
+- Compression implementation, Linux runtime, native clipboard/RDP, and
+  benchmark checks have not been run.
+
+**Additional feasibility probe (2026-12-09 UTC):** A raw `DeflateStream`
+probe removed the final byte from a GZip member's DEFLATE payload. On Windows
+PowerShell 5.1.26100.9818 it returned no decoded bytes without an exception;
+on PowerShell 7.7.1 it returned all 47 original bytes without an exception.
+The complete stream returned all 47 bytes on both. Both runtimes expose no
+public completion-status property on `DeflateStream`. Therefore output length
+and checksum alone cannot establish that the raw DEFLATE stream reached its
+final block. This probe does not prove that no strict built-in approach exists;
+T001 remains open pending a tested approach on both runtimes.
+
+**Compatibility-runner validation (2026-12-09 UTC):**
+
+- With `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, ran
+  `.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session report directory>`
+  on Windows PowerShell 5.1.26100.9818 and Windows PowerShell 7.7.1.
+  Each filtered run exited 0 with 25 passed, 0 failed, 1 skipped (the
+  disabled native Linux case), and 127 not run; all four required 1.0.4
+  pairings passed. The report directory above is a sanitized placeholder.
+- `Invoke-Pester -Path .\Build\Invoke-KlipAroundTests.Tests.ps1 -CI` passed
+  seven tests on each Windows runtime. The first Windows PowerShell attempt
+  failed because the runner could not discover Pester by name; the successful
+  rerun added the existing Pester module directory to the process module
+  path. A filtered run excluding the legacy cases was rejected as required.
+  These results cover simulated transfers only, not the full suite or native
+  clipboard/RDP.
 
 ## Decisions, deviations, and open items
 

@@ -2,27 +2,26 @@ Set-StrictMode -Version Latest
 
 <#
 .SYNOPSIS
-Sends files using the KlipAround reliable windowed clipboard protocol.
+Sends files through a shared clipboard.
 
 .DESCRIPTION
-Send-KlipAround is the sender side of a two-party transfer. It exchanges control/data
-messages over the clipboard with a concurrently running Receive-KlipAround process on
-the other machine/session.
+Send-KlipAround sends files to Receive-KlipAround through a shared clipboard.
+Run Receive-KlipAround at the same time on the destination computer or session.
 
 .PARAMETER Path
 One or more file paths to transfer. Existing literal paths take precedence over wildcard expansion.
 
 .PARAMETER BlockSize
-Bytes per data block in a DATA_BURST payload. Default is 131072 (128 KiB).
+Bytes per block. Default is 131072 (128 KiB).
 
 .PARAMETER WindowSize
-Number of data blocks sent in each burst before awaiting ACK_REPORT. Default is 16.
+Number of blocks sent before waiting for a response. Default is 16.
 
 .PARAMETER TimeoutSeconds
 Per-message timeout while waiting for receiver responses.
 
 .PARAMETER MaxRetries
-Maximum retries for a timed-out or unadvanced ACK before failing transfer.
+Maximum retries when the receiver does not respond or confirm further progress.
 
 .PARAMETER BlockChecksumAlgorithm
 Checksum algorithm for per-block integrity. Defaults to SHA256.
@@ -35,8 +34,8 @@ computed incrementally while blocks are sent to avoid an extra full file read.
 Optional session identifier. Defaults to a new GUID.
 
 .PARAMETER AuthKey
-Optional shared authentication key. When provided, sender messages include an HMAC signature
-and authenticated nonce context.
+Optional shared authentication key. Use the same key on the receiver. Authentication
+does not encrypt file contents.
 
 .PARAMETER PassThru
 Returns transfer summary details.

@@ -17,9 +17,10 @@ test environment insufficient for routine regression checks.
 ## Decision Outcome
 
 Chosen option: "Run a GitHub Actions matrix across the supported PowerShell
-environments". The workflow validates the manifest and runs Pester on Windows
-PowerShell 5.1, Windows PowerShell 7, and Linux PowerShell 7. PowerShell 7 jobs
-also run packaging tests and check PSScriptAnalyzer errors.
+environments", because a single local environment is insufficient for routine
+platform regression checks. The workflow validates the manifest and runs
+Pester on Windows PowerShell 5.1, Windows PowerShell 7, and Linux PowerShell 7.
+PowerShell 7 jobs also run packaging tests and check PSScriptAnalyzer errors.
 
 ### Consequences
 

@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-23
 ---
 
 # Decline auth-required-by-default protocol evolution
@@ -25,7 +26,9 @@ clipboard environment into a trusted channel.
 ## Decision Outcome
 
 Chosen option: "Keep Phase 2 as the long-term model: optional `-AuthKey`,
-unauthenticated mode still supported".
+unauthenticated mode still supported", because authentication does not make
+an unsafe clipboard environment trusted and existing deployments rely on
+unauthenticated transfers.
 
 Phase 3 is declined for the current roadmap. Authentication remains opt-in and
 documented as optional hardening rather than a complete security boundary.

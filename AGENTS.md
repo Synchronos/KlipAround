@@ -59,6 +59,9 @@ command blocks into this file.
 
 ## Documentation obligations
 
+* Write the README and help documentation, including comment-based and about
+  help, in plain language as much as reasonably possible while preserving
+  accuracy and necessary technical details.
 * Public interface changes: update comment-based help,
   [about help](en-US/about_KlipAround.help.txt), the [README](README.md), and
   [release notes](RELEASE-NOTES.md).

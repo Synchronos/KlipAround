@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-18
 ---
 
 # Generate self-contained offline bootstrap installers
@@ -23,7 +24,8 @@ installation into the intended PowerShell scope.
 ## Decision Outcome
 
 Chosen option: "Generate a standalone PowerShell installer with an embedded
-compressed, Base64-encoded module archive". The installer checks an embedded
+compressed, Base64-encoded module archive", so an offline endpoint can install
+the module from one transferable text file. The installer checks an embedded
 SHA-256 hash, validates archive entries, stages a versioned installation, and
 supports `CurrentUser` and `AllUsers`. Existing same-version installations
 require `-Force`; an unversioned installation is rejected rather than replaced.

@@ -18,7 +18,8 @@ initialization can fail.
 ## Decision Outcome
 
 Chosen option: "Use a Windows clipboard change listener, falling back to
-polling". A background Windows Forms listener reports clipboard changes when
+polling", because polling lets the protocol continue when the listener is
+unavailable. A background Windows Forms listener reports clipboard changes when
 available; the protocol can continue polling if it is unavailable. Listener
 initialization supplies the required assemblies for the active PowerShell
 runtime.

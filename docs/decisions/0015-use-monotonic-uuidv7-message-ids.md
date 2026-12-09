@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-23
 ---
 
 # Use monotonic UUIDv7 message IDs
@@ -17,7 +18,8 @@ time-correlated troubleshooting and deterministic ordering checks less direct.
 
 ## Decision Outcome
 
-Chosen option: "Generate monotonic UUIDv7 message IDs". Message creation now
+Chosen option: "Generate monotonic UUIDv7 message IDs", to improve chronological
+ordering for diagnostics and analysis. Message creation now
 uses UUIDv7 semantics with monotonic progression in same-millisecond
 generation, including counter rollover behavior.
 

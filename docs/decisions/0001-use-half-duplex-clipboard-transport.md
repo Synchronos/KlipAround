@@ -22,7 +22,9 @@ Clipboard updates are shared, replace prior contents, and can be delayed.
 
 ## Decision Outcome
 
-Chosen option: "Use a half-duplex, acknowledgment-driven clipboard protocol".
+Chosen option: "Use a half-duplex, acknowledgment-driven clipboard protocol",
+because it transfers files over a shared text clipboard without a separate
+network service and detects corruption.
 Sender and receiver exchange `HELLO`, file metadata, windowed data bursts,
 acknowledgments, file completion, and session completion messages. Files are
 split into sequenced blocks; block checksums and a whole-file SHA-256 hash

@@ -98,6 +98,8 @@ AI assistants should read the whole plan and linked constraints before acting,
 follow dependencies, update the plan with observed evidence, and report
 unexecuted checks. Other planning workflows may require additional artifacts
 or their own task syntax; these IDs alone do not guarantee compatibility.
+Record planning-methodology observations separately in
+[methodology observations](methodology-observations.md), not in feature plans.
 
 ## Generate a traceability snapshot
 
@@ -163,9 +165,11 @@ Get-FileHash -Algorithm SHA256 .\docs\implementation-plans\compression\plan.md
 ```
 
 Different hashes mean the snapshot is stale; a matching hash establishes only
-source identity, not semantic correctness. Generate a new dated directory when
-the plan changes or a fresh review is needed. Never overwrite generated files
-in an existing snapshot. A reviewer may update `review.md` to record the
+source identity, not semantic correctness. Hashes cover exact bytes, including
+line endings, so Git checkout conversion can cause a mismatch even when the
+visible text is unchanged. Generate a new dated directory when the plan changes
+or a fresh review is needed. Never overwrite generated files in an existing
+snapshot. A reviewer may update `review.md` to record the
 reviewer or tool, UTC date, scope, outcome, and any evidence location; leave it
 pending until review occurs. Record an actual gate result separately with its
 inputs and limitations, rather than changing the generated checkpoints to

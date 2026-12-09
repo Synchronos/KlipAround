@@ -17,9 +17,11 @@ documentation, tests, and license terms without overwriting an earlier build.
 ## Decision Outcome
 
 Chosen option: "Stage an explicit file set and build a NuGet package locally
-before publishing". The build validates the module manifest, copies selected
-files into a temporary staging directory, creates a `.nupkg`, and refuses to
-overwrite an existing package. Publishing is a separate action. A subsequent
+before publishing", to avoid including development artifacts and allow the
+package to be tested before publication. The build validates the module
+manifest, copies selected files into a temporary staging directory, creates a
+`.nupkg`, and refuses to overwrite an existing package. Publishing is a
+separate action. A subsequent
 licensing change added the MIT license to both Gallery packages and offline
 bootstrap installers.
 

@@ -17,7 +17,8 @@ make a successful receive appear to fail immediately.
 ## Decision Outcome
 
 Chosen option: "Use bounded retries, cumulative acknowledgments, and selective
-retransmission". `ACK_REPORT` conveys the next expected sequence and missing
+retransmission", because clipboard updates or acknowledgments can be lost or
+delayed. `ACK_REPORT` conveys the next expected sequence and missing
 sequences. The sender retries unacknowledged bursts within `MaxRetries`, and
 the receiver can re-acknowledge a repeated final burst. After `FIN`, the
 receiver remains available for a bounded grace period to acknowledge retries.

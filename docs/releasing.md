@@ -17,6 +17,8 @@ the version tag matches `HEAD`, run tests, push Git refs, or publish.
   [manifest](../KlipAround.psd1), the [release notes](../RELEASE-NOTES.md),
   and version-specific expectations in the
   [package tests](../Build/New-KlipAroundPackage.Tests.ps1).
+  The URL should point to the GitHub page for `RELEASE-NOTES.md` at the
+  release tag; see [ADR 0020](decisions/0020-use-tagged-release-notes-page.md).
 - [ ] Review public help, [README](../README.md), architecture, protocol, and
   compatibility claims for the release's changes. Record unverified native
   clipboard or RDP scenarios rather than implying they passed.
@@ -91,7 +93,7 @@ $candidateHash
   The repository's `docs` and build tooling are not currently packaged;
   documentation under `docs` is maintained in the source repository.
 - [ ] Check package identity/version, SPDX `MIT` license expression, packaged
-  `README.md` readme, repository project URL, and raw tagged release-notes URL.
+  `README.md` readme, repository project URL, and tagged release-notes page URL.
   Deprecated `owners` and `licenseUrl` fields should be absent.
 - [ ] Check repository provenance: type `git`, canonical `.git` URL,
   `branch="refs/tags/<version>"`, and commit equal to `$sourceCommit`.

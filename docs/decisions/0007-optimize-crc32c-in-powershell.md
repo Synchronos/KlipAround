@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-18
 ---
 
 # Optimize CRC32C in PowerShell without compiled checksum code
@@ -17,7 +18,8 @@ was considered, but an optimization without compiled checksum code was desired.
 ## Decision Outcome
 
 Chosen option: "Hoist repeated conversions and table-lookup work out of the
-PowerShell loop". CRC32C remains available alongside SHA-256; public transfer
+PowerShell loop", to improve CRC32C without introducing compiled checksum code.
+CRC32C remains available alongside SHA-256; public transfer
 commands default to SHA-256 for block checksums, and the whole file is checked
 with SHA-256. This decision concerns the checksum implementation, not the
 Windows clipboard listener's compiled code.

@@ -1,10 +1,16 @@
 # KlipAround
 
-KlipAround is a PowerShell module that implements a reliable, HDLC-inspired file transfer protocol over the clipboard.
+KlipAround transfers files through a shared clipboard using PowerShell. For
+example, you can transfer files between computers connected through Remote
+Desktop clipboard redirection.
 
-It is designed for half-duplex clipboard links (including Remote Desktop clipboard redirection), where sender and receiver exchange control/data messages turn-by-turn.
+Run the sender on the computer with the files and the receiver on the computer
+where you want to save them. They take turns sending data and status messages
+through the clipboard. KlipAround checks the data and retries when needed.
 
-Transfers support empty files and files whose final block contains a single byte.
+KlipAround supports empty files and files whose last block contains a single
+byte. Its protocol is inspired by HDLC; it is not intended for serial or modem
+connections.
 
 See the [release notes](RELEASE-NOTES.md) for changes by version.
 
@@ -12,57 +18,72 @@ See the [release notes](RELEASE-NOTES.md) for changes by version.
 
 | Document | Purpose |
 | --- | --- |
-| [Troubleshooting](docs/troubleshooting.md) | Diagnose clipboard, terminal, transfer, and installation failures. |
-| [Compatibility and validation](docs/compatibility.md) | Supported environments, dated release evidence, and unverified transport scenarios. |
-| [Protocol v2 reference](docs/protocol-v2.md) | Envelope fields, state transitions, acknowledgments, retries, and limitations. |
-| [arc42 architecture and C4 views](docs/architecture.md) | System context, containers, components, deployment, quality scenarios, and risks. |
-| [Architectural decisions](docs/decisions/README.md) | Decisions and their rationale in MADR format. |
-| [Contributing](CONTRIBUTING.md) | Development setup, existing checks, and change expectations. |
-| [Release checklist](docs/releasing.md) | Validate, publish, and independently verify an exact release package. |
-| [Security policy](SECURITY.md) | Trust model summary and how to report a vulnerability. |
+| [Troubleshooting](docs/troubleshooting.md) | Find help with clipboard, terminal, transfer, and installation problems. |
+| [Compatibility and validation](docs/compatibility.md) | See supported environments, test results, and what has not been verified. |
+| [Protocol v2 reference](docs/protocol-v2.md) | Read the message format, transfer steps, retries, and limitations. |
+| [arc42 architecture and C4 views](docs/architecture.md) | Explore the system design, deployment, and risks. |
+| [Architectural decisions](docs/decisions/README.md) | Read the decisions behind the design. |
+| [Contributing](CONTRIBUTING.md) | Set up a development environment and run checks. |
+| [Release checklist](docs/releasing.md) | Validate, publish, and verify a release package. |
+| [Security policy](SECURITY.md) | Understand the security model and report a vulnerability. |
 
-These guides are maintained in the
-[source repository](https://github.com/Synchronos/KlipAround). The Gallery
-package includes this README, release notes, and command/about help, but not
-the repository's `docs` directory or contributor guide.
+These guides are in the [source repository](https://github.com/Synchronos/KlipAround).
+The PowerShell Gallery package includes this README, the release notes, and
+command and about help. It does not include the `docs` directory or the
+contributor guide.
 
 ## Requirements
 
-* Windows PowerShell 5.1 or PowerShell 7 on Windows, or PowerShell 7 on Linux.
-* Both endpoints run KlipAround and share a text clipboard, for example through
-  clipboard-enabled Remote Desktop redirection.
-* Linux also needs `xclip` and an accessible X11 or XWayland display. Native
-  Wayland-only and headless sessions are not supported.
-* Transfers, probes, and benchmarks overwrite clipboard contents.
+* Use Windows PowerShell 5.1 or PowerShell 7 on Windows, or PowerShell 7 on Linux.
+* Run KlipAround on both computers or sessions. They must share a text
+  clipboard, for example through Remote Desktop clipboard redirection.
+* On Linux, install `xclip` and use an accessible X11 or XWayland display.
+  Native Wayland-only sessions and headless sessions without an X11 clipboard
+  are not supported.
+
+**Transfers, clipboard probes, and benchmarks replace clipboard contents.**
+The probe cannot restore the previous contents.
 
 See [compatibility and validation](docs/compatibility.md) for what has and has
 not been verified.
 
+### Linux clipboard access
+
+On Linux, KlipAround uses `xclip` to read and write the clipboard and checks
+for changes at intervals. Clipboard reads and writes have a timeout. A read
+that starts near a message deadline may finish up to one polling interval
+later. KlipAround stops a stalled `xclip` process and reports an error.
+
+Linux clipboard integration tests replace clipboard contents and cannot
+restore them. Before running them, get explicit operator approval. Use a
+disposable environment with a private test X11 display, such as Xvfb. Do not
+forward the host display or clipboard into it. The
+`KLIPAROUND_TEST_REAL_CLIPBOARD` flag enables the tests but does not provide
+approval or isolation. Do not enable it on a normal workstation or shared CI
+runner. See the
+[contributor instructions](CONTRIBUTING.md#simulated-versus-native-testing)
+for the run and cleanup procedure.
+
 ## Design goals
 
-KlipAround is intentionally optimized for clipboard-driven transfer rather than serial/modem interoperability. The protocol goals are:
+KlipAround is designed to:
 
-1. **Reliability over lossy clipboard timing**  
-   Use explicit request/acknowledgment phases, sequence numbers, and bounded retries so transfers complete correctly even when clipboard updates are delayed.
-
-2. **Half-duplex correctness first**  
-   Treat clipboard transport as a shared single-lane link: one side publishes, the other side responds, with deterministic turn-taking and no duplex assumptions.
-
-3. **Integrity at block and file scope**  
-   Detect corruption early with per-block checksums (SHA256 by default) and validate end-to-end correctness with per-file SHA-256 before final acceptance.
-
-4. **Large-file practicality**  
-   Support multi-megabyte to large binary transfers through configurable block sizing and a windowed burst model (`DATA_BURST` / `ACK_REPORT`) tuned for clipboard behavior.
-
-5. **Operability and observability**  
-   Provide predictable diagnostics (`-Verbose`, `-Debug`), progress bars, and a transport preflight (`Test-KlipAroundTransport`) so users can validate and troubleshoot real sessions.
-
-6. **PowerShell-native usability**  
-   Keep interaction model simple and scriptable with explicit sender/receiver cmdlets and standard `Get-Help` support.
+1. **Handle delayed clipboard updates.** The sender and receiver use
+   acknowledgments, sequence numbers, and limited retries.
+2. **Take turns.** Only one side sends at a time; the other side responds.
+   This is called a half-duplex connection.
+3. **Check file integrity.** The receiver checks each block and verifies the
+   whole file with SHA-256 before accepting it.
+4. **Transfer large files.** You can set the block size and the number of
+   blocks sent before the sender waits for a response.
+5. **Help diagnose problems.** The commands provide progress bars,
+   `-Verbose` and `-Debug` output, and a clipboard probe.
+6. **Work with PowerShell scripts.** Use separate send and receive commands
+   and standard `Get-Help` topics.
 
 ## Exported cmdlets
 
-Primary cmdlets:
+The module exports these commands:
 
 - `Send-KlipAround`
 - `Receive-KlipAround`
@@ -70,14 +91,14 @@ Primary cmdlets:
 - `Test-KlipAroundTransport`
 - `Test-KlipAroundPerformance`
 
-Compatibility aliases:
+It also provides these compatibility aliases:
 
 - `Send-KlipAroundClip` -> `Send-KlipAround`
 - `Receive-KlipAroundClip` -> `Receive-KlipAround`
 
 ## Protocol summary
 
-KlipAround uses explicit message types:
+KlipAround uses these message types, in order:
 
 1. `HELLO` / `HELLO_ACK`
 2. `FILE_META` / `FILE_META_ACK`
@@ -85,28 +106,28 @@ KlipAround uses explicit message types:
 4. `FILE_EOF` / `FILE_EOF_ACK`
 5. `FIN` / `FIN_ACK`
 
-Each clipboard payload is a text envelope:
+Each clipboard message is a text envelope containing:
 
 - `-----BEGIN KLIPAROUND/2-----`
 - JSON content containing Base64-encoded data blocks
 - `-----END KLIPAROUND/2-----`
 
-Data integrity:
+To check integrity, KlipAround uses:
 
 - SHA-256 per data block by default (or CRC32C when selected)
 - SHA-256 per file
 
-Selective retransmission:
+If data or acknowledgments are missing:
 
 - `ACK_REPORT` includes cumulative `AckNextSeq` and optional `MissingSeqs`.
-- Sender prioritizes retransmit of `MissingSeqs` (SREJ-style) before sending new sequences.
-- If an acknowledgment is lost, the sender retries the burst up to `MaxRetries`.
-- After `FIN`, the receiver remains available briefly to acknowledge retried completion messages.
-- An interrupted command cannot resume a transfer after it exits.
+- The sender resends the blocks in `MissingSeqs` before sending new blocks.
+- If an acknowledgment is lost, the sender retries the burst up to `MaxRetries` times.
+- After `FIN`, the receiver briefly waits to acknowledge retried completion messages.
+- If a command exits before the transfer finishes, you must restart the transfer.
 
 ## Installation
 
-From the module folder:
+To load the module from its folder:
 
 ```powershell
 Import-Module .\KlipAround.psd1 -Force
@@ -114,17 +135,17 @@ Import-Module .\KlipAround.psd1 -Force
 
 ### Release package
 
-From a source checkout, use PowerShell with Microsoft.PowerShell.PSResourceGet
-1.1.0 or later to create a clean, local NuGet package:
+To build a local NuGet package from a source checkout, use PowerShell with
+Microsoft.PowerShell.PSResourceGet 1.1.0 or later:
 
 ```powershell
 .\Build\New-KlipAroundPackage.ps1
 ```
 
-The package is written to `artifacts` and includes the module, help, README,
-license, and tests; smoke-test artifacts are excluded. The build does not publish to a
-repository and refuses to overwrite an existing package. Supply
-`-OutputDirectory` to choose another location.
+The package is saved in `artifacts`. It includes the module, help, README,
+license, and tests, but not smoke-test artifacts. The build does not publish
+the package or overwrite an existing one. Use `-OutputDirectory` to choose
+another location.
 
 ### Offline bootstrap
 
@@ -134,65 +155,48 @@ On a machine with KlipAround installed, create a self-contained installer:
 New-KlipAroundBootstrap -Path .\Install-KlipAround.ps1
 ```
 
-Transfer the generated script to the offline machine, for example by copying
-its text through a shared clipboard. On Windows:
+Transfer the generated script to the offline computer. For example, on Windows,
+copy its text to a shared clipboard:
 
 ```powershell
 Get-Content -Raw .\Install-KlipAround.ps1 | Set-Clipboard
 ```
 
-Paste the text into a `.ps1` file on the destination, then run:
+On the destination computer, paste the text into a `.ps1` file and run:
 
 ```powershell
 .\Install-KlipAround.ps1 -Scope CurrentUser
 ```
 
-Use `-Scope AllUsers` for a system-wide installation; this normally requires
-administrator privileges on Windows or appropriate write permissions on Linux.
-The installer uses the default module directory for the PowerShell edition
-running it and installs into a versioned `KlipAround` directory. Run it in
-each PowerShell edition that needs its own module directory. If `PSModulePath`
-has been customized, you may need to add the directory or import the installed
-manifest by its full path.
+Use `-Scope AllUsers` to install for all users. This normally requires
+administrator privileges on Windows or write permission on Linux.
 
-An existing installation of the same version is left unchanged unless you run
-the installer with `-Force`. Other version directories are preserved. An
-unversioned installation must be moved or removed first. The generator also
-requires `-Force` to replace an existing bootstrap script.
+The installer puts KlipAround in a versioned directory under the default
+module directory for the PowerShell edition running it. Run the installer in
+each PowerShell edition that needs its own module directory. If you have
+customized `PSModulePath`, you may need to add the directory or import the
+installed manifest by its full path.
 
-The script contains a compressed ZIP archive encoded as MIME-style Base64 and
-verifies its SHA-256 hash before installing. The hash detects accidental
-corruption; it does not authenticate the script. Only run bootstrap scripts
-from sources you trust. The offline machine needs a supported PowerShell
-installation. Using KlipAround for transfers on Linux also requires the
-`xclip` and X11 prerequisites described below.
+The installer leaves an existing installation of the same version unchanged
+unless you use `-Force`. It preserves other version directories. Move or remove
+an unversioned installation first. To replace an existing bootstrap script,
+use `-Force` when you generate it.
 
-On Linux, use PowerShell 7 with `xclip` installed and an accessible X11 display
-(or XWayland). KlipAround uses `xclip` directly and polls for clipboard changes.
-Native Wayland-only sessions and headless SSH sessions without an X11 clipboard
-are not supported. Both endpoints must have access to a shared clipboard, such
-as through clipboard-enabled remote desktop redirection.
-Clipboard reads and writes are bounded by the transfer timeout. A read started
-near a message deadline may finish up to one polling interval later. A stalled
-`xclip` process is stopped and reported as an error.
-
-Linux clipboard integration tests overwrite clipboard contents and do not
-restore them. Run them only with explicit operator approval in a disposable
-environment using a private test X11 display, such as Xvfb, with no host display
-or clipboard forwarding. The `KLIPAROUND_TEST_REAL_CLIPBOARD` flag only enables
-the tests; it does not provide consent or isolation. Do not enable it on a
-normal workstation or shared CI runner. See the
-[contributor instructions](CONTRIBUTING.md#simulated-versus-native-testing)
-for the run and cleanup procedure.
+The script contains a compressed ZIP archive encoded as MIME-style Base64.
+Before installing, it checks the archive's SHA-256 hash for accidental
+corruption. The hash does not verify who created the script. Run bootstrap
+scripts only from sources you trust. The offline computer needs a supported
+PowerShell installation. On Linux, transfers also need the clipboard
+requirements listed above.
 
 ## Recommended workflow
 
-The examples use Windows paths; on Linux, substitute existing POSIX paths
-(for example `/tmp/inbox`).
+The examples use Windows paths. On Linux, use existing Linux paths instead,
+such as `/tmp/inbox`.
 
-1. Start receiver on destination machine/session.
-2. Start sender on source machine/session.
-3. Keep both commands running until transfer completes.
+1. Start the receiver on the destination computer or session.
+2. Start the sender on the source computer or session.
+3. Keep both commands running until the transfer finishes.
 
 ### 1) Validate transport link
 
@@ -200,11 +204,14 @@ The examples use Windows paths; on Linux, substitute existing POSIX paths
 Test-KlipAroundTransport -ProbeClipboardBytes 20000000 -NoRestoreClipboard
 ```
 
-The probe overwrites the clipboard and cannot restore its previous contents.
-Without `-NoRestoreClipboard`, it does not access the clipboard and reports
-that explicit permission is required.
+This probe tests the clipboard in the current environment. It replaces the
+clipboard contents and cannot restore them. Without `-NoRestoreClipboard`, it
+does not access the clipboard and reports that permission is required. A local
+probe alone does not verify a transfer across Remote Desktop.
 
 ### 2) Receiver side
+
+The destination folder must already exist:
 
 ```powershell
 Receive-KlipAround -DestinationPath C:\Temp\Inbox -TimeoutSeconds 120 -Verbose
@@ -220,35 +227,41 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 
 ### Send-KlipAround
 
-- `-Path`: file paths, including pipeline input; an existing literal filename takes
-  precedence over wildcard expansion when it contains wildcard characters
-- `-WindowSize` (default `16`): blocks per burst before waiting for ACK
+- `-Path`: files to send, including pipeline input. If an existing filename
+  contains wildcard characters, it takes precedence over wildcard expansion.
+- `-WindowSize` (default `16`): blocks sent before waiting for an acknowledgment
 - `-BlockSize` (default `131072`): bytes per block
 - `-BlockChecksumAlgorithm` (default `SHA256`): per-block checksum (`CRC32C` or `SHA256`)
-- `-PrecomputeHash`: precompute file SHA-256 before transfer (legacy behavior, extra file read)
-- `-TimeoutSeconds` (default `90`): response timeout
-- `-MaxRetries` (default `5`): retries before failure
-- `-SessionId`: optional explicit session identity
-- `-AuthKey`: optional shared key that enables HMAC-signed, nonce-bound
-  authenticated mode; both endpoints must use the same key
-- `-PassThru`: return transfer summary details
+- `-PrecomputeHash`: calculate file SHA-256 before transfer, which requires an
+  extra file read; by default, KlipAround calculates it during transfer
+- `-TimeoutSeconds` (default `90`): how long to wait for a response
+- `-MaxRetries` (default `5`): retries before the transfer fails
+- `-SessionId`: optional session identifier
+- `-AuthKey`: optional shared key for authenticated messages; both sides must
+  use the same key
+- `-PassThru`: return a transfer summary
 
 ### Receive-KlipAround
 
-- `-DestinationPath`: output folder
-- `-TimeoutSeconds` (default `90`)
-- `-Force`: overwrite existing files
-- `-SessionId`: optional explicit session identity
-- `-AuthKey`: optional shared key; the receiver then requires signed messages
-  and rejects unauthenticated senders
-- `-PassThru`: return the written files
+- `-DestinationPath`: existing folder for received files
+- `-TimeoutSeconds` (default `90`): how long to wait for a sender message
+- `-Force`: replace existing files after verifying the received content
+- `-SessionId`: optional session identifier
+- `-AuthKey`: optional shared key; when set, the receiver requires authenticated
+  messages and rejects unauthenticated senders
+- `-PassThru`: return the received files
+
+Authentication is optional and does not encrypt file contents. With matching
+keys, messages use HMAC-SHA256 signatures and session nonces. Use a trusted
+clipboard connection. See the [security policy](SECURITY.md) for details.
 
 ## Diagnostics
 
-- Use `-Verbose` for state/progress details.
-- Use `-Debug` to display raw clipboard envelope messages.
-- Both sender and receiver display progress bars for overall and per-file transfer.
-- Clipboard listener and benchmark job cleanup failures are reported as warnings.
+- Use `-Verbose` to see transfer status.
+- Use `-Debug` to see raw clipboard messages. These can contain file contents;
+  handle the output carefully.
+- The sender and receiver show progress for the whole transfer and each file.
+- KlipAround warns you if it cannot clean up a clipboard listener or benchmark job.
 
 ## Get-Help topics
 
@@ -263,14 +276,17 @@ Get-Help Test-KlipAroundPerformance -Full
 
 ## Benchmarking block and window sizes
 
-Use `Test-KlipAroundPerformance` to run a local benchmark matrix and get a recommendation.
+Use `Test-KlipAroundPerformance` to compare block and window sizes on the
+current clipboard connection. It returns a recommendation based on the results.
+The benchmark replaces clipboard contents.
 
 ```powershell
 Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5 -OutputCsvPath C:\Temp\kliparound-benchmark.csv
 ```
 
-Each benchmark uses a new, uniquely named directory under the destination so it
-does not overwrite pre-existing files.
+Each benchmark uses a new, uniquely named directory under the destination. It
+does not overwrite existing files there. If the CSV output path already exists,
+the benchmark overwrites that file.
 
 ## License
 

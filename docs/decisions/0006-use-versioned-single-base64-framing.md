@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-18
 ---
 
 # Use versioned, single-Base64 framing and hash-based message tracking

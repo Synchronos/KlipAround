@@ -93,6 +93,23 @@ on test/discovery failures, no runnable tests, or absent coverage data; with
 `-File`, this gives a nonzero process exit code. Pester's displayed coverage
 target (75% by default) is informational, not an enforced threshold.
 
+For the compression workstream's simulated 1.0.4 interoperability checks,
+place the independently verified release package at
+`artifacts/KlipAround.1.0.4.nupkg`; that directory is ignored by Git. Run in a
+fresh process on each relevant runtime:
+
+```powershell
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility `
+    -FullNameFilter '*Multi-file transfer*' -OutputDirectory .\TestResults\legacy-compat
+```
+
+The switch requires the package and all four simulated old/new sender and
+receiver cases, with and without authentication, to pass. It fails if the
+package hash differs or a filter excludes a required case. Without the switch,
+missing-package cases are reported as skipped, not passed. This focused run
+does not replace the full suite or establish native clipboard compatibility.
+
 Coverage is limited to the instrumented runspace: transfer-matrix child
 runspaces and benchmark jobs are not measured. Import-time initialization may
 also appear uncovered. Pester reports command coverage in the console, which

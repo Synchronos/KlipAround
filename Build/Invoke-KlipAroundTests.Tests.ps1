@@ -23,6 +23,7 @@ Describe 'KlipAround coverage runner' {
         Mock Invoke-Pester -MockWith ({
             param($Configuration)
             $runnerState.Configuration = $Configuration
+            $runnerState.LegacyRequirement = [Environment]::GetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', 'Process')
             $global:LASTEXITCODE = $runnerState.ExitCode
             return $runnerState.Result
         }.GetNewClosure())
@@ -66,5 +67,35 @@ Describe 'KlipAround coverage runner' {
         $runnerState.Result.CodeCoverage.CommandsAnalyzedCount = 0
         { & $runner -OutputDirectory $output } |
             Should -Throw '*did not produce module coverage data*'
+    }
+
+    It 'rejects compatibility validation when required cases are filtered out' {
+        $runnerState.Result | Add-Member -NotePropertyName Tests -NotePropertyValue @()
+        { & $runner -OutputDirectory $output -RequireLegacyCompatibility } |
+            Should -Throw "*Required legacy compatibility case 'LegacySender'*"
+    }
+
+    It 'requires all compatibility cases to pass and restores the environment' {
+        $cases = @('LegacySender', 'LegacyReceiver', 'LegacySenderAuth', 'LegacyReceiverAuth') | ForEach-Object {
+            [pscustomobject]@{
+                ExpandedName = 'transfers boundary-sized files with {0}, SHA256 and PrecomputeHash=$false' -f $_
+                Result = 'Passed'
+            }
+        }
+        $runnerState.Result | Add-Member -NotePropertyName Tests -NotePropertyValue $cases
+        $prior = [Environment]::GetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', 'Process')
+        try {
+            [Environment]::SetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', 'before', 'Process')
+            $null = & $runner -OutputDirectory $output -RequireLegacyCompatibility
+            $runnerState.LegacyRequirement | Should -Be '1'
+            $env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE | Should -Be 'before'
+            $cases[3].Result = 'Skipped'
+            { & $runner -OutputDirectory $output -RequireLegacyCompatibility } |
+                Should -Throw "*Required legacy compatibility case 'LegacyReceiverAuth'*"
+            $env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE | Should -Be 'before'
+        }
+        finally {
+            [Environment]::SetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', $prior, 'Process')
+        }
     }
 }

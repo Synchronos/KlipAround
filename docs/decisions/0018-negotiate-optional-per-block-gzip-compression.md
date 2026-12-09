@@ -36,7 +36,8 @@ larger.
 ## Decision Outcome
 
 Proposed option: "Negotiate optional GZip/DEFLATE and use it per block only
-when the serialized representation becomes smaller."
+when the serialized representation becomes smaller", to reduce payload size
+when useful while retaining raw-block interoperability.
 
 The sender advertises `CompressionOffers: ["gzip"]` in the `HELLO` payload.
 The receiver selects an offered algorithm using
@@ -76,7 +77,7 @@ block representation, compatibility behavior, and validation constraints.
 Implementation requires interoperability tests against an unchanged 1.0.4
 peer before treating optional-field compatibility as established.
 
-## Consequences
+### Consequences
 
 * Good, because compressible blocks can use less clipboard text and may reduce
   transfer time on capacity- or latency-constrained links.
@@ -93,7 +94,7 @@ peer before treating optional-field compatibility as established.
 * Bad, because GZip is not necessarily the best ratio or speed for every file
   and runtime; representative benchmarks are required.
 
-## Confirmation
+### Confirmation
 
 Before accepting this decision for implementation:
 

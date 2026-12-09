@@ -259,8 +259,9 @@ it as a successful raw transfer.
 ## Transfer states
 
 1. **Session start:** sender republishes `HELLO` until `HELLO_ACK`. A receiver
-   without an explicit session ID binds to the first parsed sender `HELLO`;
-   with one specified, it waits for a matching session.
+   without an explicit session ID binds to the first sender `HELLO` that
+   passes the applicable authentication checks; with one specified, it
+   waits for a matching session.
 2. **File start:** for each file, sender publishes `FILE_META` and waits for
    `FILE_META_ACK`. Receiver validates the basename, checks overwrite policy,
    opens a unique partial file with `CreateNew`, then acknowledges.
@@ -289,11 +290,11 @@ necessarily every unsent block. For example, with sequences 0 and 2 received
 and sequence 1 missing, the receiver replies with `AckNextSeq: 1` and
 `MissingSeqs: [1]`, retaining block 2.
 
-The sender filters missing sequences to the interval from `AckNextSeq`
-through `TotalBlocks - 1`, sorts and deduplicates them, and prioritizes those
-retransmissions over new blocks. It caches unacknowledged blocks and drops
-cache entries below cumulative progress. Retries do not hash the same source
-block again.
+The sender rejects an acknowledgment containing a missing sequence outside
+the interval from `AckNextSeq` through `TotalBlocks - 1`. It sorts and
+deduplicates valid missing sequences and prioritizes those retransmissions over
+new blocks. It caches unacknowledged blocks and drops cache entries below
+cumulative progress. Retries do not hash the same source block again.
 
 ## Timing, retries, and duplicates
 

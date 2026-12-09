@@ -17,9 +17,11 @@ destroy an existing destination file.
 ## Decision Outcome
 
 Chosen option: "Validate names and write to a unique temporary file before
-promoting it". The receiver rejects path components before acknowledging file
-metadata, creates a unique partial file with `CreateNew`, checks its length
-and hash, and moves or replaces the target only after verification. Existing
+promoting it", because unsafe names and failed integrity checks must not
+overwrite arbitrary paths or existing destination files. The receiver rejects
+path components before acknowledging file metadata, creates a unique partial
+file with `CreateNew`, checks its length and hash, and moves or replaces the
+target only after verification. Existing
 targets require `-Force`. Failed partial files are removed where possible;
 cleanup errors are reported.
 

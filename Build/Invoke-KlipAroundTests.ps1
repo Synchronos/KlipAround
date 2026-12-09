@@ -20,6 +20,10 @@ Excludes tests with these Pester tags. No tags are excluded by default.
 .PARAMETER FullNameFilter
 Includes tests whose full names match these Pester wildcard patterns.
 
+.PARAMETER RequireLegacyCompatibility
+Requires all four 1.0.4 simulated compatibility cases to pass. The verified
+package must be present in artifacts; filters must include all four cases.
+
 .EXAMPLE
 pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
 
@@ -35,7 +39,9 @@ param(
 
     [string[]]$ExcludeTagFilter = @(),
 
-    [string[]]$FullNameFilter = @()
+    [string[]]$FullNameFilter = @(),
+
+    [switch]$RequireLegacyCompatibility
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,8 +78,17 @@ $config.TestResult.Enabled = $true
 $config.TestResult.OutputFormat = 'NUnit3'
 $config.TestResult.OutputPath = Join-Path $outputPath 'test-results.xml'
 
-$result = Invoke-Pester -Configuration $config
-$pesterExitCode = $LASTEXITCODE
+$previousLegacyRequirement = [Environment]::GetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', 'Process')
+try {
+    if ($RequireLegacyCompatibility) {
+        [Environment]::SetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', '1', 'Process')
+    }
+    $result = Invoke-Pester -Configuration $config
+    $pesterExitCode = $LASTEXITCODE
+}
+finally {
+    [Environment]::SetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', $previousLegacyRequirement, 'Process')
+}
 
 if ($null -eq $result.CodeCoverage -or $result.CodeCoverage.CommandsAnalyzedCount -eq 0) {
     throw "Pester did not produce module coverage data. Inspect test output and reports in '$outputPath'."
@@ -89,6 +104,17 @@ if ($pesterExitCode -ne 0 -or $result.Result -eq 'Failed') {
 }
 if (($result.PassedCount + $result.FailedCount) -eq 0) {
     throw 'No tests ran. Check the test filters and skipped tests.'
+}
+if ($RequireLegacyCompatibility) {
+    foreach ($mode in @('LegacySender', 'LegacyReceiver', 'LegacySenderAuth', 'LegacyReceiverAuth')) {
+        $expectedName = 'transfers boundary-sized files with {0}, SHA256 and PrecomputeHash=$false' -f $mode
+        $cases = @($result.Tests | Where-Object {
+                $_.ExpandedName -eq $expectedName
+            })
+        if ($cases.Count -ne 1 -or $cases[0].Result -ne 'Passed') {
+            throw "Required legacy compatibility case '$mode' did not pass exactly once. Check filters, skips, and the package."
+        }
+    }
 }
 
 $result

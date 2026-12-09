@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-23
 ---
 
 # Add optional `-AuthKey` authenticated protocol mode
@@ -23,7 +24,8 @@ that rely on unauthenticated transfers.
 ## Decision Outcome
 
 Chosen option: "Add an optional shared-key authenticated mode (`-AuthKey`) with
-explicit mixed-mode rejection behavior".
+explicit mixed-mode rejection behavior", to add message authenticity checks
+without breaking deployments that use unauthenticated transfers.
 
 The protocol now supports an authenticated session mode where each accepted
 message carries HMAC-SHA256 signature metadata in `Payload.Auth`. Signature

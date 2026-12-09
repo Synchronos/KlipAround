@@ -20,9 +20,10 @@ whereas `releaseNotes` is text and may contain a link.
 
 Chosen option: "Keep the repository as the project URL, package the README,
 link to tagged release notes, and record NuGet repository and SPDX license
-metadata". `ProjectUri` names the project home; the `.nuspec` `readme` field
-names packaged `README.md`; `releaseNotes` contains a raw URL for the tagged
-`RELEASE-NOTES.md`. The generated package records an MIT SPDX expression and
+metadata", so the project home, packaged documentation, and release source
+have distinct meanings. `ProjectUri` names the project home; the `.nuspec`
+`readme` field names packaged `README.md`; `releaseNotes` contains a raw URL
+for the tagged `RELEASE-NOTES.md`. The generated package records an MIT SPDX expression and
 Git repository, release tag, and source commit, without deprecated `.nuspec`
 `owners` or `licenseUrl` fields. The module manifest retains `LicenseUri` for
 PowerShell Gallery metadata.

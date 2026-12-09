@@ -2,11 +2,11 @@ Set-StrictMode -Version Latest
 
 <#
 .SYNOPSIS
-Receives files using the KlipAround reliable windowed clipboard protocol.
+Receives files through a shared clipboard.
 
 .DESCRIPTION
-Receive-KlipAround is the receiver side of a two-party transfer and must run concurrently
-with Send-KlipAround in another clipboard-connected session/machine.
+Receive-KlipAround receives files from Send-KlipAround through a shared clipboard.
+Run Send-KlipAround at the same time on the source computer or session.
 
 .PARAMETER DestinationPath
 Folder where received files are written.
@@ -18,11 +18,11 @@ Per-message timeout while waiting for sender messages.
 Replace existing destination files after the received content has been verified.
 
 .PARAMETER SessionId
-Optional specific session id to receive. If omitted, accepts the first HELLO and binds to it.
+Optional session identifier to receive. If omitted, accepts the first sender's transfer.
 
 .PARAMETER AuthKey
-Optional shared authentication key. When provided, receiver requires signed messages
-and enforces authenticated nonce context.
+Optional shared authentication key. Use the same key on the sender. When provided, the
+receiver requires authenticated messages. Authentication does not encrypt file contents.
 
 .PARAMETER PassThru
 Returns written files.

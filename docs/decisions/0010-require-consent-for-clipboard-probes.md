@@ -19,7 +19,8 @@ formats reliably.
 ## Decision Outcome
 
 Chosen option: "Require explicit permission before replacing the clipboard and
-do not claim to restore it". `Test-KlipAroundTransport` does not access the
+do not claim to restore it", because a text snapshot cannot reliably restore
+all clipboard formats. `Test-KlipAroundTransport` does not access the
 clipboard without `-NoRestoreClipboard`; with that switch, it performs the
 round trip and leaves the probe on the clipboard.
 

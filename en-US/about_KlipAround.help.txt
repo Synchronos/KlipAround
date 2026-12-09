@@ -24,9 +24,12 @@ LONG DESCRIPTION
         4. Wait for both commands to complete.
 
 EXAMPLES
-    Example 1: Validate clipboard link
+    Example 1: Test clipboard access in the current session
 
         PS> Test-KlipAroundTransport -NoRestoreClipboard
+
+        This test replaces the clipboard contents and cannot restore them.
+        It does not verify a transfer between the two sessions.
 
     Example 2: Receiver on remote computer/session
 
@@ -41,9 +44,13 @@ EXAMPLES
         PS> Send-KlipAround -Path C:\Temp\Sample.bin -Debug
         PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -Debug
 
+        Debug output can contain file contents. Handle it carefully.
+
     Example 5: Benchmark block/window sizing
 
         PS> Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5
+
+        The benchmark replaces clipboard contents.
 
     Example 6: Create and run an offline installer
 

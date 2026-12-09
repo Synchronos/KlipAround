@@ -1,6 +1,117 @@
 $moduleManifest = Join-Path -Path $PSScriptRoot -ChildPath '..\KlipAround.psd1'
 Import-Module $moduleManifest -Force
 
+Describe 'GZipStream feasibility characterization' {
+    BeforeAll {
+        function New-GZipFeasibilityBytes {
+            param([byte[]]$Bytes)
+
+            $output = [IO.MemoryStream]::new()
+            try {
+                $compressor = [IO.Compression.GZipStream]::new(
+                    $output, [IO.Compression.CompressionMode]::Compress, $true)
+                try {
+                    $compressor.Write($Bytes, 0, $Bytes.Length)
+                }
+                finally {
+                    $compressor.Dispose()
+                }
+                return ,$output.ToArray()
+            }
+            finally {
+                $output.Dispose()
+            }
+        }
+
+        function Expand-GZipFeasibilityBytes {
+            param([byte[]]$Bytes)
+
+            $inputStream = [IO.MemoryStream]::new($Bytes)
+            $output = [IO.MemoryStream]::new()
+            try {
+                $decompressor = [IO.Compression.GZipStream]::new(
+                    $inputStream, [IO.Compression.CompressionMode]::Decompress, $true)
+                try {
+                    $decompressor.CopyTo($output)
+                    return ,$output.ToArray()
+                }
+                finally {
+                    $decompressor.Dispose()
+                }
+            }
+            finally {
+                $inputStream.Dispose()
+                $output.Dispose()
+            }
+        }
+
+        $plain = [Text.Encoding]::UTF8.GetBytes('repeatable data repeatable data repeatable data')
+        $compressed = New-GZipFeasibilityBytes -Bytes $plain
+    }
+
+    It 'round-trips a complete member' {
+        [Convert]::ToBase64String((Expand-GZipFeasibilityBytes -Bytes $compressed)) |
+            Should -BeExactly ([Convert]::ToBase64String($plain))
+    }
+
+    It 'demonstrates that truncated and trailing data are not rejected by GZipStream alone' {
+        $truncated = [byte[]]::new($compressed.Length - 1)
+        [Array]::Copy($compressed, $truncated, $truncated.Length)
+        $trailing = [byte[]]::new($compressed.Length + 1)
+        [Array]::Copy($compressed, $trailing, $compressed.Length)
+        $trailing[$compressed.Length] = 123
+
+        foreach ($inputBytes in @($truncated, $trailing)) {
+            [Convert]::ToBase64String((Expand-GZipFeasibilityBytes -Bytes $inputBytes)) |
+                Should -BeExactly ([Convert]::ToBase64String($plain))
+        }
+    }
+
+    It 'demonstrates that concatenated members are not rejected by GZipStream alone' {
+        $concatenated = [byte[]]::new($compressed.Length * 2)
+        [Array]::Copy($compressed, 0, $concatenated, 0, $compressed.Length)
+        [Array]::Copy($compressed, 0, $concatenated, $compressed.Length, $compressed.Length)
+        $expanded = Expand-GZipFeasibilityBytes -Bytes $concatenated
+
+        ($expanded.Length -eq $plain.Length -or $expanded.Length -eq (2 * $plain.Length)) |
+            Should -BeTrue
+        [Convert]::ToBase64String($expanded[0..($plain.Length - 1)]) |
+            Should -BeExactly ([Convert]::ToBase64String($plain))
+    }
+
+    It 'rejects a corrupt GZip trailer' {
+        $corrupt = [byte[]]$compressed.Clone()
+        $corrupt[$corrupt.Length - 8] = $corrupt[$corrupt.Length - 8] -bxor 1
+        { Expand-GZipFeasibilityBytes -Bytes $corrupt } | Should -Throw
+    }
+
+    It 'detects output exceeding a limit using bounded reads' {
+        $inputStream = [IO.MemoryStream]::new($compressed)
+        try {
+            $decompressor = [IO.Compression.GZipStream]::new(
+                $inputStream, [IO.Compression.CompressionMode]::Decompress, $true)
+            try {
+                $limit = 8
+                $buffer = [byte[]]::new($limit)
+                $read = 0
+                while ($read -lt $limit) {
+                    $count = $decompressor.Read($buffer, $read, $limit - $read)
+                    if ($count -eq 0) { break }
+                    $read += $count
+                }
+                $read | Should -Be $limit
+                $decompressor.ReadByte() | Should -Not -Be -1
+            }
+            finally {
+                $decompressor.Dispose()
+            }
+        }
+        finally {
+            $inputStream.Dispose()
+        }
+    }
+}
+
 Describe 'KlipAround envelope and block helpers' {
     InModuleScope KlipAround {
         It 'round-trips protocol envelope text' {
@@ -1619,6 +1730,30 @@ Describe 'KlipAround clipboard listener' {
         }
 
         Describe 'Multi-file transfer' -Tag @('Slow', 'TransferMatrix') {
+            BeforeAll {
+                function Test-LegacyPackageAvailable {
+                    param([string]$Path, [bool]$Required)
+
+                    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+                        return $true
+                    }
+                    if ($Required) {
+                        throw 'The verified 1.0.4 package is required for compatibility validation.'
+                    }
+                    return $false
+                }
+            }
+
+            It 'reports an unavailable legacy package as optional in an ordinary run' {
+                Test-LegacyPackageAvailable -Path (Join-Path $TestDrive 'missing.nupkg') -Required $false |
+                    Should -BeFalse
+            }
+
+            It 'fails when compatibility validation requires an unavailable legacy package' {
+                { Test-LegacyPackageAvailable -Path (Join-Path $TestDrive 'missing.nupkg') -Required $true } |
+                    Should -Throw '*package is required*'
+            }
+
             It 'transfers boundary-sized files with <InputMode>, <Algorithm> and PrecomputeHash=<PrecomputeHash>' -TestCases @(
                 @{ InputMode = 'NativeLinuxClipboard'; Algorithm = 'SHA256'; PrecomputeHash = $false }
                 @{ InputMode = 'Parameter'; Algorithm = 'SHA256'; PrecomputeHash = $false }
@@ -1640,6 +1775,10 @@ Describe 'KlipAround clipboard listener' {
                 @{ InputMode = 'DropFinAck'; Algorithm = 'SHA256'; PrecomputeHash = $false }
                 @{ InputMode = 'Authenticated'; Algorithm = 'SHA256'; PrecomputeHash = $false }
                 @{ InputMode = 'DropFinalAckAuth'; Algorithm = 'SHA256'; PrecomputeHash = $false }
+                @{ InputMode = 'LegacySender'; Algorithm = 'SHA256'; PrecomputeHash = $false }
+                @{ InputMode = 'LegacyReceiver'; Algorithm = 'SHA256'; PrecomputeHash = $false }
+                @{ InputMode = 'LegacySenderAuth'; Algorithm = 'SHA256'; PrecomputeHash = $false }
+                @{ InputMode = 'LegacyReceiverAuth'; Algorithm = 'SHA256'; PrecomputeHash = $false }
             ) {
                 param($InputMode, $Algorithm, $PrecomputeHash)
 
@@ -1652,7 +1791,7 @@ Describe 'KlipAround clipboard listener' {
                 $source = Join-Path $TestDrive "source-$InputMode-$Algorithm-$PrecomputeHash"
                 $destination = Join-Path $TestDrive "destination-$InputMode-$Algorithm-$PrecomputeHash"
                 $null = New-Item -ItemType Directory -Path $source, $destination
-                $sizes = if ($InputMode -like 'Drop*') { @(8193) } elseif ($InputMode -eq 'NativeLinuxClipboard') { @(0, 1, 4097) } else { @(0, 1, 4095, 4096, 4097, 8193) }
+                $sizes = if ($InputMode -like 'Drop*' -or $InputMode -like 'Legacy*') { @(8193) } elseif ($InputMode -eq 'NativeLinuxClipboard') { @(0, 1, 4097) } else { @(0, 1, 4095, 4096, 4097, 8193) }
                 $paths = @(
                     foreach ($size in $sizes) {
                         $name = if ($InputMode -like '*LiteralName' -and $size -eq 4095) { 'size-[4095].bin' } else { "size-$size.bin" }
@@ -1674,12 +1813,34 @@ Describe 'KlipAround clipboard listener' {
                 $senderReady = [System.Threading.ManualResetEventSlim]::new($false)
                 $sessionId = [guid]::NewGuid().ToString()
                 $manifest = (Resolve-Path (Join-Path $PSScriptRoot '..\KlipAround.psd1')).Path
+                $senderManifest = $manifest
+                $receiverManifest = $manifest
+                if ($InputMode -like 'Legacy*') {
+                    $package = Join-Path $PSScriptRoot '..\artifacts\KlipAround.1.0.4.nupkg'
+                    $requireLegacyPackage = $env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE -eq '1'
+                    if (-not (Test-LegacyPackageAvailable -Path $package -Required $requireLegacyPackage)) {
+                        Set-ItResult -Skipped -Because 'The verified 1.0.4 package is not available locally.'
+                        return
+                    }
+                    $expectedHash = 'B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063'
+                    (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash | Should -BeExactly $expectedHash
+                    $legacyDirectory = Join-Path $TestDrive "legacy-$InputMode"
+                    Add-Type -AssemblyName System.IO.Compression.FileSystem
+                    [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $package).Path, $legacyDirectory)
+                    $legacyManifest = (Resolve-Path (Join-Path $legacyDirectory 'KlipAround.psd1')).Path
+                    if ($InputMode -like 'LegacySender*') { $senderManifest = $legacyManifest }
+                    else { $receiverManifest = $legacyManifest }
+                }
                 $runTransfer = {
                     param($Manifest, $Clipboard, $Ready, $SenderReady, $SessionId, $Paths, $Destination, $IsSender, $Algorithm, $PrecomputeHash, $InputMode)
 
                     $ErrorActionPreference = 'Stop'
                     $ProgressPreference = 'SilentlyContinue'
                     Import-Module $Manifest -Force
+                    $expectedModulePath = Join-Path (Split-Path -Parent $Manifest) 'KlipAround.psm1'
+                    if ((Get-Module KlipAround).Path -ne $expectedModulePath) {
+                        throw 'The endpoint did not load the expected module.'
+                    }
                     if ($InputMode -ne 'NativeLinuxClipboard') {
                         & (Get-Module KlipAround) {
                             param($SharedClipboard, $Mode, $ReceiverReady, $IsSenderRunspace)
@@ -1735,6 +1896,9 @@ Describe 'KlipAround clipboard listener' {
                         }
                         switch ($InputMode) {
                             'Parameter' {
+                                Send-KlipAround -Path $Paths @sendParameters
+                            }
+                            { $_ -like 'Legacy*' } {
                                 Send-KlipAround -Path $Paths @sendParameters
                             }
                             'PipelineStrings' {
@@ -1795,9 +1959,9 @@ Describe 'KlipAround clipboard listener' {
                 $receiver = [powershell]::Create()
                 $senderPowerShell = [powershell]::Create()
                 try {
-                    $null = $receiver.AddScript($runTransfer.ToString()).AddArgument($manifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($false).AddArgument($Algorithm).AddArgument($PrecomputeHash).AddArgument($InputMode)
+                    $null = $receiver.AddScript($runTransfer.ToString()).AddArgument($receiverManifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($false).AddArgument($Algorithm).AddArgument($PrecomputeHash).AddArgument($InputMode)
                     $receiveAsync = $receiver.BeginInvoke()
-                    $null = $senderPowerShell.AddScript($runTransfer.ToString()).AddArgument($manifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($true).AddArgument($Algorithm).AddArgument($PrecomputeHash).AddArgument($InputMode)
+                    $null = $senderPowerShell.AddScript($runTransfer.ToString()).AddArgument($senderManifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($true).AddArgument($Algorithm).AddArgument($PrecomputeHash).AddArgument($InputMode)
                     $sendAsync = $senderPowerShell.BeginInvoke()
                     if (-not $ready.Wait(10000)) {
                         throw 'Receiver did not initialize within 10 seconds.'

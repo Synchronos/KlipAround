@@ -24,6 +24,8 @@ Send-KlipAround over the current clipboard link, sweeping block and window combi
 It returns per-run metrics and a summary recommendation based on median throughput and
 successful completion rate.
 
+The benchmark replaces clipboard contents. It does not restore them.
+
 .PARAMETER BlockSizesKB
 Block sizes (KB) to benchmark.
 
@@ -40,7 +42,9 @@ Runs per block/window combination.
 Benchmark payload size in megabytes.
 
 .PARAMETER TimeoutSeconds
-Per-transfer timeout.
+Timeout setting passed to the sender and receiver. After the sender finishes,
+the benchmark waits up to this value plus 30 seconds for the receiver job.
+This is not a deadline for the whole transfer or benchmark.
 
 .PARAMETER DestinationPath
 Optional parent folder for a unique benchmark directory. Defaults to a temporary folder.
@@ -49,7 +53,7 @@ Optional parent folder for a unique benchmark directory. Defaults to a temporary
 Keeps generated benchmark files/folders.
 
 .PARAMETER OutputCsvPath
-Optional CSV path for per-run metrics.
+Optional CSV path for per-run metrics. An existing file at this path is overwritten.
 
 .EXAMPLE
 Test-KlipAroundPerformance

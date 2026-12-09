@@ -351,6 +351,8 @@ flowchart LR
 * The build stages an explicit file set and refuses to overwrite an existing
   package. It records Git `HEAD` and a version-derived tag in package
   metadata; it does not enforce a clean working tree or validate the tag.
+  Release-notes metadata links to the tagged GitHub page, as recorded in
+  [ADR 0020](decisions/0020-use-tagged-release-notes-page.md).
 
 See [installation and platform instructions](../README.md#installation) and
 the [release checklist](releasing.md). The repository documentation under

@@ -1,5 +1,6 @@
 ---
 status: accepted
+date: 2026-11-23
 ---
 
 # Enforce fail-closed protocol validation guardrails
@@ -27,9 +28,11 @@ resource pressure or invalid state progression.
 ## Decision Outcome
 
 Chosen option: "Add strict guardrails and fail closed on invalid protocol
-data". The implementation enforces envelope and block size limits, validates
-HELLO/FILE_META/ACK_REPORT invariants against active transfer state, and
-rejects invalid transitions instead of continuing transfer progress.
+data", to reduce malformed-payload and invalid-state risks while preserving
+compatibility for valid peers. The implementation enforces envelope and block
+size limits, validates HELLO/FILE_META/ACK_REPORT invariants against active
+transfer state, and rejects invalid transitions instead of continuing transfer
+progress.
 
 ### Consequences
 
