@@ -44,9 +44,10 @@ were written or code was committed:
 | [0015](0015-use-monotonic-uuidv7-message-ids.md) | Use monotonic UUIDv7 message IDs |
 | [0016](0016-add-optional-authkey-authentication-mode.md) | Add optional `-AuthKey` authenticated protocol mode |
 | [0017](0017-decline-auth-required-by-default-evolution.md) | Decline auth-required-by-default protocol evolution |
-| [0018](0018-negotiate-optional-per-block-gzip-compression.md) | Proposed: negotiate optional per-block GZip compression |
+| [0018](0018-negotiate-optional-per-block-gzip-compression.md) | Rejected: negotiate optional per-block GZip compression |
 | [0019](0019-select-implementation-planning-style.md) | Proposed: select an implementation planning style |
 | [0020](0020-use-tagged-release-notes-page.md) | Use the tagged GitHub release-notes page in package metadata |
+| [0021](0021-evaluate-compression-algorithms.md) | Evaluate compression algorithms; approve Zstandard for further testing |
 
 Use [adr-template.md](adr-template.md) for new records. See
 [MADR](https://adr.github.io/madr/) and

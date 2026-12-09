@@ -7,9 +7,9 @@ claim that every possible input is schema-validated. The implementation is in
 [receiver](../Public/Receive-KlipAround.ps1). Architecture and rationale remain
 in the [arc42](architecture.md) and [ADRs](decisions/README.md).
 
-The compression extension described below is a proposal, not part of the
-1.0.4 implementation. The rest of this document describes current wire
-behavior unless explicitly marked as proposed.
+The compression extension described below is a rejected historical proposal,
+not part of the 1.0.4 implementation. The rest of this document describes
+current wire behavior unless explicitly marked otherwise.
 
 ## Transport and compatibility
 
@@ -152,6 +152,13 @@ guarantees.
 
 ## Proposed optional compression extension
 
+**Historical proposal, rejected:** The GZip-specific design below records
+[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md),
+which was rejected after strict decoding feasibility tests. It is not an
+approved wire format. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
+approves Zstandard for further testing only; its wire representation and
+dependency are not approved. The protocol remains unchanged.
+
 This design is not implemented in KlipAround 1.0.4. It proposes an optional
 protocol-v2 extension; a peer that does not explicitly negotiate compression
 continues to exchange the existing raw block format.
@@ -239,12 +246,13 @@ tested at the maximum supported block size.
 
 ### Algorithm choice and limits
 
-The proposed initial wire format is GZip (the GZip wrapper around DEFLATE),
-implemented with the platform's built-in `GZipStream`. This API is available
-on the .NET Framework used by Windows PowerShell 5.1 and on modern .NET used
-by PowerShell 7. Brotli may offer a different size/CPU tradeoff, but it is not
-available on the .NET Framework runtime and therefore cannot be the only
-algorithm for the supported runtime matrix. Compression level is a sender
+The rejected proposal's initial wire format was GZip (the GZip wrapper around
+DEFLATE), implemented with the platform's built-in `GZipStream`. This API is
+available on the .NET Framework used by Windows PowerShell 5.1 and on modern
+.NET used by PowerShell 7. Built-in `BrotliStream` is not available on .NET
+Framework; this does not rule out a third-party Brotli library on that runtime.
+See [ADR 0021](decisions/0021-evaluate-compression-algorithms.md) for the later
+candidate tests and their limitations. Compression level is a sender
 implementation choice, not a negotiated wire field; benchmark it on supported
 runtimes before choosing a default. See the [.NET GZipStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.gzipstream?view=netframework-4.8.1)
 and [.NET BrotliStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.brotlistream?view=net-8.0).

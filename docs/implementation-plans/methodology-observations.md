@@ -47,8 +47,9 @@ change the methodology.
   alone do not establish a complete stream; the dependent decoder remains
   blocked until a strict approach is tested on both runtime families.
   **Addressed in process, not in implementation:** The planning guide and
-  compression plan record the gate and dependency. Strict GZip feasibility
-  remains open.
+  compression plan record the gate and dependency. The GZip proposal was
+  later rejected; strict Zstandard feasibility remains open under
+  [ADR 0021](../decisions/0021-evaluate-compression-algorithms.md).
 - Test success needs evidence of the required cases, not just an exit code.
   The compatibility runner requires each legacy pairing to pass and verifies
   the package identity. Filtered runs, skipped cases, and simulated transport

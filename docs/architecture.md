@@ -106,9 +106,10 @@ and installation are shown separately in [section 7](#7-deployment-view).
 | Offline deployability ([Q4](#q4-offline-installation)) | Ship the same module through a staged Gallery package or a self-contained script for endpoints that cannot reach the Gallery. [ADR 0008](decisions/0008-generate-offline-bootstrap-installers.md), [0009](decisions/0009-build-isolated-gallery-packages.md). |
 | Operability ([Q6](#q6-operability)) | Surface clipboard failures instead of silently switching to a process-local clipboard. Keep diagnostics explicit and exercise failure paths in CI. [ADR 0003](decisions/0003-use-xclip-for-linux-clipboard.md), [0011](decisions/0011-validate-supported-platforms-in-ci.md). |
 
-The proposed optional compression extension in [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
-is not implemented in KlipAround 1.0.4; it is a proposal, not part of the
-deployed runtime architecture described in this document.
+The GZip compression proposal in [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
+was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
+approves Zstandard for further testing only. Compression is not implemented
+in KlipAround 1.0.4 or part of the deployed architecture described here.
 
 ## 5. Building block view
 
@@ -204,10 +205,9 @@ they are not authentication credentials.
 See the [protocol reference](protocol-v2.md) for field definitions, sequencing,
 retry timing, compatibility behavior, and error semantics.
 
-The [proposed compression extension](protocol-v2.md#proposed-optional-compression-extension)
-would add optional session capability negotiation and per-block GZip
-compression. It does not add a runtime service or change the current component
-boundaries.
+The [historical compression proposal](protocol-v2.md#proposed-optional-compression-extension)
+describes optional session negotiation and per-block compression, but its
+GZip design was rejected and no replacement wire format has been approved.
 
 ## 6. Runtime view
 
@@ -387,26 +387,28 @@ overwrites the clipboard and does not restore previous contents.
 
 ### Proposed optional compression (not implemented)
 
-The proposed design negotiates `gzip` in `HELLO` / `HELLO_ACK`, then considers
-each block independently. The sender uses compressed bytes only when the full
-serialized block is smaller; otherwise that block keeps the existing raw
-representation. Missing capability negotiation means raw blocks, preserving
-interoperability with existing peers. The receiver would decompress within
+The rejected GZip proposal would have negotiated `gzip` in `HELLO` /
+`HELLO_ACK`, then considered each block independently. The sender would use
+compressed bytes only when the full serialized block was smaller; otherwise
+that block would keep the existing raw representation. Missing capability
+negotiation would mean raw blocks, preserving interoperability with existing
+peers. The receiver would decompress within
 the declared block-size limit and verify the existing checksum against the
 original bytes; file-level SHA-256 and staging behavior remain unchanged.
 
-The proposed `-NoCompression` switch on `Send-KlipAround` suppresses the
-sender's offer; on `Receive-KlipAround` it declines compression. Either side
-therefore forces raw blocks for that session. The same switch on
+The proposed `-NoCompression` switch on `Send-KlipAround` would suppress the
+sender's offer; on `Receive-KlipAround` it would decline compression. Either
+side would therefore force raw blocks for that session. The same switch on
 `Test-KlipAroundPerformance` would apply to both internal endpoints, enabling
 an otherwise identical raw-only comparison run; benchmark output should
 identify the selected mode.
 
-GZip/DEFLATE is proposed as the initial algorithm because its built-in .NET
-implementation spans Windows PowerShell 5.1 and PowerShell 7. This choice is
-not yet benchmarked against representative files or runtimes. See
-[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
-and the [protocol proposal](protocol-v2.md#proposed-optional-compression-extension).
+Strict decoding tests led to rejection of
+[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md).
+[ADR 0021](decisions/0021-evaluate-compression-algorithms.md) approves
+Zstandard for further testing, not for implementation. The
+[historical protocol proposal](protocol-v2.md#proposed-optional-compression-extension)
+does not define an approved replacement.
 
 ### Observability and testing
 
@@ -509,7 +511,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
-| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | Proposed only: cap compressed input and decompressed output at the negotiated block limits, verify decompressed length and checksum, and keep whole-file SHA-256 verification. See [Q7](#q7-compression-proposal) and [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | For any future design, bound input, output and internal decoder resources, verify decompressed length and checksum, and retain whole-file SHA-256 verification. See [Q7](#q7-compression-proposal) and [ADR 0021](decisions/0021-evaluate-compression-algorithms.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 

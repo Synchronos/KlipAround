@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-02
+status: rejected
+date: 2026-12-09
 ---
 
 # Negotiate optional per-block GZip compression
@@ -34,6 +34,22 @@ larger.
   Zstandard or LZ4.
 
 ## Decision Outcome
+
+**Rejected on 2026-12-09.** The proposed built-in `GZipStream` approach did
+not meet the strict single-member validation gate in the
+[compression plan](../implementation-plans/compression/plan.md#validation-and-evidence).
+On both tested Windows runtime families it returned decoded data for a
+truncated trailer and accepted trailing bytes; concatenated-member behavior
+also differed between runtimes. Additional raw DEFLATE and ZIP probes could
+return the expected bytes without detecting an incomplete stream. These
+results do not prove that every possible GZip validator fails; they do not
+establish a suitable dependency-free validator for this proposal.
+
+[ADR 0021](0021-evaluate-compression-algorithms.md) records the subsequent
+decision to evaluate Zstandard further. It does not approve a production
+codec or wire format. The original proposal follows for historical context;
+its Brotli availability statement refers to the built-in .NET API, not
+third-party libraries tested later.
 
 Proposed option: "Negotiate optional GZip/DEFLATE and use it per block only
 when the serialized representation becomes smaller", to reduce payload size
