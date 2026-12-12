@@ -19,6 +19,13 @@ command blocks into this file.
 * Do not count skipped or filtered runs as full passing evidence. Report actual
   results, skips, and limitations; do not upgrade a support claim based on
   simulated tests alone.
+* Before each evaluation step, record its purpose and exact command or
+  delegated request, subject to the safety rules below. Afterward, record its
+  outcome. If a provider refusal occurs, record its timestamp and request IDs,
+  when available, the last confirmed operation, and any uncertainty about
+  attribution. If execution is interrupted before the outcome is known, mark
+  it unknown; do not infer the refused content or cause. The complete request
+  assembled by the host may not be available in the session log.
 * Documentation-only changes need link, anchor, and diagram checks, not a full
   module test run, unless they change executable examples or validation tooling.
 

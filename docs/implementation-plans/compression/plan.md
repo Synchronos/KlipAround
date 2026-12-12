@@ -2,8 +2,8 @@
 
 ## Purpose
 
-**Status:** Zstandard feasibility evaluation is in progress; implementation
-is blocked. ADR 0018's GZip proposal is rejected.
+**Status:** Remaining T017 and T019 evaluation is deferred to pre-deployment;
+implementation remains blocked. ADR 0018's GZip proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) approves
 Zstandard for further testing only, not for implementation or a wire format.
 An explicit production decision and approval of the revised design and plan
@@ -69,9 +69,11 @@ resolved before they become actionable.
 **Goal:** Establish Zstandard candidate feasibility and a verified legacy
 endpoint, then return for a production decision.
 
-**Status:** Interoperability baseline complete on Windows; initial candidate
-screening completed, but strict decoding, dependency, packaging, simulated
-performance, and production approval gates remain open.
+**Status:** Raw interoperability and simulated candidate comparisons have
+been exercised on the runtime matrix. The operator accepted the documented
+evaluation limitations and deferred further T017 and T019 evaluation to
+pre-deployment. The tasks remain open, and implementation remains blocked
+by ADR 0021 and the production approval gate.
 
 **Dependencies:** None.
 
@@ -85,8 +87,17 @@ hostile headers and maximum-size blocks. Record the library version, APIs,
 limits, actual results and failures; output buffer limits alone are not proof
 of bounded internal memory.
 
+**Operator decision (2026-12-11):** Accept the remaining T016 evaluation
+limitations and close the feasibility task with an exception: complete
+initialization and generated-stack bounds have not been established.
+The source analysis and measured cases are not proof of those bounds or a
+process-memory cap. This decision does not waive REQ-005 for production or
+approve a dependency, design, or implementation. T019 must explicitly
+address the residual risk and how the production design will satisfy
+REQ-005.
+
 - [ ] T001 [REQ-005, REQ-010] [Plan:1.1] [Withdrawn] The GZip-specific validation approach and no-dependency constraint were rejected in ADR 0018. Originally: in `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record the actual API behavior and viable validation approach.
-- [ ] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
+- [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
 
 **1.2 — Interoperability baseline** (REQ-008).
 Use the retained `artifacts/KlipAround.1.0.4.nupkg` if available, verify its
@@ -110,6 +121,20 @@ installation, and identify collisions with existing loaded assemblies. Do not
 ship a dependency, modify production packaging, or treat a test-only resolver
 as an approved loading strategy.
 
+**Operator decision (2026-12-09):** The observed loading limitations and
+remaining uncertainty are understood and accepted. Keep `ZstdSharp.Port`
+0.9.1 as the evaluation target for now; this does not establish a policy
+for accepting newer versions. The accepted limitations are not evidence
+that every collision or interleaving is safe. T017 remains open for the
+remaining distribution evaluation, and T019 still requires an explicit
+production design and approval.
+
+**Operator decision (2026-12-11):** Accept the current T017 evaluation
+limitations and defer further evaluation to pre-deployment. This includes
+untested runtime-specific loading and conflicts, the actual package and
+bootstrap, and online installation. These are not passing results. T017
+remains unchecked because its required evaluation is incomplete.
+
 - [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on the supported runtime matrix; record unresolved conflicts and a proposed distribution approach for decision.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
@@ -119,7 +144,7 @@ times for raw and candidate modes, including round-trip byte/hash verification.
 Describe the simulation and its limits; do not imply an implemented protocol,
 real clipboard, or RDP test.
 
-- [ ] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard prototype workloads on all supported runtimes, recording sizes, end-to-end simulation times, integrity results, settings, and limitations without using a real clipboard.
+- [x] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard prototype workloads on all supported runtimes, recording sizes, end-to-end simulation times, integrity results, settings, and limitations without using a real clipboard.
 
 **1.5 — Prototype legacy compatibility** (REQ-008, REQ-013). After T002,
 exercise an isolated candidate negotiation prototype with the verified 1.0.4
@@ -128,7 +153,7 @@ Check the loaded endpoint identity, raw fallback, absence of compressed blocks
 to the legacy peer, and received hashes. Prototype results do not replace the
 post-implementation legacy tests in T009 and T015.
 
-- [ ] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
+- [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
 
 **1.6 — Production decision** (REQ-005, REQ-008, REQ-013, REQ-014). After
 T016–T018 and T020, present the evidence and gaps for an
@@ -137,15 +162,120 @@ distribution, wire format, compatibility and the revised plan. Update the
 protocol/architecture design and obtain approval before implementation; do
 not infer approval from successful tests.
 
+**Operator decision (2026-12-11):** Accept the current T019 evaluation
+limitations and defer further evaluation to pre-deployment as well. This
+does not select a production algorithm or approve a dependency, wire design,
+revised plan, or implementation. T019 remains unchecked. ADR 0021 requires
+specified evidence and design approval before implementation; deferral to
+pre-deployment does not change that requirement. Resolve this sequencing
+conflict before starting implementation, either by satisfying the existing
+gate or by obtaining an explicitly approved superseding decision and revised
+plan. Deferred evidence must not be reported as passing.
+
 - [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Present the candidate evidence and proposed design, record the explicit production decision and approval of the revised plan and protocol design; otherwise keep this task unchecked and implementation blocked.
 
-**Acceptance criteria:** T016–T018 record passing required cases and their
-limits on all supported environments, including bounded internal resources
-and deployment options; T002 records source and package identity, and T020
-records all four simulated prototype/legacy pairings on the supported matrix.
+**Preliminary decision brief (2026-12-11; not approved):**
+
+- **Candidate:** Continue evaluating `ZstdSharp.Port` 0.9.1; ship raw-only
+  behavior if the remaining gates cannot be met. The 146 strict cases and
+  simulated legacy pairings passed on the tested runtime matrix, but they
+  do not prove a complete resource bound or real clipboard performance.
+- **Protocol proposal:** Negotiate an optional codec, retain the current raw
+  path when no codec is selected, and choose compression independently per
+  block only when its full serialized form is smaller. Preserve original
+  length and checksums, authentication, and explicit error behavior.
+  Exact fields, compatibility and retry semantics still need a protocol
+  design and approval.
+- **Resource risk:** Require exact-single-frame and window preflight,
+  bounded input/output and a bounded context allocator. The operator
+  accepted T016's remaining feasibility limitation, not a production
+  waiver: T019 must reconcile REQ-005 and ADR 0021 with the unproved
+  initialization and generated-stack costs before a production choice.
+- **Distribution proposal:** Bundle pinned runtime-appropriate assemblies
+  and third-party notices in both package and bootstrap, with explicit
+  conflict errors and verified actual binding. Same-version reuse was
+  prototyped only in limited cases; it is not an approved general
+  compatibility policy. Recheck advisories and licensing before a
+  production decision.
+- **Open deployment evidence:** Prototype Windows offline package-manager
+  installation passed on both Windows runtimes on the operator-approved
+  shared host; an adapted candidate-bearing bootstrap prototype passed on
+  all three tested environments. The future KlipAround package/bootstrap
+  and online installation remain unverified. A disposable Windows
+  environment has not been established. The net8 asset was tested in
+  PowerShell on .NET 11, and standalone codec probes passed on .NET 8–11;
+  other PowerShell 7 families still need in-host validation and compatible
+  asset selection, without silently narrowing support.
+
+T017 and T019 remain open with further evaluation deferred as recorded above.
+This brief is preparation, not the T019 decision, and neither dependency
+shipping nor implementation is authorized.
+
+**PowerShell 7 runtime compatibility assessment (2026-12-11):** Microsoft's
+[support lifecycle table](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle)
+maps PowerShell release families to the .NET versions below. The locally
+tested 7.7.1 reported .NET 11.0.1, and the official
+[7.7.1 release](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.1)
+reports an update to the .NET 11 SDK. The lifecycle page consulted still
+called 7.7 a preview, but the official GitHub release is newer.
+
+| PowerShell family | Associated .NET | Nearest codec asset | Candidate evidence |
+|---|---|---|---|
+| 7.0 | .NET Core 3.1 | netcoreapp3.1 | Asset and Unsafe dependency cached; runtime not tested |
+| 7.1 | .NET 5 | net5.0 | Asset cached; runtime not tested |
+| 7.2 | .NET 6 | net6.0 | Asset cached; runtime not tested |
+| 7.3 | .NET 7 | net7.0 | Asset cached; runtime not tested |
+| 7.4 | .NET 8 | net8.0 | Standalone net8 asset round trip passed on .NET 8.0.34 |
+| 7.5 | .NET 9 | net9.0 | Standalone net8 and net9 asset round trips passed on .NET 9.0.23 |
+| 7.6 | .NET 10 | net9.0 | Standalone net8 and net9 asset round trips passed on .NET 10.0.16 |
+| 7.7 | .NET 11 | net9.0 | Standalone net8 and net9 asset round trips passed on .NET 11.0.1; net8 prototype tested in Windows 7.7.1 and Ubuntu 7.7.0 |
+
+These are release-family mappings, not claims about every patch or host.
+Windows PowerShell 5.1 is separate; its tested net48 prototype ran on .NET
+Framework 4.8. The session prototype selects its net8 wrapper and codec
+for every PowerShell 7 version, so the existing results do not establish
+that selection works on .NET Core 3.1 or .NET 5–7. In particular, a
+net8-targeted wrapper cannot simply be assumed compatible with older
+runtimes. Standalone .NET tests do not themselves test a PowerShell release.
+
+The cached `ZstdSharp.Port` 0.9.1 package contains netcoreapp3.1,
+net5.0–net9.0, netstandard2.0, netstandard2.1, and net462 assets. The
+installed NuGet framework reducer selected the nearest assets in the table;
+this is not a package restore or proof of CLR loading. The package's
+netcoreapp3.1 dependency group specifies `System.Runtime.CompilerServices.Unsafe`
+6.1.0 or later; the cached 6.1.0 package contains a compatible
+netstandard2.0 asset and declares no further package dependencies for it.
+The net5.0–net9.0 groups declare no additional NuGet dependencies. Actual
+restore, deployment and binding on .NET Core 3.1 remain unverified.
+
+On Windows, session-only programs directly referencing the cached net8 and
+net9 codec DLLs each compressed and decompressed a 4 KiB input successfully
+on the installed .NET hosts indicated above, with assembly version 0.9.1.0.
+These are small standalone round trips, not PowerShell integration, strict
+conformance, or installation tests; no older runtimes were installed. Asset
+presence does not verify a compatible wrapper. Evaluate runtime-appropriate
+assets and their dependencies on the applicable
+Windows and Linux PowerShell families, including strict decoding,
+loading/conflict behavior and installation paths. Rebuild or retarget the
+prototype wrapper as needed; do not assume the net8 wrapper works with an
+older codec asset. Preserve the current support statement unless a
+separate support-policy change is explicitly approved. Microsoft's
+lifecycle table lists 7.0–7.5 as past end of support by 2026-12-11; if
+they remain in scope, use isolated environments and record that risk
+rather than presenting upstream support as current.
+
+**Acceptance criteria:** T016–T018 record required cases, actual outcomes,
+limits and deployment options on all supported environments, subject to the
+operator's explicit T016 exception above and the T017/T019 deferrals. Those
+deferrals do not establish passing evidence or override ADR 0021's
+pre-implementation gate. The T016 exception does not establish an internal
+resource bound or change REQ-005 for production. T002 records
+source and package identity, and T020 records all four simulated
+prototype/legacy pairings on the supported matrix.
 T019 records explicit approval of the production
-choice and revised design. Failed, skipped, unavailable, or inconclusive
-checks remain blockers and must not be represented as passing.
+choice and revised design. Other failed, skipped, unavailable, or
+inconclusive required checks remain blockers and must not be represented as
+passing.
 
 ### Phase 2: Foundational block codec
 
@@ -169,7 +299,7 @@ Establish and document a finite input bound compatible with the sender's actual
 selection rule and verify maximum-block cases.
 
 - [ ] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size comparison, empty/single-byte/max blocks, both checksums, and mixed data.
-- [ ] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the approved negotiated encoding and strict bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach verified by T016 and approved by T019.
+- [ ] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the approved negotiated encoding and strict bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016 and approved by T019.
 - [ ] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add malformed, truncated, corrupt frame, trailing/concatenated frame, oversized input/output and internal-resource, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; prove invalid bytes cannot be accepted.
 
 **2.2 — Approved dependency distribution** (REQ-013, REQ-014). Only if T019
@@ -381,6 +511,709 @@ was generated and its mappings reviewed against the committed plan. The
 additional evidence recorded below makes it historical; its mapping review
 was not a quality-gate verdict.
 
+**Extended Zstandard feasibility (2026-12-09 Pacific):** A session-only
+prototype using `ZstdSharp.Port` 0.9.1 passed 146 checks with exit 0 on each
+of Windows PowerShell 5.1.26100.9818, Windows PowerShell 7.7.1, and Ubuntu
+PowerShell 7.7.0. The checks include exact single-frame boundaries, every
+prefix of one text frame, selected prefixes of three other fixtures, extra
+frames and bytes, checksum and length mismatches, and 0-, 1-, 4096-, and
+1,048,576-byte compressible inputs. The wrapper bounds compressed input and
+declared output to 1 MiB, checks the frame header before decompression,
+rejects nonzero dictionary IDs and windows over 1 MiB, and verifies SHA-256.
+These limits are prototype assumptions, not an approved wire format.
+
+The following investigation entries preserve their findings and task
+status at the time. The 2026-12-11 operator decision above supersedes their
+statements that T016 remained open; it does not change their evidence or
+turn unproved bounds into passing checks.
+
+A corrected hostile header parsed as a 2 MiB window and was rejected by the
+wrapper's window check; parsed 1 KiB- and 1 MiB-window empty frames were
+accepted, and a parsed nonzero dictionary ID was rejected on all three
+runtimes. An earlier oversized-window probe had instead produced an
+incomplete-header error, so it was not evidence of the window check. The
+wrapper uses `ZSTD_getFrameHeader`, `ZSTD_findFrameCompressedSize`, and the
+fixed-destination `Decompressor.Unwrap` overload. The pinned source shows
+`Unwrap` calls one-shot `ZSTD_decompressDCtx`; a bounded destination and
+prechecked header do not by themselves establish all internal allocation
+bounds. T016 remains open until those bounds are substantiated, including
+hostile inputs and maximum-size incompressible data.
+
+The strict harness was built with `dotnet build CodecProbe.csproj
+--configuration Release --no-restore --nologo` and run in fresh processes
+with `Run-StrictZstd.ps1 -AssemblyDirectory <target-output>`. The build
+exited 0 with the previously noted combined-project Brotli assembly warning;
+the Windows PowerShell 5.1 harness used a test-only resolver. The code and
+full case outputs remain in session-only files, not repository tests.
+
+A later fresh-process rerun with staged candidate codec assets passed the
+same 146 strict cases with exit 0 on both PowerShell 7 environments, using
+the net8 asset on .NET 11. The combined Windows PowerShell 5.1 harness
+failed before the cases because it requested `System.Memory` 4.0.5.0
+instead of the candidate's 4.0.2.0. A session-only net48 build then copied
+the strict cases and fixtures into a Zstandard-only harness, preserving the
+Zstandard encoder branch and removing other codecs. It built offline with
+zero warnings and errors, and a fresh Windows PowerShell 5.1 process
+passed all 146 cases with exit 0. The runner explicitly preloaded and
+checked the identities, paths and SHA-256 hashes of all six staged
+candidate assemblies. This validates that harness and dependency set, not
+production loading or every possible assembly-binding environment.
+
+A separate Zstandard-only project restored from a local NuGet package feed
+with `dotnet restore ZstdOffline.csproj --source <local-feed> --packages
+<isolated-cache> --force --no-http-cache --nologo`, then built with `dotnet
+build ZstdOffline.csproj --configuration Release --no-restore --nologo`.
+Both exited 0; the build had no warnings. NuGet audit was disabled for that
+offline restore; a separate paginated GitHub Advisory API query for the
+resolved versions returned no matching advisories, not proof of safety.
+The net48 graph resolved `System.Memory` 4.6.0, `System.Buffers` 4.6.0,
+`System.Numerics.Vectors` 4.6.0, `System.Runtime.CompilerServices.Unsafe`
+6.1.0, and `System.Threading.Tasks.Extensions` 4.5.4; net8.0 had no
+additional NuGet package dependencies. The package declares MIT licensing
+and identifies source commit `a241a74ab821c7d28fca8a04ec8e3aa0d397bad5`;
+repository-signature verification was successful. The upstream repository
+was not archived, and its 0.9.1 release was published 2026-11-24.
+
+Fresh-process loading and a small byte-for-byte codec round trip from those
+local build outputs passed without the combined harness's resolver on all
+three runtimes. On Windows PowerShell 5.1 a separate probe preloaded
+`System.Runtime.CompilerServices.Unsafe` assembly version 4.0.4.1; the round
+trip succeeded and both that version and 6.0.1.0 were loaded. This one
+coexistence result does not cover arbitrary collisions. Local-feed build and
+loading are not module packaging or offline installation tests. T017 remains
+open for installation paths, collision coverage, and a distribution proposal.
+
+For T018, a session-only one-block simulation created and parsed actual
+module envelopes, checked decoded bytes and SHA-256, and compared the full
+serialized block before selecting Zstandard level 1 or raw. Each entry below
+is the mean of five measured round trips after one warm-up, in milliseconds;
+all 120 measured round trips verified. Each fixture was 131,072 bytes.
+Times include block creation, candidate selection, envelope serialization and
+parsing, decoding, and verification, but no endpoint handshake, retries,
+simulated transport wait, real clipboard, or RDP.
+
+| Runtime | Mode | Text ms / bytes | Repetitive ms / bytes | Random ms / bytes | Already-compressed-like ms / bytes |
+|---|---|---:|---:|---:|---:|
+| Windows PowerShell 5.1 | Raw | 54.278 / 175233 | 49.998 / 175233 | 43.976 / 175233 | 44.732 / 175233 |
+| Windows PowerShell 5.1 | Opportunistic | 26.996 / 653 | 26.167 / 556 | 53.238 / 175233 | 49.432 / 175233 |
+| Windows PowerShell 7 | Raw | 28.089 / 175233 | 27.356 / 175233 | 27.507 / 175233 | 25.452 / 175233 |
+| Windows PowerShell 7 | Opportunistic | 10.364 / 653 | 13.610 / 556 | 38.434 / 175233 | 37.136 / 175233 |
+| Ubuntu PowerShell 7 | Raw | 4.506 / 175231 | 6.323 / 175231 | 5.552 / 175231 | 4.596 / 175231 |
+| Ubuntu PowerShell 7 | Opportunistic | 3.113 / 651 | 2.759 / 554 | 5.800 / 175231 | 5.337 / 175231 |
+
+Opportunistic mode chose compressed for text and repetitive data, and raw
+for random and already-compressed-like data. The Linux envelope is two bytes
+shorter because of line endings. These small, sequential, in-process samples
+do not establish end-to-end transfer performance or a general speedup.
+The test command was
+`Measure-ZstdEnvelopeRoundTrip.ps1 -AssemblyDirectory <target-output>
+-ModuleManifest <checkout-manifest>` in a fresh process on each runtime,
+with exit 0. The candidate fields were experimental and not approved.
+This baseline alone does not establish candidate/legacy negotiation.
+
+**Simulated candidate transfers (2026-12-09 Pacific):** A session-only
+prototype exchanged experimental offer and selection fields, chose raw data
+when a serialized compressed block was not smaller, and checked received
+SHA-256 hashes. It is not an approved wire format or production code.
+Separate endpoint runspaces loaded either a candidate module copy or the
+verified 1.0.4 package and exchanged messages through an in-memory adapter.
+Windows PowerShell 5.1, Windows PowerShell 7 and Ubuntu PowerShell 7
+each exited 0 with 13 of 13 cases passing: four matched raw/candidate fixtures, a signed
+candidate pair, and signed and unsigned 1.0.4 pairings in both directions.
+The candidate positive controls selected compression for repetitive text
+and repeated bytes; random and previously compressed fixtures selected the
+codec but sent raw blocks. Legacy pairings sent raw blocks with no selection,
+including when the candidate sender offered compression. Every case verified
+the received hash.
+
+| Runtime and fixture (128 KiB) | Raw total envelope bytes | Candidate total envelope bytes | Raw / candidate elapsed ms |
+|---|---:|---:|---:|
+| Windows PowerShell 5.1, text | 178,410 | 3,917 | 9,201 / 8,602 |
+| Windows PowerShell 5.1, repeated bytes | 178,410 | 3,820 | 8,665 / 8,771 |
+| Windows PowerShell 5.1, random | 178,410 | 178,484 | 8,522 / 8,738 |
+| Windows PowerShell 5.1, previously compressed | 178,410 | 178,484 | 8,757 / 8,557 |
+| Windows PowerShell 7, text | 178,410 | 3,917 | 9,180 / 8,565 |
+| Windows PowerShell 7, repeated bytes | 178,410 | 3,820 | 8,726 / 8,608 |
+| Windows PowerShell 7, random | 178,410 | 178,484 | 8,777 / 8,573 |
+| Windows PowerShell 7, previously compressed | 178,410 | 178,484 | 8,543 / 8,611 |
+| Ubuntu PowerShell 7, text | 178,380 | 3,887 | 12,540 / 11,878 |
+| Ubuntu PowerShell 7, repeated bytes | 178,380 | 3,790 | 12,085 / 12,108 |
+| Ubuntu PowerShell 7, random | 178,380 | 178,454 | 12,252 / 11,909 |
+| Ubuntu PowerShell 7, previously compressed | 178,380 | 178,454 | 11,531 / 12,101 |
+
+These are single observations of full simulated sessions, including
+handshake and polling delays, not statistically meaningful benchmarks or
+native clipboard measurements. An initial Windows PowerShell 5.1 prototype
+process terminated with `StackOverflowException` after its strict checks;
+the cause was not established. A retry without an assembly resolver failed
+to load `System.Memory`. A third run using a test-only managed resolver
+passed all 13 cases; this does not establish the cause of the original
+crash or a production loading strategy. Each run used `Run-TransferPrototype.ps1
+-AssemblyDirectory <target-output> -ProbeRunner <session-strict-runner>`.
+
+The original Windows PowerShell 5.1 script-resolver setup was repeated in a
+fresh process with a managed assembly-resolution trace. After 146 strict
+cases passed, the process again terminated with `StackOverflowException`
+(exit -2147023895), following repeated requests for
+`System.Management.Automation.resources` during the transfer runspaces.
+Minimal missing-assembly probes using the original handler, a trivial script
+handler, a managed handler, or no handler each passed in one runspace. These
+results associate the crash with the full script-resolver/runspace setup.
+In a further fresh process, installing the original handler for the 146
+strict checks and removing it before starting endpoint runspaces produced
+13 of 13 successful transfer cases with exit 0. Together with the earlier
+managed-resolver run, this isolates the failure sufficiently for the
+simulated T018/T020 measurements, but does not establish the exact recursive
+call chain or resolve production assembly loading. Neither resolver is an
+approved production loading solution.
+
+**Follow-up resource and packaging prototypes (2026-12-09 Pacific):**
+The isolated wrapper was changed to create a decoder context with a custom
+allocator limiting cumulative context allocations to 262,144 bytes, while
+retaining its 1 MiB input, output, and frame-window checks. The same 146
+strict cases passed with exit 0 on all three runtimes. A separate direct
+context test decoded a 1,032,611-byte frame to 1,048,576 bytes, verified
+the result, and rejected a corrupt checksum. It observed one allocation of
+95,968 bytes on each runtime. A 1-byte budget rejected context creation,
+demonstrating the callback enforces that limit. The initial resource run
+failed because the intended nearly incompressible frame exceeded the 1 MiB
+input cap; the corrected fixture used a 16 KiB repeated suffix.
+The expanded follow-up additionally verified that an incompressible
+1,048,614-byte frame is rejected by the input cap and that the strict
+wrapper round-trips the corrected frame to the maximum output; all three
+runtimes exited 0.
+
+These are session-only prototypes: the allocation callback limits context
+allocations routed through it, not all process allocations or stack use.
+Inspection of the pinned source found one-shot `ZSTD_decompressDCtx` routes
+through frame and block decoding; the streaming window parameter is checked
+in a different path. Further call-path analysis and hostile-input evidence
+remain necessary before claiming a complete internal-memory bound or closing
+T016. The previous `Decompressor.Unwrap` observations remain historical; the
+follow-up prototype uses the lower-level context API.
+
+**Additional decoder investigation (2026-12-09 Pacific):** The pinned
+ZstdSharp source was examined beyond the top-level decoder. The one-shot
+frame path reaches literal and sequence decoding; the context contains fixed
+entropy workspace and literal scratch storage. The inspected decompression
+files also contain fixed-size stack buffers and static tables outside the
+custom allocator, so its 262,144-byte budget is not a bound for all decoder,
+runtime, or process memory. Streaming-buffer and dictionary allocation code
+exists in the same source, but was not exercised by the prototype's fresh
+one-shot, no-dictionary context. This is a partial call-path review, not a
+proof that every reachable allocation and stack path is bounded.
+
+**Further allocation review (2026-12-09 Pacific):** The pinned source routes
+the fresh decoder context's `sizeof(ZSTD_DCtx_s)` allocation through the
+custom allocator. Its one-shot frame path dispatches compressed, raw and RLE
+blocks. The decoder belongs to the shared partial static `Methods` class,
+whose source also defines fixed tables through `UnsafeHelper.GetArrayPointer`
+outside the context allocator, including table declarations outside decoder
+files. That helper uses unmanaged `malloc` for the package's net462 and
+net8.0 builds selected by the prototype, even when the net8.0 build runs on
+a newer runtime. The exact initialization timing, total static allocation,
+and full reachable call-path and stack bounds remain unproven; this source
+review does not close T016.
+
+An independent source review confirmed that the one-shot API can process
+multiple frames and does not enforce the prototype's 1 MiB window limit
+itself; the wrapper's single-frame and window prechecks are essential. The
+context allocator does not cover static tables, managed allocations, stack,
+or runtime costs. Fixed table sizes and stack workspaces are bounded in
+principle, but their aggregate initialization costs and maximum reachable
+live stack have not been established for the supported targets. The review
+ran no new probes. T016 remains open pending reproducible bounds and
+hostile-input evidence; the custom allocator is not a total memory cap.
+
+**Resource-bound approach considered (2026-12-09):** For the pinned target and each
+runtime asset, inventory the reachable fresh-context, no-dictionary decode
+paths and account separately for fixed native and managed static state,
+per-context allocations, caller buffers, and fixed stack workspaces. Trace
+the allocation routes and maximum simultaneously live stack workspaces,
+including malformed and maximum-size frame paths. State concurrency
+assumptions and separate runtime/JIT overhead from decoder-controlled costs;
+do not infer a process-memory cap from the custom allocator or from observed
+high-water measurements.
+
+Use reproducible instrumented probes on all supported runtimes to check the
+accounting across raw, RLE, compressed, malformed, checksum, maximum-output,
+and hostile-window cases. Measurements corroborate the source analysis but
+do not prove an upper bound. T016 closes only if the resulting bounds and
+their assumptions satisfy the existing acceptance criteria. If a defensible
+bound cannot be established, retain the blocker and present alternatives
+such as another decoder or stronger isolation for an explicit decision,
+rather than weakening the requirement.
+
+The current receiver expands blocks serially within one receive loop, with
+a negotiated block size of 4,096 to 1,048,576 bytes. This is not a limit on
+simultaneous receiver invocations or a guarantee about a future decoder.
+The out-of-order block dictionary persists across bursts; the negotiated
+window limits blocks per burst and its initial capacity, not a demonstrated
+total buffered-entry bound. Account for transfer buffering separately from
+the proposed per-decode bound.
+
+Existing transport ingestion is another separate cost: clipboard text is
+read before the parser checks its 100 MiB UTF-8 envelope limit; Linux reads
+the xclip output to completion. The parser then normalizes and extracts
+strings and parses JSON, while block base64 length is checked later. The
+decoder's proposed input/output limits do not by themselves bound these
+earlier allocations or establish a process-wide memory cap.
+
+**Resource-bound continuation (2026-12-09 Pacific):** The session-only
+bounded probe was rerun in a fresh process on each supported runtime:
+146 strict checks passed with exit 0 on each, and the maximum-output
+context test observed one 95,968-byte callback allocation under the
+262,144-byte budget. A 1-byte budget rejected context creation.
+Target-specific source and compiled-field inspection estimated fixed
+`Methods` pointer-table payloads of 1,536 bytes for net8 and 6,257 bytes
+for net48 on x64. These are payload estimates, not total allocation or
+residency; shared managed arrays, allocation overhead, and other static
+state are excluded. A warmed net8 initializer probe observed 9,424 managed
+bytes on its first call and zero on a repeated call in one .NET 11 process;
+an initial net48 probe failed to resolve the requested
+`System.Runtime.CompilerServices.Unsafe` assembly. A fresh Windows
+PowerShell 5.1 retry with matching candidate dependencies exited 0 and
+observed 17,192 managed bytes for the first initialization and zero on
+repeat. These per-thread observations are not retained-size or upper-bound
+measurements and exclude native table allocations and other process costs.
+The complete reachable allocation and maximum-live-stack bounds remain
+unestablished; T016 remains open.
+
+**Instrumented decoder matrix (2026-12-09 Pacific):** A session-only probe
+was built with `dotnet build CodecProbe.csproj --configuration Release
+--no-restore --nologo --verbosity quiet`; the corrected build exited 0 with
+one existing net48 assembly-conflict warning. In fresh processes on each of
+the three supported environments, the corrected matrix exited 0 and
+reported 10 cases, 0 failures; that count includes a warmup and fixture
+diagnostic. Each used the session-only `Run-DecoderResourceMatrix.ps1
+-AssemblyDirectory <target-output> -Target <net48-or-net8.0>`, under
+Windows PowerShell 5.1, Windows PowerShell 7, or Ubuntu PowerShell 7.
+Initial builds failed because of probe compilation errors, and the first
+matrix run failed its RLE-fixture assertion before decoder cases; the
+session-only harness was corrected before the successful runs.
+
+The raw, RLE, compressed and maximum-output fixtures decoded and matched.
+Each accepted case observed a 95,968-byte custom-context allocation and
+free, zero live callback bytes afterwards, and zero direct-call managed
+allocation after warmup. A corrupt checksum reached the decoder, returned
+an error, and freed the context. Bad magic, a truncated footer, and a 2 MiB
+window were rejected by wrapper preflight; the hostile window was not
+rejected by the decoder itself. These bounded examples do not establish an
+exhaustive memory or malformed-input bound. The net8 asset ran on available
+.NET 11 hosts, not a .NET 8 host.
+
+The matrix used an exact-size output array. The earlier strict wrapper
+instead allocates `expectedLength + 1` then resizes, so at maximum output
+its two array payloads can overlap for 2,097,153 bytes, excluding headers,
+compressed input, hashes, context and runtime allocations. Static
+initialization measurements also varied with the net48 harness and
+dependency context: the earlier exact-dependency observation was 17,192
+managed bytes, whereas the matrix reported 1,736,760. Neither is a
+retained-size or worst-case bound. Fixed stack workspaces were identified,
+but their maximum simultaneous live extent and JIT/runtime frames remain
+unproven. Complete static and allocation-route accounting and reachable
+stack analysis are still needed; T016 remains open.
+
+**Allocation-route continuation (2026-12-09 Pacific):** The pinned-source
+review found no additional input-dependent heap allocation in the examined
+fresh one-shot raw, RLE, compressed, HUF, FSE and checksum block paths
+beyond the custom-allocated context and caller buffers. Other source heap
+allocation sites serve streaming or dictionary paths outside this prototype.
+This is source tracing, not exhaustive instrumentation of all runtime and
+native allocations.
+
+A corrected target-conditional source inventory retained the `Methods`
+native table payload estimates of 6,257 bytes for net462 and 1,536 bytes for
+net8; a net462-only `BitOperations` polyfill adds 64 bytes. These figures
+exclude allocator overhead, temporary initialization objects, other static
+state, and runtime costs. An initial net8 inventory was discarded because
+its conditional handling was incomplete. A later fresh-process decoder
+matrix again exited 0 with 10 reported cases and no failures on each
+runtime; the count includes warmup and fixture diagnostics.
+
+Windows PowerShell 5.1 first-initialization observations still differ
+substantially between test setups, including an earlier 17,192-byte
+observation and a later 1,735,064-byte observation. Neither is a
+retained-size or worst-case bound. In a further controlled fresh-process
+comparison, the same ZstdSharp binary with exact dependencies measured
+17,192 bytes and triggered no resolver event. With newer staged dependencies
+and a resolver forwarding an `Unsafe` version request, it measured
+1,782,776 bytes; both repeat calls measured zero. Both processes exited 0.
+The comparison associates the larger delta with the differing
+binding/dependency setup but does not partition resolver, CLR or dependency
+costs. T016 remains open for static initialization and other reachable
+costs, including exceptions, hashes and CLR/JIT stack, with concurrency and
+application buffers accounted for separately.
+
+**Retained static-array inventory (2026-12-09 Pacific):** Fresh-process
+reflection of the six `Methods` managed array fields found the same shapes
+in the candidate net48 asset on Windows PowerShell 5.1 and the net8 asset
+on Windows PowerShell 7/.NET 11: 37 distinct arrays and 223 element slots,
+with 3,624 bytes of element payload on x64. This comprises 760 bytes of
+managed-reference slots, 32 bytes of native-pointer slots, and 2,832 bytes
+of value payload; 57 distinct non-null delegate objects were referenced.
+The inventory used the matching candidate dependencies and the session-only
+`MethodsArrayInventory.ps1 -AssetDirectory <target-assets> -Target
+<net48-or-net8.0>`. An initial aggregation failed after enumeration;
+corrected runs exited 0 on both targets.
+
+These are observed retained array payloads, not total static memory. They
+exclude array headers and alignment, delegate objects, native pointer
+targets, temporary initializer allocations, other type initializers, and
+runtime/JIT costs. The previously estimated native table payloads are
+separate. A fresh Ubuntu PowerShell 7/.NET 11 inventory of the staged net8
+candidate also exited 0 and matched those array totals.
+
+**Explicit stack-workspace review (2026-12-09 Pacific):** For the pinned
+source, fresh 64-bit no-dictionary one-shot context, and strict 1 MiB
+output/window limits, source call-path analysis supports at most 114 bytes
+of simultaneously live explicit `stackalloc` workspace: a 106-byte
+sequence-table workspace can call an 8-byte bitstream helper. Other
+identified workspaces are sequential or excluded by those assumptions;
+without the wrapper limits a 192-byte long-sequence workspace can become
+reachable. The previously noted 876-byte HUF statistics workspace belongs
+to a compression-side path, not this decoder path.
+
+This is not a total call-stack bound: ordinary locals, JIT frames, inlining,
+spills, runtime frames, thread-stack reservations, and other architectures
+are not covered. Remaining allocation routes and total stack use are not
+established; T016 remains open.
+
+**Scoped allocation accounting (2026-12-09 Pacific):** The remaining
+fresh-context initialization, no-dictionary begin and output-continuity
+helpers initialize or adjust the existing context without an additional
+heap allocation in the reviewed source. Metadata inspection found two
+package-defined types with static initializers in the net48 asset
+(`Methods` and the `BitOperations` compatibility type), and one in the
+net8 asset (`Methods`); external framework and dependency initializers
+are not covered.
+
+For a fresh x64 context, one exact frame, no dictionary and the 1 MiB
+prototype limits, the source-backed decoder subtotal is one 95,968-byte
+context request per simultaneous decode, plus fixed static data and at
+most 114 bytes of identified simultaneously live explicit stack workspace.
+The reviewed raw, RLE, compressed and error paths did not reveal an
+input-sized decoder heap request after preflight. The 262,144-byte
+custom-allocator budget applies to its requests, not all memory. Fixed
+native table payload estimates are 6,321 bytes for the net48 package's two
+types and 1,536 bytes for net8. On an assumed x64 layout with 24-byte array
+headers and 8-byte alignment, the 37 retained `Methods` arrays are modeled
+at 4,528 bytes; this is not a CLR guarantee and excludes delegates, native
+targets and other objects. Initializer temporaries and allocator overhead
+are additional.
+
+For output capacity N, the wrapper's output arrays can overlap by up to
+`2N + 1` payload bytes; compressed input and expected hash remain separate
+caller-owned terms. Hashing, exceptions, external initializers, actual
+generated stack frames, runtime costs, concurrent calls and receiver
+buffering are not bounded by the decoder subtotal. The source review and
+observations do not establish a total process cap or an exhaustive
+hostile-input bound. T016 remains open: the remaining question is whether
+the target-specific initialization and generated-stack costs can be
+bounded sufficiently for the decoder requirement, without treating
+application-wide retention or runtime costs as decoder allocations.
+
+**Generated-stack diagnostic (2026-12-09 Pacific):** With tiered
+compilation disabled, fresh PowerShell 7 processes on Windows .NET 11.0.1
+and Ubuntu .NET 11.0.0 each passed the 146 strict cases and produced
+targeted x64 JIT listings for seven decompression methods. Five selected
+method prologues on a possible call chain totaled 1,048 bytes on Windows
+and 824 bytes on Linux, excluding return addresses. These are sums of
+selected compiled prologues, not an observed maximum; they exclude other
+calls, runtime frames and alternate JIT settings. Explicitly preparing the
+entry point may generate a body even where a caller inlines it.
+
+On Windows PowerShell 5.1/.NET Framework 4.8, the JIT listing request did
+not produce output even for a no-inline canary. A separate fresh process
+passed the 146 strict cases and read the first 32 bytes of each of the
+five explicitly prepared methods in that same process. A narrow
+instruction reader reported 1,096 bytes of prologue pushes and stack
+adjustments, excluding return addresses. The reader's results for the
+Windows .NET 11 sample matched its JIT listings, but it is not a general
+disassembler and cannot establish the remaining control flow or maximum
+stack. An initial Framework attempt stopped after the public entry
+method because its reflection lookup excluded nonpublic methods; the
+corrected attempt succeeded. T016 remains open for generated-stack and
+initialization bounds on all supported runtimes.
+
+A separate deterministic mutation probe flipped one bit in each of 256
+copies of each of four valid frames. On each of the three supported runtimes,
+`Run-MutatedProbe.ps1 -AssemblyDirectory <target-output>` exited 0 after
+the 146 strict cases and 1,024 mutated cases: 1,023 were rejected and one
+was accepted with bytes matching the original SHA-256. The probe treats an
+unexpected exception or accepted different bytes as failure. It is not
+exhaustive fuzzing or a memory-safety proof. The first build attempt failed
+because the downloaded source tree was unintentionally included in the
+session project's default compile glob; excluding that tree fixed the build.
+The net48 combined-harness build still had the previously recorded
+Brotli-related assembly warning.
+
+A separate session-only module package bundled target-specific Zstandard
+and resolved dependencies. `Compress-PSResource` built it, and independently
+extracted copies imported and round-tripped data on all three runtimes,
+each verifying the loaded Zstandard assembly came from the extracted copy.
+This tests manual local extraction, not the actual Gallery or bootstrap
+installation paths. The current package builder copies only PowerShell
+scripts from `Private` and `Public`, and the bootstrap generator likewise
+enumerates PowerShell scripts and selected files; neither currently includes
+candidate assemblies. A future packaging proposal must update and verify
+both paths, include dependency license information, and address loaded
+assembly conflicts. T017 remains open.
+
+**Distribution and loading follow-up (2026-12-09 Pacific):** The existing
+`Build/New-KlipAroundPackage.ps1 -OutputDirectory <session-output>` completed
+on Windows and Ubuntu PowerShell 7 with exit 0; each 1.0.4 archive contained
+19 entries and no DLLs. The same build attempt on Windows PowerShell 5.1
+exited 1 because `Compress-PSResource` was unavailable; the project's
+packaging check is intended to run on PowerShell 7, so this is not a module
+compatibility failure. `New-KlipAroundBootstrap -Path <session-output>
+-Confirm:$false` generated installers with exit 0 on all three runtimes;
+each embedded ZIP contained 12 entries and no DLLs. The current bootstrap
+extraction allowlist also rejects DLL paths. Generated installers were not
+executed in that generation check.
+
+The separate candidate archive was manually extracted, imported, and
+round-tripped offline on all three runtimes, verifying its assembly path.
+An actual local-feed `Install-PSResource` into an isolated Ubuntu session
+HOME also exited 0 and round-tripped using the installed copy. It was a
+prototype package, not the KlipAround package. On Windows, an
+`Install-PSResource -Scope CurrentUser -WhatIf` probe still resolved to a
+normal user-profile module path despite redirected environment variables;
+no Windows package-manager install was attempted. Online installation and
+actual Windows offline installation and bootstrap execution remain untested.
+
+In a further Windows local-feed experiment, `Save-PSResource -Name
+ZstdCandidate -Version 0.1.0 -Repository T017Offline -Path <session-directory>
+-TemporaryPath <session-directory> -TrustRepository` saved the prototype to
+an explicit session directory. A fresh process imported the saved module,
+round-tripped data, and verified the loaded assembly path and version on
+Windows PowerShell 7.7.1 and Windows PowerShell 5.1.26100.9818; both exited
+0. The 5.1 process explicitly imported the already-installed PSResourceGet
+1.3.1 manifest from the PowerShell 7 module directory. Repository
+configuration and temporary output were redirected to session storage.
+This tests saving and importing the prototype, not `Install-PSResource`,
+bootstrap execution, or a future KlipAround package.
+
+The existing unmodified Linux 1.0.4 bootstrap was subsequently executed
+with `HOME` and `TMPDIR` set to a session-only directory on Ubuntu
+PowerShell 7.7.0. The wrapper verified the installed manifest and import
+path and exited 0. This is a raw baseline, not a future compression package
+or a Windows bootstrap installation.
+
+In Windows PowerShell 5.1, one older `System.Runtime.CompilerServices.Unsafe`
+assembly coexisted with the candidate's newer assembly in a passing
+round-trip; that does not establish general dependency compatibility. On
+all three runtimes, preloading the identical ZstdSharp assembly from one
+copy and importing another left the first copy bound. Round-trip succeeded,
+but the path assertion failed with exit 1. That check did not test different
+ZstdSharp versions.
+
+**Different-version collision probe (2026-12-09 Pacific):** The session-only
+probe preloaded ZstdSharp.Port 0.9.0 before importing the prototype built
+against 0.9.1. The comparison NuGet package passed repository-signature
+verification; a paginated GitHub advisory query returned no matching
+advisories. These checks do not prove safety or publisher identity. Its
+declared source commit was `d8c68e7f166f0abb713bc20c37bb50683b353c86`,
+and its package SHA-256 was
+`31F5FBEFE99DDB3B280F25CC6EB02210A407BE54915B2A8290EB82D9549E5F37`.
+
+On Windows PowerShell 5.1, the round-trip passed with exit 0 and versions
+0.9.0.0 and 0.9.1.0 both listed as loaded. On Windows PowerShell 7, two
+fresh-process attempts exited 1 with a 0.9.1.0 assembly-version conflict.
+An initial Ubuntu PowerShell 7 run passed with only 0.9.0.0 listed as loaded;
+a modified probe that checked the candidate module and wrapper reference
+before the round-trip exited 1 with a version conflict. Three further
+Ubuntu runs using a different variant that deferred those checks until after
+the round-trip also exited 1 with the conflict. The cause of the initial
+Ubuntu result is unknown; it must not be discarded or treated as a repeatable
+pass. The Windows and Ubuntu net8.0 wrapper and codec files had matching
+hashes, and the wrapper referenced ZstdSharp 0.9.1.0. These experiments
+cover only one version pair and preload order, not a production loading
+strategy or general collision safety. T017 remains open.
+
+An isolated preflight prototype then checked already-loaded ZstdSharp
+assemblies, rejected an unexpected version or path, and verified the intended
+assembly path before importing the candidate module. On each runtime, the
+clean case round-tripped with exit 0; preloaded 0.9.0.0 and preloaded
+0.9.1.0 from a different path were rejected before module import with
+`GUARD_REJECTED_CONFLICT` and exit 1. The session-only
+`Test-CandidateGuard.ps1 -Platform <runtime> -Mode <case>` was run in a
+fresh process for each case. This conservative guard is only a prototype:
+dependency conflicts, concurrent assembly loads, error handling in the
+module, and supported installation paths remain unresolved.
+
+A controlled session-only interleaving checked for a preloaded Zstandard
+assembly, then loaded 0.9.0 on another managed thread before loading the
+0.9.1 candidate. All probe processes exited 0 after reporting their
+observations: Windows PowerShell 5.1 loaded both versions, while Windows and
+Ubuntu PowerShell 7 reported `FileLoadException` for the candidate. A
+one-time preflight therefore cannot alone rule out this interleaving. This
+was not a production loader or transfer test.
+
+A separate Windows PowerShell 5.1 round-trip passed with exit 0 after
+preloading System.Memory assembly 4.0.1.2 alongside the candidate's
+4.0.2.0. The comparison package's author and repository signatures verified,
+and a paginated advisory query returned no matching IDs; neither establishes
+safety. Its package SHA-256 was
+`10F43DA352A29FB2B3188E4EDD4DCF5100194C8B526E4F61FE2E2B5623775A22`.
+This covers only one dependency version pair and preload order.
+
+**Compatible-preload follow-up (2026-12-09 Pacific):** NuGet's public
+ZstdSharp.Port version index listed 0.9.1 as the latest release at the time
+of the query, so no newer release was available for comparison. No general
+minimum-version policy was established.
+
+A session-only exact-version/file-hash guard and compiled helper were tested
+in fresh processes on each runtime. In 12 cases, clean loads and preloaded
+0.9.1 copies with matching file hashes at another path round-tripped; the
+helper confirmed by object identity that it used the preloaded assembly.
+Preloaded 0.9.0 was explicitly rejected. In a controlled interleaving, a
+managed thread loaded 0.9.0 after the first check: Windows PowerShell 5.1
+rejected it on a later rescan, and both PowerShell 7 environments reported a
+load conflict converted to an explicit rejection. The matrix exited 0 after
+checking all expected outcomes; rejected child cases exited 1. PowerShell 7
+helper compilation reported seven CS1701 System.Runtime version warnings per
+successful case. The Windows PowerShell 5.1 helper needed explicit local
+transitive dependency loads; one earlier attempt failed to resolve
+`System.Memory`.
+
+This is not a production loading design or a proof against all concurrent
+loads and dependency conflicts. A file hash checks the file currently at a
+path, not necessarily the bytes previously loaded into memory, and is not
+proof of provenance. The helper tests its own binding and a small codec
+round-trip, not the actual module or a transfer. Any reuse policy must
+validate actual binding, handle conflicts and dependency versions, and be
+tested for each accepted version and supported runtime.
+
+A read-only availability check found neither `WindowsSandbox.exe` nor
+`Get-VM` on the current command path. No disposable Windows environment was
+established by that check; actual Windows offline installation and bootstrap
+execution remain unverified.
+
+A possible distribution approach is to bundle approved, runtime-specific
+DLLs and their license notices, explicitly include them in the package and
+bootstrap allowlists, and use module-relative loading or reuse a verified
+compatible preloaded assembly, with a clear failure for conflicts. This
+is a proposal, not an approved design: exact conflict handling, licensing,
+version collisions, installation paths, and online/offline validation need
+resolution. Separate isolation for incompatible assemblies has not been
+tested. T017 remains open.
+
+**Windows shared-host installation follow-up (2026-12-11 Pacific):** The
+operator authorized installation on the shared host. A read-only check
+found no named isolation tools on PATH and no Windows Sandbox executable or
+Hyper-V module at the checked standard paths; optional-feature status
+required elevation and remains unknown. No disposable Windows environment
+was established.
+
+The session-only `ZstdCandidate` 0.1.0 package was installed from the local
+feed with `Install-PSResource -Scope CurrentUser`, without `-Reinstall`,
+on Windows PowerShell 7.7.1 and Windows PowerShell 5.1.26100.10248. Each
+fresh process exited 0, imported the installed manifest, round-tripped data,
+and checked the loaded ZstdSharp 0.9.1.0 identity, installed path and file
+hash against the staged candidate. The test refused pre-existing candidate
+module folders and redirected repository configuration and temporary files
+to session storage. This tests the prototype package on the shared host,
+not the future KlipAround package, an online install or a disposable Windows
+environment.
+
+The existing unmodified raw 1.0.4 bootstrap was also executed in Windows
+PowerShell 5.1 CurrentUser without `-Force`; it exited 0 and the installed
+manifest and imported module path matched. The test refused an existing
+WindowsPowerShell KlipAround module folder. The existing PowerShell 7
+KlipAround 1.0.4 installation was not replaced. This raw baseline contains
+no candidate DLLs and does not validate a future candidate-bearing
+bootstrap. Both prototype installations and the new raw baseline remain
+on the shared host for operator-directed cleanup.
+
+A separate session-only candidate-bearing bootstrap adapted the current
+installer template to a distinct test-module name and an explicit DLL
+allowlist. Its 12-entry payload had SHA-256
+`75C4781EF61CC42E0DA5BE7370A47BFD354D177DD4F45AABA56DEC3A11782D49`
+and a placeholder license identifying it as non-distributable. On the
+operator-approved shared Windows host, fresh Windows PowerShell
+5.1.26100.10248 and PowerShell 7.7.1 processes each installed the test
+module to their respective CurrentUser paths, round-tripped data, and
+verified the loaded ZstdSharp 0.9.1.0 path and staged file hash; both
+exited 0. Ubuntu PowerShell 7.7.0 did the same under a session-only HOME
+and exited 0. Existing test-module folders were rejected without
+replacement. The two Windows test installations remain for
+operator-directed cleanup.
+
+This adapted prototype demonstrates a possible bundled-DLL installation
+path, not the future KlipAround bootstrap, a license review, arbitrary
+assembly-conflict safety, or online installation. On Windows, .NET 8–11
+runtimes and PowerShell aliases were found; this does not establish that
+earlier PowerShell 7 versions are available or supported by the selected
+asset. The Ubuntu `dotnet` command was not on PATH. T017 remains open for
+the production distribution approach and outstanding runtime and
+installation evidence.
+
+**Native Linux baseline (2026-12-09 Pacific):** With explicit operator
+approval, a temporary Linux user, mount, PID and network namespace used a
+private Xvfb display, an isolated X11 socket, and a disposable tmpfs/chroot
+containing copies of the test module and runtime. It did not expose host
+clipboard or X11 sockets; the environment and display were discarded when
+the test process exited. The session-only command ran Pester 6.2.0 with
+`KLIPAROUND_TEST_REAL_CLIPBOARD=1`, selecting the native clipboard probes and
+`*Multi-file transfer*`. It exited 1: 27 passed, 1 failed, 0 skipped, and
+125 not run. The native clipboard round trip and the boundary-sized native
+transfer passed. The inaccessible-display case failed because the write
+reported a broken pipe instead of the expected `xclip failed` message.
+This failure was observed twice; no compression implementation was involved.
+An earlier isolated run aborted before completion because the disposable
+environment was missing an OpenSSL dependency; it was corrected for this run.
+This is a filtered baseline, not a full suite, a compression test, or evidence
+of Windows native clipboard or RDP behavior.
+
+**Linux error diagnosis (2026-12-09 Pacific):** A second disposable private
+X11 experiment compared the existing adapter with a session-only candidate
+in a copied module. On an inaccessible display, each reported `xclip failed`
+for 20 of 20 one-byte writes and 20 of 20 256-byte writes. With 4 MiB writes,
+the existing adapter reported broken pipe in all 20 attempts while the
+candidate reported `xclip failed` in all 20. Both copies passed four selected
+Pester cases, with 149 not run, no skips and exit 0; this later filtered
+baseline did not reproduce the earlier small-write failure.
+
+The candidate captures stdin write/close errors, waits for the child, reports
+a nonzero exit and stderr first, and otherwise rethrows the input error.
+Fake-child probes checked a failing child, a successful child with a broken
+pipe, and a stalled child; all candidate assertions passed in the exit-0
+harness. The existing timeout budget covers the asynchronous write and later
+waits but synchronous close has no independent timeout; the close-only error
+path was not independently forced. The candidate was not applied to
+production, and full validation remains outstanding.
+
+A broader run of the same candidate in a disposable private-X11 environment
+selected the native clipboard cases and `*Multi-file transfer*`. It exited 0
+with 30 passed, 0 failed, 0 skipped, and 123 not run, including the native
+boundary transfer and four legacy direction/authentication pairings.
+Inaccessible-display writes reported `xclip failed` in 20 of 20 attempts at
+each of 1 byte, 256 bytes, and 4 MiB. Fake-child checks for nonzero exit,
+successful exit with a broken pipe, and timeout also passed. This is filtered
+evidence for a disposable copy, not a production fix, full suite, compression
+test, or Windows native/RDP validation; the close-only and synchronous-close
+limitations above remain.
+
+The existing raw compatibility baseline was also run on Ubuntu PowerShell
+7.7.0 with `KLIPAROUND_TEST_REAL_CLIPBOARD=0` using
+`.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility
+-FullNameFilter '*Multi-file transfer*' -OutputDirectory <session-report-directory>`.
+It exited 0: 25 passed, 0 failed, 1 native clipboard case skipped, and 127
+not run. All four 1.0.4/checkout direction and authentication pairings
+passed. The retained package SHA-256 matched the expected
+`B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+This filtered raw baseline does not exercise a compression negotiation
+prototype or count as a full suite.
+
+An unfiltered pre-compression baseline on Ubuntu PowerShell 7.7.0 used the
+same Pester configuration shown under Windows readiness checks below, with
+`KLIPAROUND_TEST_REAL_CLIPBOARD=0` and
+`KLIPAROUND_REQUIRE_LEGACY_PACKAGE=1` in the process environment. It exited
+0 with 142 passed, 0 failed, 11 skipped, 0 inconclusive, and 0 not run.
+This is not a full passing result: native and platform-specific skips are
+not passes, and it does not exercise candidate compression.
+
 **Candidate screening (2026-12-09 Pacific):** A session-only, in-memory
 comparison used `ZstdSharp.Port` 0.9.1, `K4os.Compression.LZ4.Streams` 1.3.9,
 and `Brotli.NET` 2.1.1. Windows PowerShell 5.1.26100.9818 and Windows
@@ -488,17 +1321,32 @@ comparisons remain unverified.
 
 ## Decisions, deviations, and open items
 
+- The operator accepted the current T017 and T019 evaluation limitations and
+  deferred further evaluation to pre-deployment. Both remain unchecked; the
+  deferral conflicts with ADR 0021's evidence-before-implementation sequence.
+  Resolve the sequence through the existing gate or an explicitly approved
+  superseding decision and revised plan before implementation. At the deferred
+  checkpoint, verify the unresolved runtime, dependency, packaging, loading,
+  installation, resource-bound and design evidence rather than treating it as
+  already passed.
 - [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
   is rejected. [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md)
   approves Zstandard for further testing only. The original GZip task T001
   and no-new-dependency requirement REQ-010 are withdrawn.
 - T019 must obtain explicit approval of the production design and this revised
   plan before implementation. Decide whether and how to ship a dependency;
-  resolve packaging, offline installation, security, maintenance, and Windows
-  PowerShell 5.1 assembly-loading risks.
-- Establish strict single-frame validation and bounded compressed input,
-  output, and internal decoder/window memory on all supported runtimes.
-  Initial candidate probes and microbenchmarks do not close this gate.
+  address packaging, offline installation, security, maintenance, and the
+  documented, accepted loading limitations in that design.
+- The operator accepted T016's unproved initialization and generated-stack
+  bounds for the feasibility evaluation. T019 must address this residual
+  risk and REQ-005 for production; the acceptance is not evidence that a
+  complete internal or process-memory bound has been proven.
+- Specify a supported dependency-loading strategy with explicit failure
+  behavior. The operator accepted the known loading limitations; the
+  PowerShell 5.1 prototype crash was isolated to the full
+  script-resolver/runspace setup, but its exact recursive call chain remains
+  unknown.
 - Compression level remains open pending representative measurements.
-- Native clipboard/RDP checks remain separate and require explicit approval
-  and isolated endpoints.
+- The approved isolated Linux native baseline has a failing
+  inaccessible-display case. Windows native clipboard and RDP checks remain
+  separate and require explicit approval and isolated endpoints.

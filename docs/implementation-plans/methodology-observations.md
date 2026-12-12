@@ -63,6 +63,13 @@ change the methodology.
   rewriting the original decision.
   **Addressed in agent guidance:** [AGENTS.md](../../AGENTS.md) records this
   instruction under documentation obligations.
+- A provider refused a model continuation during the compression evaluation.
+  The session recorded the refusal but not the complete request sent to the
+  provider, so its specific trigger could not be established.
+  **Addressed in agent guidance:** [AGENTS.md](../../AGENTS.md) calls for
+  evaluation-step intent and outcome records and refusal details when
+  available. These records cannot guarantee capture of the complete
+  host-assembled request or definitive attribution.
 
 The [compression plan](compression/plan.md) retains the implementation and
 validation evidence. Earlier immutable snapshots may contain observations that
