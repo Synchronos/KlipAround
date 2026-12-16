@@ -152,16 +152,18 @@ guarantees.
 
 ## Proposed optional compression extension
 
-**Historical proposal, rejected:** The GZip-specific design below records
-[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md),
-which was rejected after strict decoding feasibility tests. It is not an
-approved wire format. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-approves Zstandard for further testing only; its wire representation and
-dependency are not approved. The protocol remains unchanged.
+**Branch-only provisional design:** The GZip-specific design in
+[ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
+was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
+accepts Zstandard for further testing, and [ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md)
+records a provisional branch-only wire contract. T017 and T019 still gate
+merge and deployment; this is not a production compatibility claim.
 
-This design is not implemented in KlipAround 1.0.4. It proposes an optional
-protocol-v2 extension; a peer that does not explicitly negotiate compression
-continues to exchange the existing raw block format.
+This optional protocol-v2 extension is not present in released KlipAround
+1.0.4. The development branch has a provisional block codec; session
+negotiation and transfer integration are being implemented. A peer that does
+not explicitly negotiate compression continues to exchange the existing raw
+block format.
 
 ### Negotiation and compatibility
 
@@ -170,14 +172,15 @@ message `Payload`:
 
 | Message | Proposed field | Meaning |
 | --- | --- | --- |
-| `HELLO` | `CompressionOffers: ["gzip"]` | Sender's supported compression formats, ordered by sender preference. |
-| `HELLO_ACK` | `CompressionAlgorithm: "gzip"` | Receiver's selected format; it must have appeared in the sender's offer. |
+| `HELLO` | `CompressionOffers: ["zstd"]` | Sender offers Zstandard. Omission means no compression is offered. |
+| `HELLO_ACK` | `Compression: "zstd"` | Receiver's selection; it must have appeared in the sender's offer. |
 
-An absent `CompressionAlgorithm` means no compression for the session. A sender
-must not send compressed blocks unless it receives a valid selection. A
-selection that was not offered is a protocol error, not a reason to guess or
-silently continue with compressed data. The selected algorithm remains fixed
-for the session, including repeated `HELLO_ACK` responses.
+An absent `Compression` selection means no compression for the session. A
+sender must not send compressed blocks unless it receives a valid selection. A
+malformed selection or one that was not offered is a protocol error, not a
+reason to guess or silently continue with compressed data. The selected
+algorithm remains fixed for the session, including repeated `HELLO_ACK`
+responses.
 
 The proposed local `-NoCompression` switch is available on both
 `Send-KlipAround` and `Receive-KlipAround`:
@@ -185,7 +188,7 @@ The proposed local `-NoCompression` switch is available on both
 | Command | Proposed behavior with `-NoCompression` |
 | --- | --- |
 | `Send-KlipAround` | Omits `CompressionOffers`; sends raw blocks. |
-| `Receive-KlipAround` | Does not select a compression algorithm, even when the sender offers one. |
+| `Receive-KlipAround` | Does not select compression, even when the sender offers it. |
 | `Test-KlipAroundPerformance` | Applies the switch to both internal transfer endpoints for a raw-only benchmark. |
 
 The switch is local command behavior, not a wire field. Setting it on either
@@ -221,10 +224,10 @@ shape. A compressed block retains the existing `Seq`, `Length`, checksum, and
 
 | Field | Proposed meaning |
 | --- | --- |
-| `Compression` | Lowercase algorithm identifier `gzip`. Omitted for a raw block. |
+| `Encoding` | Lowercase algorithm identifier `zstd`. Omitted for a raw block. |
 | `CompressedLength` | Exact compressed byte count before Base64 encoding. Present only for a compressed block. |
 | `Length` | Original, uncompressed block byte count. |
-| `Data` | Base64 of exactly one complete GZip member when compressed; Base64 of original bytes when raw. |
+| `Data` | Base64 of exactly one complete Zstandard frame when compressed; Base64 of original bytes when raw. |
 | `ChecksumAlgorithm`, `Checksum` | Existing algorithm and checksum over the original, uncompressed bytes. |
 
 The sender compresses a block only if its complete serialized block
@@ -246,16 +249,13 @@ tested at the maximum supported block size.
 
 ### Algorithm choice and limits
 
-The rejected proposal's initial wire format was GZip (the GZip wrapper around
-DEFLATE), implemented with the platform's built-in `GZipStream`. This API is
-available on the .NET Framework used by Windows PowerShell 5.1 and on modern
-.NET used by PowerShell 7. Built-in `BrotliStream` is not available on .NET
-Framework; this does not rule out a third-party Brotli library on that runtime.
-See [ADR 0021](decisions/0021-evaluate-compression-algorithms.md) for the later
-candidate tests and their limitations. Compression level is a sender
-implementation choice, not a negotiated wire field; benchmark it on supported
-runtimes before choosing a default. See the [.NET GZipStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.gzipstream?view=netframework-4.8.1)
-and [.NET BrotliStream API](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.brotlistream?view=net-8.0).
+Zstandard is the current evaluation candidate, using the provisionally bundled
+ZstdSharp.Port 0.9.1 assets. These assets and the wire contract are not approved
+for release. See [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
+and the [compression plan](implementation-plans/compression/plan.md) for
+evidence and unresolved runtime/resource limitations. Compression level is a
+sender implementation choice, not a negotiated wire field; benchmark it on
+supported runtimes before choosing a production default.
 
 Compression is an optimization, not a security feature. Decompression must be
 bounded even for authenticated sessions, since authentication does not remove

@@ -26,6 +26,10 @@ Maximum retries when the receiver does not respond or confirm further progress.
 .PARAMETER BlockChecksumAlgorithm
 Checksum algorithm for per-block integrity. Defaults to SHA256.
 
+.PARAMETER NoCompression
+Disables compression negotiation and sends raw blocks. Compression is a
+provisional feature-branch capability, not approved for production release.
+
 .PARAMETER PrecomputeHash
 Computes each file SHA-256 before data transfer (legacy behavior). By default, SHA-256 is
 computed incrementally while blocks are sent to avoid an extra full file read.
@@ -67,6 +71,9 @@ function Send-KlipAround {
         [Parameter()]
         [ValidateSet('CRC32C', 'SHA256')]
         [string]$BlockChecksumAlgorithm = 'SHA256',
+
+        [Parameter()]
+        [switch]$NoCompression,
 
         [Parameter()]
         [switch]$PrecomputeHash,
@@ -249,6 +256,9 @@ function Send-KlipAround {
             if ($authEnabled) {
                 $helloPayload.AuthRequired = $true
             }
+            if (-not $NoCompression) {
+                $helloPayload.CompressionOffers = @('zstd')
+            }
             $helloAck = $null
             $helloWait = [System.Diagnostics.Stopwatch]::StartNew()
             while ($helloWait.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
@@ -282,6 +292,11 @@ function Send-KlipAround {
                 throw "Receiver rejected HELLO for session '$SessionId'."
             }
             & $assertAuthenticatedReceiverMessage $helloAck
+            $offeredCompressionFormats = [string[]]::new(0)
+            if (-not $NoCompression) {
+                $offeredCompressionFormats = [string[]]@('zstd')
+            }
+            $negotiatedEncoding = Resolve-KlipAroundCompressionSelection -Payload $helloAck.Payload -OfferedFormats $offeredCompressionFormats
 
             for ($fileIndex = 0; $fileIndex -lt $files.Count; $fileIndex++) {
                 $filePath = $files[$fileIndex]
@@ -391,7 +406,7 @@ function Send-KlipAround {
                                 $hashedUntilSeq++
                             }
 
-                            $block = New-KlipAroundDataBlock -Sequence $sequence -Bytes $payload -ChecksumAlgorithm $BlockChecksumAlgorithm
+                            $block = New-KlipAroundDataBlock -Sequence $sequence -Bytes $payload -ChecksumAlgorithm $BlockChecksumAlgorithm -UseCompression:($negotiatedEncoding -eq 'zstd')
                             $blockCache[$sequence] = $block
                             [void]$blocks.Add($block)
                         }

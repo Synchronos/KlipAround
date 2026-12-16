@@ -1,5 +1,13 @@
 # KlipAround release notes
 
+## Unreleased (compression development branch only)
+
+- Added provisional Zstandard negotiation and a `-NoCompression` override to
+  the sender, receiver, and benchmark. Benchmark results label the requested
+  mode, not observed compression. This work is not part of version 1.0.4 and is not
+  approved for production release; the remaining compatibility and production
+  gates must pass first.
+
 ## 1.0.4
 
 - Fixed authenticated-mode session nonce binding: sender/receiver nonce captures now persist correctly across validation scriptblock scopes, restoring full authenticated transfers.

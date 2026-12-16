@@ -112,6 +112,938 @@ Describe 'GZipStream feasibility characterization' {
     }
 }
 
+Describe 'KlipAround Zstandard asset selection' {
+    InModuleScope KlipAround {
+        It 'selects the compatible asset for <Edition> <Runtime>' -TestCases @(
+            @{ Edition = 'Desktop'; Runtime = '4.6.2'; Expected = 'net462' }
+            @{ Edition = 'Desktop'; Runtime = '4.8'; Expected = 'net462' }
+            @{ Edition = 'Core'; Runtime = '3.1'; Expected = 'netcoreapp3.1' }
+            @{ Edition = 'Core'; Runtime = '5.0'; Expected = 'net5.0' }
+            @{ Edition = 'Core'; Runtime = '6.0'; Expected = 'net6.0' }
+            @{ Edition = 'Core'; Runtime = '7.0'; Expected = 'net7.0' }
+            @{ Edition = 'Core'; Runtime = '8.0'; Expected = 'net8.0' }
+            @{ Edition = 'Core'; Runtime = '9.0'; Expected = 'net9.0' }
+            @{ Edition = 'Core'; Runtime = '10.0'; Expected = 'net9.0' }
+            @{ Edition = 'Core'; Runtime = '11.0'; Expected = 'net9.0' }
+        ) {
+            param($Edition, $Runtime, $Expected)
+            Get-KlipAroundZstandardAssetFramework -Edition $Edition -RuntimeVersion ([version]$Runtime) |
+                Should -BeExactly $Expected
+        }
+
+        It 'rejects unsupported runtime <Edition> <Runtime>' -TestCases @(
+            @{ Edition = 'Desktop'; Runtime = '4.6.1' }
+            @{ Edition = 'Core'; Runtime = '3.0' }
+            @{ Edition = 'Core'; Runtime = '4.0' }
+            @{ Edition = 'Core'; Runtime = '12.0' }
+        ) {
+            param($Edition, $Runtime)
+            { Get-KlipAroundZstandardAssetFramework -Edition $Edition -RuntimeVersion ([version]$Runtime) } |
+                Should -Throw '*unsupported*'
+        }
+
+        It 'reads the product version from <Edition> runtime descriptions' -TestCases @(
+            @{ Edition = 'Desktop'; Description = '.NET Framework 4.8.10011.0'; Expected = '4.8.10011.0' }
+            @{ Edition = 'Core'; Description = '.NET Core 3.1.32'; Expected = '3.1.32' }
+            @{ Edition = 'Core'; Description = '.NET 11.0.1'; Expected = '11.0.1' }
+            @{ Edition = 'Core'; Description = '.NET 10.0.0-preview.1'; Expected = '10.0.0' }
+        ) {
+            param($Edition, $Description, $Expected)
+            (Get-KlipAroundZstandardRuntimeVersion -Edition $Edition -FrameworkDescription $Description).ToString() |
+                Should -BeExactly $Expected
+        }
+
+        It 'rejects malformed or mismatched runtime descriptions' -TestCases @(
+            @{ Edition = 'Desktop'; Description = '.NET 4.8' }
+            @{ Edition = 'Core'; Description = '.NET Framework 4.8' }
+            @{ Edition = 'Core'; Description = '.NET unknown' }
+            @{ Edition = 'Core'; Description = '.NET 9.0.0.0.1' }
+        ) {
+            param($Edition, $Description)
+            { Get-KlipAroundZstandardRuntimeVersion -Edition $Edition -FrameworkDescription $Description } |
+                Should -Throw '*runtime description*'
+        }
+
+        It 'selects the installed host asset without relying on the desktop CLR version' {
+            $asset = Get-KlipAroundCurrentZstandardAssetFramework
+            if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                $asset | Should -BeExactly 'net462'
+            }
+            else {
+                $asset | Should -BeExactly (Get-KlipAroundZstandardAssetFramework -Edition Core -RuntimeVersion ([Environment]::Version))
+            }
+        }
+
+        It 'reports a missing selected runtime asset explicitly' {
+            $cachedApiTypes = $script:KlipAroundZstandardApiTypes
+            $script:KlipAroundZstandardApiTypes = $null
+            try {
+                Mock Test-Path { return $false } -ParameterFilter {
+                    $LiteralPath -like '*ZstdSharp.dll'
+                }
+
+                { Get-KlipAroundZstandardApiTypes } | Should -Throw '*Zstandard runtime asset*is missing*'
+            }
+            finally {
+                $script:KlipAroundZstandardApiTypes = $cachedApiTypes
+            }
+        }
+
+        It 'rejects a conflicting preloaded assembly in a fresh PowerShell process' {
+            $moduleRoot = (Get-Module KlipAround).ModuleBase
+            $assetFramework = Get-KlipAroundCurrentZstandardAssetFramework
+            $sourceAssembly = Join-Path (Join-Path (Join-Path $moduleRoot 'lib') $assetFramework) 'ZstdSharp.dll'
+            $conflictDirectory = Join-Path $TestDrive 'conflicting-zstd'
+            [void](New-Item -ItemType Directory -Path $conflictDirectory)
+            $conflictAssembly = Join-Path $conflictDirectory 'ZstdSharp.dll'
+            Copy-Item -LiteralPath $sourceAssembly -Destination $conflictAssembly
+            $manifest = Join-Path $moduleRoot 'KlipAround.psd1'
+            $conflictLiteral = "'" + $conflictAssembly.Replace("'", "''") + "'"
+            $manifestLiteral = "'" + $manifest.Replace("'", "''") + "'"
+            $childScript = @"
+`$ErrorActionPreference = 'Stop'
+[void][Reflection.Assembly]::LoadFrom($conflictLiteral)
+Import-Module -Name $manifestLiteral -Force -ErrorAction Stop
+`$module = Get-Module KlipAround
+try {
+    & `$module { Get-KlipAroundZstandardApiTypes }
+    throw 'Expected a conflicting assembly to be rejected.'
+}
+catch {
+    if (`$_.Exception.Message -like '*conflicting ZstdSharp assembly*') {
+        'EXPECTED_CONFLICT'
+        exit 0
+    }
+    throw
+}
+"@
+            $encodedScript = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childScript))
+            $childPowerShell = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                (Get-Command powershell.exe -ErrorAction Stop).Source
+            }
+            elseif ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+                Join-Path $PSHOME 'pwsh.exe'
+            }
+            else {
+                Join-Path $PSHOME 'pwsh'
+            }
+            $childResult = @(& $childPowerShell -NoProfile -EncodedCommand $encodedScript 2>&1)
+            $childExitCode = $LASTEXITCODE
+
+            $childExitCode | Should -Be 0
+            $childResult | Should -Contain 'EXPECTED_CONFLICT'
+        }
+    }
+}
+
+Describe 'KlipAround compression block size selection' {
+    InModuleScope KlipAround {
+        It 'selects a compressed block only when its complete serialized size is smaller' {
+            $raw = @{ Seq = 0; Length = 96; Data = ('A' * 128) }
+            $compressed = @{ Seq = 0; Length = 96; Data = 'AAAA'; Encoding = 'zstd'; CompressedLength = 3 }
+
+            [Text.Encoding]::UTF8.GetByteCount(($compressed | ConvertTo-Json -Depth 20 -Compress)) |
+                Should -BeLessThan ([Text.Encoding]::UTF8.GetByteCount(($raw | ConvertTo-Json -Depth 20 -Compress)))
+            $selected = Select-KlipAroundDataBlockRepresentation -RawBlock $raw -CompressedBlock $compressed
+            [object]::ReferenceEquals($selected, $compressed) | Should -BeTrue
+        }
+
+        It 'keeps the raw block when compressed data is smaller but metadata makes the block larger' {
+            $raw = @{ Seq = 0; Length = 6; Data = 'AAAAAAAA' }
+            $compressed = @{ Seq = 0; Length = 6; Data = 'AAAA'; Encoding = 'zstd'; CompressedLength = 3 }
+
+            $compressed.Data.Length | Should -BeLessThan $raw.Data.Length
+            [Text.Encoding]::UTF8.GetByteCount(($compressed | ConvertTo-Json -Depth 20 -Compress)) |
+                Should -BeGreaterThan ([Text.Encoding]::UTF8.GetByteCount(($raw | ConvertTo-Json -Depth 20 -Compress)))
+            $selected = Select-KlipAroundDataBlockRepresentation -RawBlock $raw -CompressedBlock $compressed
+            [object]::ReferenceEquals($selected, $raw) | Should -BeTrue
+        }
+
+        It 'keeps the raw block when serialized sizes are equal' {
+            $raw = @{ Seq = 0; Data = 'AAAA' }
+            $compressed = @{ Seq = 0; Data = 'BBBB' }
+
+            [Text.Encoding]::UTF8.GetByteCount(($compressed | ConvertTo-Json -Depth 20 -Compress)) |
+                Should -Be ([Text.Encoding]::UTF8.GetByteCount(($raw | ConvertTo-Json -Depth 20 -Compress)))
+            $selected = Select-KlipAroundDataBlockRepresentation -RawBlock $raw -CompressedBlock $compressed
+            [object]::ReferenceEquals($selected, $raw) | Should -BeTrue
+        }
+
+        It 'matches the size difference in an otherwise unchanged envelope' {
+            $raw = @{ Seq = 0; Length = 96; Data = ('A' * 128) }
+            $compressed = @{ Seq = 0; Length = 96; Data = 'AAAA'; Encoding = 'zstd'; CompressedLength = 3 }
+            $message = New-KlipAroundMessage -SessionId 'size-check' -Role Sender -MessageType DATA_BURST -Payload @{ Blocks = @($raw) }
+            $rawSize = [Text.Encoding]::UTF8.GetByteCount((ConvertTo-KlipAroundEnvelope -Message $message))
+            $message.Payload.Blocks = @($compressed)
+            $compressedSize = [Text.Encoding]::UTF8.GetByteCount((ConvertTo-KlipAroundEnvelope -Message $message))
+            $blockDifference = [Text.Encoding]::UTF8.GetByteCount(($raw | ConvertTo-Json -Depth 20 -Compress)) -
+                [Text.Encoding]::UTF8.GetByteCount(($compressed | ConvertTo-Json -Depth 20 -Compress))
+
+            ($rawSize - $compressedSize) | Should -Be $blockDifference
+            $compressedSize | Should -BeLessThan $rawSize
+        }
+
+        It 'selects a synthetic encoded representation for <Size> bytes with <Algorithm>' -TestCases @(
+            @{ Size = 0; Algorithm = 'CRC32C'; Encoded = $false }
+            @{ Size = 1; Algorithm = 'SHA256'; Encoded = $false }
+            @{ Size = 4096; Algorithm = 'CRC32C'; Encoded = $true }
+            @{ Size = 4096; Algorithm = 'SHA256'; Encoded = $true }
+            @{ Size = 1048576; Algorithm = 'CRC32C'; Encoded = $true }
+            @{ Size = 1048576; Algorithm = 'SHA256'; Encoded = $true }
+        ) {
+            param($Size, $Algorithm, $Encoded)
+            $bytes = [byte[]]::new($Size)
+            $candidate = [byte[]]@(1, 2, 3, 4)
+            $raw = New-KlipAroundDataBlock -Sequence 5 -Bytes $bytes -ChecksumAlgorithm $Algorithm
+            $rawData = $raw.Data
+            $selected = Select-KlipAroundEncodedDataBlock -RawBlock $raw -CompressedBytes $candidate
+
+            $selected.Seq | Should -Be 5
+            $selected.Length | Should -Be $Size
+            $selected.ChecksumAlgorithm | Should -BeExactly $Algorithm
+            $selected.Checksum | Should -BeExactly $raw.Checksum
+            $raw.Data | Should -BeExactly $rawData
+            $raw.ContainsKey('Encoding') | Should -BeFalse
+            if ($Encoded) {
+                $selected.Encoding | Should -BeExactly 'zstd'
+                $selected.CompressedLength | Should -Be $candidate.Length
+                $selected.Data | Should -BeExactly ([Convert]::ToBase64String($candidate))
+            }
+            else {
+                [object]::ReferenceEquals($selected, $raw) | Should -BeTrue
+            }
+        }
+
+        It 'rejects an empty compressed candidate instead of silently falling back' {
+            $raw = New-KlipAroundDataBlock -Sequence 0 -Bytes ([byte[]]@(1, 2, 3))
+            { Select-KlipAroundEncodedDataBlock -RawBlock $raw -CompressedBytes ([byte[]]@()) } |
+                Should -Throw
+        }
+    }
+}
+
+Describe 'KlipAround Zstandard frame header validation' {
+    InModuleScope KlipAround {
+        It 'reads single-segment content size and window fields' {
+            $frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0x20, 16)
+            $header = Get-KlipAroundZstandardFrameHeader -CompressedBytes $frame
+
+            $header.SingleSegment | Should -BeTrue
+            $header.WindowSize | Should -Be 16
+            $header.ContentSize | Should -Be 16
+            $header.HeaderLength | Should -Be 6
+        }
+
+        It 'applies the 256-byte offset to two-byte content sizes' {
+            $frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0x60, 44, 0)
+            $header = Get-KlipAroundZstandardFrameHeader -CompressedBytes $frame
+
+            $header.ContentSize | Should -Be 300
+            $header.WindowSize | Should -Be 300
+            $header.HeaderLength | Should -Be 7
+        }
+
+        It 'calculates window descriptor size before any decompression' {
+            $frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0, 0x58)
+            $header = Get-KlipAroundZstandardFrameHeader -CompressedBytes $frame
+
+            $header.WindowSize | Should -Be 2097152
+            { Expand-KlipAroundZstandardBytes -CompressedBytes $frame -ExpectedLength 0 } |
+                Should -Throw '*window size*exceeds*'
+        }
+
+        It 'rejects skippable frames, dictionaries, and reserved descriptor bits' -TestCases @(
+            @{ Frame = [byte[]]@(0x50, 0x2A, 0x4D, 0x18, 0, 0, 0, 0); ExpectedError = '*standard data-frame magic*' }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 1, 0, 1); ExpectedError = '*dictionaries*' }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 4); ExpectedError = '*reserved or unused*' }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 16); ExpectedError = '*reserved or unused*' }
+        ) {
+            param($Frame, $ExpectedError)
+            { Get-KlipAroundZstandardFrameHeader -CompressedBytes $Frame } | Should -Throw $ExpectedError
+        }
+
+        It 'rejects truncated headers before reading absent descriptors' -TestCases @(
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD) }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0) }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 1, 0) }
+            @{ Frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0x60, 0) }
+        ) {
+            param($Frame)
+            { Get-KlipAroundZstandardFrameHeader -CompressedBytes $Frame } | Should -Throw '*truncated*'
+        }
+
+        It 'rejects reserved block types and truncated block payloads' {
+            $bytes = [Text.Encoding]::UTF8.GetBytes('block validation')
+            $frame = Compress-KlipAroundZstandardBytes -Bytes $bytes
+            $header = Get-KlipAroundZstandardFrameHeader -CompressedBytes $frame
+            $reservedBlock = [byte[]]$frame.Clone()
+            $reservedBlock[$header.HeaderLength] = $reservedBlock[$header.HeaderLength] -bor 6
+            $reservedHeader = Get-KlipAroundZstandardFrameHeader -CompressedBytes $reservedBlock
+
+            {
+                Get-KlipAroundZstandardFrameCompressedSize -CompressedBytes $reservedBlock -FrameHeader $reservedHeader
+            } | Should -Throw '*reserved block type*'
+
+            $truncatedFrame = [byte[]]::new($frame.Length - 1)
+            [Array]::Copy($frame, $truncatedFrame, $truncatedFrame.Length)
+            {
+                Expand-KlipAroundZstandardBytes -CompressedBytes $truncatedFrame -ExpectedLength $bytes.Length
+            } | Should -Throw '*truncated*'
+        }
+    }
+}
+
+Describe 'KlipAround Zstandard block codec' {
+    InModuleScope KlipAround {
+        It 'round-trips an empty compressed frame' {
+            $frame = Compress-KlipAroundZstandardBytes -Bytes ([byte[]]@())
+            $decoded = Expand-KlipAroundZstandardBytes -CompressedBytes $frame -ExpectedLength 0
+
+            $frame.Length | Should -BeGreaterThan 0
+            $decoded.Length | Should -Be 0
+        }
+
+        It 'round-trips maximum-size blocks with both checksum algorithms' -TestCases @(
+            @{ Algorithm = 'CRC32C' }
+            @{ Algorithm = 'SHA256' }
+        ) {
+            param($Algorithm)
+            $bytes = [byte[]]::new(1048576)
+            $block = New-KlipAroundDataBlock -Sequence 10 -Bytes $bytes -ChecksumAlgorithm $Algorithm -UseCompression
+
+            $block.Encoding | Should -BeExactly 'zstd'
+            $decoded = Expand-KlipAroundDataBlock -Block $block -ExpectedChecksumAlgorithm $Algorithm -MaximumLength 1048576 -NegotiatedEncoding zstd
+            [Convert]::ToBase64String($decoded) | Should -BeExactly ([Convert]::ToBase64String($bytes))
+        }
+
+        It 'round-trips a single byte and decodes mixed raw and compressed blocks' {
+            $singleByte = [byte[]]@(255)
+            $singleByteFrame = Compress-KlipAroundZstandardBytes -Bytes $singleByte
+            $singleByteDecoded = Expand-KlipAroundZstandardBytes -CompressedBytes $singleByteFrame -ExpectedLength 1
+            $singleByteDecoded | Should -BeExactly $singleByte
+
+            $compressedBytes = [Text.Encoding]::UTF8.GetBytes(('compressed block ' * 128))
+            $incompressibleBytes = [byte[]]::new(4096)
+            $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try {
+                $rng.GetBytes($incompressibleBytes)
+            }
+            finally {
+                $rng.Dispose()
+            }
+            $compressedBlock = New-KlipAroundDataBlock -Sequence 0 -Bytes $compressedBytes -UseCompression
+            $rawBlock = New-KlipAroundDataBlock -Sequence 1 -Bytes $incompressibleBytes
+
+            $compressedBlock.Encoding | Should -BeExactly 'zstd'
+            $rawBlock.ContainsKey('Encoding') | Should -BeFalse
+            [Convert]::ToBase64String((Expand-KlipAroundDataBlock -Block $compressedBlock -ExpectedChecksumAlgorithm CRC32C -MaximumLength 1048576 -NegotiatedEncoding zstd)) |
+                Should -BeExactly ([Convert]::ToBase64String($compressedBytes))
+            [Convert]::ToBase64String((Expand-KlipAroundDataBlock -Block $rawBlock -ExpectedChecksumAlgorithm CRC32C -MaximumLength 1048576 -NegotiatedEncoding zstd)) |
+                Should -BeExactly ([Convert]::ToBase64String($incompressibleBytes))
+        }
+
+        It 'keeps incompressible bytes in the original raw block' {
+            $bytes = [byte[]]::new(4096)
+            $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+            try {
+                $rng.GetBytes($bytes)
+            }
+            finally {
+                $rng.Dispose()
+            }
+            $block = New-KlipAroundDataBlock -Sequence 11 -Bytes $bytes -UseCompression
+
+            $block.ContainsKey('Encoding') | Should -BeFalse
+            [Convert]::ToBase64String((Expand-KlipAroundDataBlock -Block $block)) |
+                Should -BeExactly ([Convert]::ToBase64String($bytes))
+        }
+
+        It 'keeps an incompressible maximum-size block raw' {
+            $bytes = [byte[]]::new(1048576)
+            [Random]::new(12345).NextBytes($bytes)
+
+            $block = New-KlipAroundDataBlock -Sequence 0 -Bytes $bytes -UseCompression
+
+            $block.ContainsKey('Encoding') | Should -BeFalse
+            [Convert]::ToBase64String((Expand-KlipAroundDataBlock -Block $block)) |
+                Should -BeExactly ([Convert]::ToBase64String($bytes))
+        }
+
+        It 'rejects malformed, truncated, corrupt, trailing, and concatenated frames' {
+            $plain = [Text.Encoding]::UTF8.GetBytes(('frame validation ' * 128))
+            $frame = Compress-KlipAroundZstandardBytes -Bytes $plain
+            $trailing = [byte[]]::new($frame.Length + 1)
+            [Array]::Copy($frame, $trailing, $frame.Length)
+            $concatenated = [byte[]]::new($frame.Length * 2)
+            [Array]::Copy($frame, 0, $concatenated, 0, $frame.Length)
+            [Array]::Copy($frame, 0, $concatenated, $frame.Length, $frame.Length)
+            $truncated = [byte[]]::new($frame.Length - 1)
+            [Array]::Copy($frame, $truncated, $truncated.Length)
+            $corrupt = [byte[]]$frame.Clone()
+            $corrupt[$corrupt.Length - 1] = $corrupt[$corrupt.Length - 1] -bxor 1
+            $malformed = [byte[]]@(1, 2, 3, 4, 5)
+
+            foreach ($invalidFrame in @($malformed, $truncated, $corrupt, $trailing, $concatenated)) {
+                { Expand-KlipAroundZstandardBytes -CompressedBytes $invalidFrame -ExpectedLength $plain.Length } |
+                    Should -Throw
+            }
+        }
+
+        It 'rejects compressed input and declared output beyond the block limit' {
+            $oversizedInput = [byte[]]::new(1048577)
+            { Expand-KlipAroundZstandardBytes -CompressedBytes $oversizedInput -ExpectedLength 0 } |
+                Should -Throw '*maximum compressed block size*'
+
+            $frame = Compress-KlipAroundZstandardBytes -Bytes ([byte[]]@(1))
+            { Expand-KlipAroundZstandardBytes -CompressedBytes $frame -ExpectedLength 1048577 } |
+                Should -Throw
+        }
+
+        It 'does not convert compressor errors into raw fallback' {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(('compression failure ' * 20))
+            Mock Compress-KlipAroundZstandardBytes { throw 'Synthetic compressor failure.' }
+
+            { New-KlipAroundDataBlock -Sequence 12 -Bytes $bytes -UseCompression } |
+                Should -Throw '*Synthetic compressor failure*'
+        }
+    }
+}
+
+Describe 'KlipAround compressed simulated transfer' {
+    It 'transfers mixed blocks with <Scenario>' -TestCases @(
+        @{ Scenario = 'ordinary negotiation' }
+        @{ Scenario = 'authenticated ACK loss' }
+        @{ Scenario = 'a corrupt block and SREJ' }
+        @{ Scenario = 'authenticated tampering' }
+        @{ Scenario = 'sender compression disabled' }
+        @{ Scenario = 'receiver compression disabled' }
+        @{ Scenario = 'legacy sender' }
+        @{ Scenario = 'legacy receiver' }
+        @{ Scenario = 'legacy sender authenticated' }
+        @{ Scenario = 'legacy receiver authenticated' }
+        @{ Scenario = 'boundary files and overwrite' }
+    ) {
+        param($Scenario)
+
+        $testDirectory = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        [void](New-Item -ItemType Directory -Path $testDirectory)
+        $source = Join-Path $testDirectory 'source'
+        $destination = Join-Path $testDirectory 'destination'
+        [void](New-Item -ItemType Directory -Path $source, $destination)
+        $paths = @(
+            if ($Scenario -eq 'boundary files and overwrite') {
+                foreach ($size in @(0, 1, 4095, 4096, 4097)) {
+                    $path = Join-Path $source "boundary-$size.bin"
+                    [IO.File]::WriteAllBytes($path, [byte[]]::new($size))
+                    [IO.File]::WriteAllText((Join-Path $destination "boundary-$size.bin"), 'existing destination')
+                    $path
+                }
+            }
+            else {
+                $path = Join-Path $source 'mixed.bin'
+                $bytes = [byte[]]::new(8192)
+                $random = [byte[]]::new(4096)
+                [Random]::new(12345).NextBytes($random)
+                [Array]::Copy($random, 0, $bytes, 4096, $random.Length)
+                [IO.File]::WriteAllBytes($path, $bytes)
+                $path
+            }
+        )
+
+        $clipboard = [hashtable]::Synchronized(@{
+            Text = ''
+            DroppedAcks = 0
+            CorruptedBlocks = 0
+            TamperRejected = $false
+            Selection = $null
+            Bursts = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+            MissingReports = [System.Collections.ArrayList]::Synchronized([System.Collections.ArrayList]::new())
+        })
+        $sessionId = [guid]::NewGuid().ToString()
+        $manifest = (Resolve-Path (Join-Path $PSScriptRoot '..\KlipAround.psd1')).Path
+        $senderManifest = $manifest
+        $receiverManifest = $manifest
+        if ($Scenario -like 'legacy *') {
+            $package = Join-Path $PSScriptRoot '..\artifacts\KlipAround.1.0.4.nupkg'
+            if (-not (Test-Path -LiteralPath $package -PathType Leaf)) {
+                if ($env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE -eq '1') {
+                    throw 'The verified 1.0.4 package is required for compatibility validation.'
+                }
+                Set-ItResult -Skipped -Because 'The verified 1.0.4 package is not available locally.'
+                return
+            }
+            (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash |
+                Should -BeExactly 'B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063'
+            $legacyDirectory = Join-Path $testDirectory 'legacy'
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $package).Path, $legacyDirectory)
+            $legacyManifest = (Resolve-Path (Join-Path $legacyDirectory 'KlipAround.psd1')).Path
+            if ($Scenario -like 'legacy sender*') { $senderManifest = $legacyManifest }
+            else { $receiverManifest = $legacyManifest }
+        }
+        $ready = [System.Threading.ManualResetEventSlim]::new($false)
+        $senderReady = [System.Threading.ManualResetEventSlim]::new($false)
+        $runEndpoint = {
+            param($Manifest, $Clipboard, $Ready, $SenderReady, $SessionId, $Paths, $Destination, $IsSender, $Scenario)
+
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            Import-Module $Manifest -Force
+            $expectedModulePath = Join-Path (Split-Path -Parent $Manifest) 'KlipAround.psm1'
+            if ((Get-Module KlipAround).Path -ne $expectedModulePath) {
+                throw 'The endpoint did not load the expected module.'
+            }
+            & (Get-Module KlipAround) {
+                param($SharedClipboard, $ReceiverReady, $IsSenderRunspace, $TestScenario)
+                $script:testClipboard = $SharedClipboard
+                $script:testReceiverReady = $ReceiverReady
+                $script:testIsSender = $IsSenderRunspace
+                $script:testScenario = $TestScenario
+                function script:Get-KlipAroundClipboardText {
+                    if ([string]::IsNullOrWhiteSpace($script:testClipboard.Text)) {
+                        throw 'Clipboard is empty.'
+                    }
+                    return $script:testClipboard.Text
+                }
+                function script:Set-KlipAroundClipboardText {
+                    param([string]$Text)
+                    $message = ConvertFrom-KlipAroundEnvelope -Text $Text
+                    if ($message.MessageType -eq 'HELLO_ACK' -and
+                        $message.Payload.PSObject.Properties.Name -contains 'Compression') {
+                        $script:testClipboard.Selection = $message.Payload.Compression
+                    }
+                    if ($message.MessageType -eq 'DATA_BURST') {
+                        $snapshot = @($message.Payload.Blocks | ForEach-Object {
+                            [pscustomobject]@{
+                                Seq = $_.Seq
+                                Encoding = if ($_.PSObject.Properties.Name -contains 'Encoding') { $_.Encoding } else { $null }
+                                Data = $_.Data
+                                Checksum = $_.Checksum
+                            }
+                        })
+                        [void]$script:testClipboard.Bursts.Add($snapshot)
+                        if ($script:testScenario -in @('a corrupt block and SREJ', 'authenticated tampering') -and
+                            $script:testClipboard.CorruptedBlocks -eq 0) {
+                            if ($script:testScenario -eq 'authenticated tampering') {
+                                $message.Payload.Blocks[0].Checksum = 'invalid'
+                                $script:testClipboard.TamperRejected = -not (Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'simulated-transfer-key')
+                            }
+                            else {
+                                $invalidFrame = [Convert]::FromBase64String($message.Payload.Blocks[0].Data)
+                                $invalidFrame[0] = $invalidFrame[0] -bxor 0xff
+                                $message.Payload.Blocks[0].Data = [Convert]::ToBase64String($invalidFrame)
+                            }
+                            $Text = @(
+                                $script:KlipAroundMarkers.Begin
+                                ($message | ConvertTo-Json -Depth 20 -Compress)
+                                $script:KlipAroundMarkers.End
+                            ) -join [Environment]::NewLine
+                            $script:testClipboard.CorruptedBlocks++
+                        }
+                    }
+                    if ($message.MessageType -eq 'ACK_REPORT') {
+                        [void]$script:testClipboard.MissingReports.Add(@($message.Payload.MissingSeqs))
+                        if ($script:testScenario -eq 'authenticated ACK loss' -and
+                            $script:testClipboard.DroppedAcks -eq 0) {
+                            $script:testClipboard.DroppedAcks++
+                            return
+                        }
+                    }
+                    $script:testClipboard.Text = $Text
+                }
+                function script:New-KlipAroundClipboardListener {
+                    if (-not $script:testIsSender) { $script:testReceiverReady.Set() }
+                    return $null
+                }
+            } $Clipboard $Ready $IsSender $Scenario
+
+            $parameters = @{ SessionId = $SessionId; TimeoutSeconds = 6; PassThru = $true }
+            if ($Scenario -in @('authenticated ACK loss', 'authenticated tampering') -or
+                $Scenario -like 'legacy * authenticated') {
+                $parameters.AuthKey = 'simulated-transfer-key'
+            }
+            if ($IsSender) {
+                $SenderReady.Set()
+                if (-not $Ready.Wait(10000)) { throw 'Receiver did not become ready.' }
+                if ($Scenario -eq 'sender compression disabled') { $parameters.NoCompression = $true }
+                Send-KlipAround -Path $Paths -BlockSize 4096 -WindowSize 2 @parameters
+            }
+            else {
+                if (-not $SenderReady.Wait(10000)) { throw 'Sender did not initialize.' }
+                if ($Scenario -eq 'receiver compression disabled') { $parameters.NoCompression = $true }
+                if ($Scenario -eq 'boundary files and overwrite') { $parameters.Force = $true }
+                Receive-KlipAround -DestinationPath $Destination @parameters
+            }
+        }
+
+        $receiver = [powershell]::Create()
+        $sender = [powershell]::Create()
+        try {
+            [void]$receiver.AddScript($runEndpoint.ToString()).AddArgument($receiverManifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($false).AddArgument($Scenario)
+            $receiveAsync = $receiver.BeginInvoke()
+            [void]$sender.AddScript($runEndpoint.ToString()).AddArgument($senderManifest).AddArgument($clipboard).AddArgument($ready).AddArgument($senderReady).AddArgument($sessionId).AddArgument($paths).AddArgument($destination).AddArgument($true).AddArgument($Scenario)
+            $sendAsync = $sender.BeginInvoke()
+            if (-not $sendAsync.AsyncWaitHandle.WaitOne(60000)) { throw 'Sender did not complete.' }
+            $sendResult = @($sender.EndInvoke($sendAsync))
+            if (-not $receiveAsync.AsyncWaitHandle.WaitOne(30000)) { throw 'Receiver did not complete.' }
+            $receiveResult = @($receiver.EndInvoke($receiveAsync))
+
+            $sendResult.Count | Should -Be 1
+            $receiveResult.Count | Should -Be $paths.Count
+            $clipboard.Bursts.Count | Should -BeGreaterThan 0
+            $first = $clipboard.Bursts[0]
+            if ($Scenario -like '*compression disabled' -or $Scenario -like 'legacy *') {
+                $clipboard.Selection | Should -BeNullOrEmpty
+                $first[0].Encoding | Should -BeNullOrEmpty
+            }
+            else {
+                $clipboard.Selection | Should -BeExactly 'zstd'
+                if ($Scenario -ne 'boundary files and overwrite') {
+                    $first[0].Encoding | Should -BeExactly 'zstd'
+                }
+            }
+            if ($Scenario -ne 'boundary files and overwrite') {
+                $first.Count | Should -Be 2
+                $first[1].Encoding | Should -BeNullOrEmpty
+            }
+            else {
+                $observedBlocks = @($clipboard.Bursts | ForEach-Object { $_ })
+                @($observedBlocks | Where-Object Encoding -eq 'zstd').Count | Should -BeGreaterThan 0
+                @($observedBlocks | Where-Object { $null -eq $_.Encoding }).Count | Should -BeGreaterThan 0
+            }
+            for ($index = 0; $index -lt $paths.Count; $index++) {
+                $hash = (Get-FileHash -LiteralPath $paths[$index] -Algorithm SHA256).Hash
+                (Get-FileHash -LiteralPath $receiveResult[$index].FullName -Algorithm SHA256).Hash |
+                    Should -BeExactly $hash
+                $sendResult[0].Files[$index].Sha256 | Should -BeExactly $hash
+            }
+            @(Get-ChildItem -LiteralPath $destination -Filter '*.kliparound.part').Count | Should -Be 0
+
+            if ($Scenario -in @('authenticated ACK loss', 'a corrupt block and SREJ', 'authenticated tampering')) {
+                $clipboard.Bursts.Count | Should -BeGreaterThan 1
+                $resent = @($clipboard.Bursts[1] | Where-Object Seq -eq 0)[0]
+                $resent.Data | Should -BeExactly $first[0].Data
+                $resent.Checksum | Should -BeExactly $first[0].Checksum
+                $resent.Encoding | Should -BeExactly 'zstd'
+            }
+            if ($Scenario -eq 'authenticated ACK loss') {
+                $clipboard.DroppedAcks | Should -Be 1
+            }
+            if ($Scenario -eq 'a corrupt block and SREJ') {
+                $clipboard.CorruptedBlocks | Should -Be 1
+                @($clipboard.MissingReports | Where-Object { $_ -contains 0 }).Count | Should -BeGreaterThan 0
+            }
+            if ($Scenario -eq 'authenticated tampering') {
+                $clipboard.CorruptedBlocks | Should -Be 1
+                $clipboard.TamperRejected | Should -BeTrue
+            }
+        }
+        finally {
+            if ($sender.InvocationStateInfo.State -eq 'Running') { $sender.Stop() }
+            if ($receiver.InvocationStateInfo.State -eq 'Running') { $receiver.Stop() }
+            $sender.Dispose()
+            $receiver.Dispose()
+            $ready.Dispose()
+            $senderReady.Dispose()
+        }
+    }
+}
+
+Describe 'KlipAround compression negotiation helpers' {
+    InModuleScope KlipAround {
+        It 'selects a supported offer but keeps legacy and locally disabled sessions raw' {
+            $legacyPayload = [pscustomobject]@{ FileCount = 0 }
+            $legacyOffer = Resolve-KlipAroundCompressionOffers -Payload $legacyPayload
+            $legacyOffer | Should -BeNullOrEmpty
+
+            $offeredPayload = [pscustomobject]@{ CompressionOffers = @('future-codec', 'zstd') }
+            Resolve-KlipAroundCompressionOffers -Payload $offeredPayload |
+                Should -BeExactly 'zstd'
+            Resolve-KlipAroundCompressionOffers -Payload $offeredPayload -NoCompression |
+                Should -BeNullOrEmpty
+        }
+
+        It 'rejects malformed or duplicate offers' -TestCases @(
+            @{ Payload = [pscustomobject]@{ CompressionOffers = 'zstd' } }
+            @{ Payload = [pscustomobject]@{ CompressionOffers = @('zstd', '') } }
+            @{ Payload = [pscustomobject]@{ CompressionOffers = @('zstd', 'zstd') } }
+        ) {
+            param($Payload)
+            { Resolve-KlipAroundCompressionOffers -Payload $Payload } | Should -Throw
+        }
+
+        It 'accepts only a well-formed selection included in the sender offer' {
+            $selected = [pscustomobject]@{ Compression = 'zstd' }
+            Resolve-KlipAroundCompressionSelection -Payload $selected -OfferedFormats @('zstd') |
+                Should -BeExactly 'zstd'
+
+            $raw = [pscustomobject]@{ Accepted = $true }
+            Resolve-KlipAroundCompressionSelection -Payload $raw -OfferedFormats @() |
+                Should -BeNullOrEmpty
+        }
+
+        It 'rejects malformed or unoffered selections' -TestCases @(
+            @{ Payload = [pscustomobject]@{ Compression = '' }; Offers = @('zstd') }
+            @{ Payload = [pscustomobject]@{ Compression = 'gzip' }; Offers = @('zstd') }
+            @{ Payload = [pscustomobject]@{ Compression = 'zstd' }; Offers = @() }
+            @{ Payload = [pscustomobject]@{ Compression = @('zstd') }; Offers = @('zstd') }
+        ) {
+            param($Payload, $Offers)
+            { Resolve-KlipAroundCompressionSelection -Payload $Payload -OfferedFormats $Offers } |
+                Should -Throw
+        }
+
+        It 'covers the selected format with the authenticated message signature' {
+            $message = New-KlipAroundMessage -SessionId 'compression-auth' -Role Receiver -MessageType HELLO_ACK -Payload @{
+                Accepted = $true
+                Compression = 'zstd'
+                AuthSenderNonce = 'sender-nonce'
+                AuthReceiverNonce = 'receiver-nonce'
+            }
+            Set-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret'
+
+            Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret' |
+                Should -BeTrue
+            $message.Payload.Compression = $null
+            Test-KlipAroundMessageAuthSignature -Message $message -AuthKey 'shared-secret' |
+                Should -BeFalse
+        }
+    }
+}
+
+Describe 'KlipAround compression negotiation endpoints' {
+    InModuleScope KlipAround {
+        It 'offers Zstandard by default and omits the offer when disabled' -TestCases @(
+            @{ NoCompression = $false; ExpectedOffer = $true }
+            @{ NoCompression = $true; ExpectedOffer = $false }
+        ) {
+            param($NoCompression, $ExpectedOffer)
+            $path = Join-Path $TestDrive 'compression-offer.bin'
+            [IO.File]::WriteAllBytes($path, [byte[]]@(1, 2, 3))
+            $script:compressionOfferMessages = [System.Collections.Generic.List[hashtable]]::new()
+            $script:compressionAckValue = if ($ExpectedOffer) { 'zstd' } else { $null }
+
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionOfferMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                if ($ExpectedMessageType -eq 'HELLO_ACK') {
+                    $payload = @{ Accepted = $true }
+                    if ($null -ne $script:compressionAckValue) {
+                        $payload.Compression = $script:compressionAckValue
+                    }
+                    return [pscustomobject]@{ MessageType = 'HELLO_ACK'; Payload = [pscustomobject]$payload }
+                }
+                throw 'Stop after compression handshake.'
+            }
+
+            if ($NoCompression) {
+                { Send-KlipAround -Path $path -SessionId 'compression-offer' -TimeoutSeconds 1 -NoCompression } |
+                    Should -Throw '*Stop after compression handshake*'
+            }
+            else {
+                { Send-KlipAround -Path $path -SessionId 'compression-offer' -TimeoutSeconds 1 } |
+                    Should -Throw '*Stop after compression handshake*'
+            }
+
+            $hello = @($script:compressionOfferMessages | Where-Object MessageType -eq 'HELLO')[0]
+            if ($ExpectedOffer) {
+                $hello.Payload.CompressionOffers | Should -BeExactly @('zstd')
+            }
+            else {
+                $hello.Payload.ContainsKey('CompressionOffers') | Should -BeFalse
+            }
+            Should -Invoke Publish-KlipAroundMessage -Times 1 -Exactly -ParameterFilter { $Message.MessageType -eq 'HELLO' }
+            Should -Invoke Publish-KlipAroundMessage -Times 1 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_META' }
+        }
+
+        It 'rejects a selected format that was not offered' {
+            $path = Join-Path $TestDrive 'compression-unoffered.bin'
+            [IO.File]::WriteAllBytes($path, [byte[]]@(1))
+            $script:compressionSelectionMessages = [System.Collections.Generic.List[hashtable]]::new()
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionSelectionMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                return [pscustomobject]@{
+                    MessageType = 'HELLO_ACK'
+                    Payload = [pscustomobject]@{ Accepted = $true; Compression = 'zstd' }
+                }
+            }
+
+            { Send-KlipAround -Path $path -SessionId 'compression-unoffered' -TimeoutSeconds 1 -NoCompression } |
+                Should -Throw '*not offered*'
+            Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_META' }
+        }
+
+        It 'signs the sender offer and accepts an authenticated selection' {
+            $path = Join-Path $TestDrive 'compression-auth-sender.bin'
+            [IO.File]::WriteAllBytes($path, [byte[]]@(1))
+            $script:compressionAuthSenderMessages = [System.Collections.Generic.List[hashtable]]::new()
+            $script:compressionAuthSenderAck = $null
+            Mock Publish-KlipAroundMessage {
+                param($Message, $AuthKey)
+                Set-KlipAroundMessageAuthSignature -Message $Message -AuthKey $AuthKey
+                [void]$script:compressionAuthSenderMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                if ($ExpectedMessageType -eq 'HELLO_ACK') {
+                    $hello = @($script:compressionAuthSenderMessages | Where-Object MessageType -eq 'HELLO')[0]
+                    $ack = New-KlipAroundMessage -SessionId 'compression-auth-sender' -Role Receiver -MessageType HELLO_ACK -Payload @{
+                        Accepted = $true
+                        Compression = 'zstd'
+                        AuthSenderNonce = $hello.Payload.AuthSenderNonce
+                        AuthReceiverNonce = 'receiver-nonce'
+                    }
+                    Set-KlipAroundMessageAuthSignature -Message $ack -AuthKey 'shared-secret'
+                    $script:compressionAuthSenderAck = $ack
+                    return ConvertFrom-KlipAroundEnvelope -Text (ConvertTo-KlipAroundEnvelope -Message $ack)
+                }
+                throw 'Stop after authenticated compression handshake.'
+            }
+
+            { Send-KlipAround -Path $path -SessionId 'compression-auth-sender' -TimeoutSeconds 1 -AuthKey 'shared-secret' } |
+                Should -Throw '*Stop after authenticated compression handshake*'
+            $hello = @($script:compressionAuthSenderMessages | Where-Object MessageType -eq 'HELLO')[0]
+            $hello.Payload.CompressionOffers | Should -BeExactly @('zstd')
+            Test-KlipAroundMessageAuthSignature -Message $hello -AuthKey 'shared-secret' |
+                Should -BeTrue
+            Test-KlipAroundMessageAuthSignature -Message $script:compressionAuthSenderAck -AuthKey 'shared-secret' |
+                Should -BeTrue
+        }
+
+        It 'selects only the offered format and repeats it in HELLO acknowledgments' {
+            $script:compressionReceiverWait = 0
+            $script:compressionReceiverMessages = [System.Collections.Generic.List[hashtable]]::new()
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionReceiverMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                $script:compressionReceiverWait++
+                switch ($script:compressionReceiverWait) {
+                    1 { return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = @('zstd') } } }
+                    2 { return [pscustomobject]@{ MessageType = 'FIN'; Payload = [pscustomobject]@{ AckGraceSeconds = 3 } } }
+                    3 { return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = @('zstd') } } }
+                    4 { return [pscustomobject]@{ MessageType = 'FIN'; Payload = [pscustomobject]@{ AckGraceSeconds = 3 } } }
+                    default {
+                        [Threading.Thread]::Sleep(300)
+                        throw "Timed out waiting for message types 'FIN', 'HELLO'."
+                    }
+                }
+            }
+
+            Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-repeat' -TimeoutSeconds 1
+
+            $acks = @($script:compressionReceiverMessages | Where-Object MessageType -eq 'HELLO_ACK')
+            $acks.Count | Should -Be 2
+            foreach ($ack in $acks) {
+                $ack.Payload.Compression | Should -BeExactly 'zstd'
+            }
+        }
+
+        It 'rejects a repeated HELLO that changes the compression offer' {
+            $script:compressionChangedOfferWait = 0
+            $script:compressionChangedOfferMessages = [System.Collections.Generic.List[hashtable]]::new()
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionChangedOfferMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                $script:compressionChangedOfferWait++
+                switch ($script:compressionChangedOfferWait) {
+                    1 { return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = @('zstd') } } }
+                    2 { return [pscustomobject]@{ MessageType = 'FIN'; Payload = [pscustomobject]@{ AckGraceSeconds = 3 } } }
+                    3 { return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0 } } }
+                }
+                throw "Timed out waiting for message types 'FIN', 'HELLO'."
+            }
+
+            { Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-changed-offer' -TimeoutSeconds 1 } |
+                Should -Throw '*changed the session compression offers*'
+            Should -Invoke Publish-KlipAroundMessage -Times 1 -Exactly -ParameterFilter { $Message.MessageType -eq 'HELLO_ACK' }
+        }
+
+        It 'does not select compression when the receiver disables it' {
+            $script:compressionReceiverMessages = [System.Collections.Generic.List[hashtable]]::new()
+            $script:compressionReceiverRawWait = 0
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionReceiverMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                $script:compressionReceiverRawWait++
+                if ($script:compressionReceiverRawWait -eq 1) {
+                    return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = @('zstd') } }
+                }
+                throw 'Stop after raw-mode acknowledgment.'
+            }
+
+            { Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-receiver-raw' -TimeoutSeconds 1 -NoCompression } |
+                Should -Throw '*Stop after raw-mode acknowledgment*'
+            $ack = @($script:compressionReceiverMessages | Where-Object MessageType -eq 'HELLO_ACK')[0]
+            $ack.Payload.ContainsKey('Compression') | Should -BeFalse
+        }
+
+        It 'signs the receiver selection in an authenticated HELLO acknowledgment' {
+            $script:compressionAuthReceiverMessages = [System.Collections.Generic.List[hashtable]]::new()
+            $script:compressionAuthReceiverWait = 0
+            $helloMessage = New-KlipAroundMessage -SessionId 'compression-auth-receiver' -Role Sender -MessageType HELLO -Payload @{
+                FileCount = 0
+                CompressionOffers = @('zstd')
+                AuthRequired = $true
+                AuthSenderNonce = 'sender-nonce'
+            }
+            Set-KlipAroundMessageAuthSignature -Message $helloMessage -AuthKey 'shared-secret'
+            $hello = ConvertFrom-KlipAroundEnvelope -Text (ConvertTo-KlipAroundEnvelope -Message $helloMessage)
+            Mock Publish-KlipAroundMessage {
+                param($Message, $AuthKey)
+                Set-KlipAroundMessageAuthSignature -Message $Message -AuthKey $AuthKey
+                [void]$script:compressionAuthReceiverMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                $script:compressionAuthReceiverWait++
+                if ($script:compressionAuthReceiverWait -eq 1) {
+                    return $hello
+                }
+                throw 'Stop after authenticated receiver selection.'
+            }
+
+            { Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-auth-receiver' -TimeoutSeconds 1 -AuthKey 'shared-secret' } |
+                Should -Throw '*Stop after authenticated receiver selection*'
+            $ack = @($script:compressionAuthReceiverMessages | Where-Object MessageType -eq 'HELLO_ACK')[0]
+            $ack.Payload.Compression | Should -BeExactly 'zstd'
+            Test-KlipAroundMessageAuthSignature -Message $ack -AuthKey 'shared-secret' |
+                Should -BeTrue
+        }
+
+        It 'rejects a malformed offer before acknowledging HELLO' {
+            $script:compressionReceiverMessages = [System.Collections.Generic.List[hashtable]]::new()
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionReceiverMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = 'zstd' } }
+            }
+
+            { Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-malformed-offer' -TimeoutSeconds 1 } |
+                Should -Throw '*malformed CompressionOffers*'
+            Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'HELLO_ACK' }
+        }
+    }
+}
+
 Describe 'KlipAround envelope and block helpers' {
     InModuleScope KlipAround {
         It 'round-trips protocol envelope text' {
@@ -595,6 +1527,89 @@ Describe 'KlipAround envelope and block helpers' {
             [Convert]::ToBase64String($decoded) | Should -Be ([Convert]::ToBase64String($bytes))
         }
 
+        It 'rejects unnegotiated block encoding <Encoding> even when data and checksum are valid' -TestCases @(
+            @{ Encoding = 'zstd' }
+            @{ Encoding = 'unknown' }
+            @{ Encoding = '' }
+        ) {
+            param($Encoding)
+            $block = New-KlipAroundDataBlock -Sequence 0 -Bytes ([byte[]]@(1, 2, 3))
+            $block.Encoding = $Encoding
+            $caseSensitiveBlock = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
+            foreach ($key in $block.Keys) {
+                if ($key -ne 'Encoding') { $caseSensitiveBlock.Add($key, $block[$key]) }
+            }
+            $caseSensitiveBlock.Add('ENCODING', $Encoding)
+
+            foreach ($value in @($block, [pscustomobject]$block)) {
+                { Expand-KlipAroundDataBlock -Block $value } |
+                    Should -Throw '*unnegotiated*encoding*'
+            }
+            { Expand-KlipAroundDataBlock -Block $caseSensitiveBlock } |
+                Should -Throw '*malformed encoding property*'
+        }
+
+        It 'creates a compressed block only when compression is negotiated and beneficial' {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(('original payload ' * 20))
+            $compressedBytes = [byte[]]@(1, 2, 3)
+            Mock Compress-KlipAroundZstandardBytes { return ,$compressedBytes }
+
+            $rawBlock = New-KlipAroundDataBlock -Sequence 1 -Bytes $bytes
+            $compressedBlock = New-KlipAroundDataBlock -Sequence 1 -Bytes $bytes -UseCompression
+
+            $rawBlock.ContainsKey('Encoding') | Should -BeFalse
+            $compressedBlock.Encoding | Should -BeExactly 'zstd'
+            $compressedBlock.CompressedLength | Should -Be 3
+            $compressedBlock.Length | Should -Be $bytes.Length
+            $compressedBlock.Checksum | Should -BeExactly $rawBlock.Checksum
+            Should -Invoke Compress-KlipAroundZstandardBytes -Times 1 -Exactly
+        }
+
+        It 'decodes only negotiated compressed blocks and verifies original bytes' {
+            $originalBytes = [Text.Encoding]::UTF8.GetBytes('original payload')
+            $compressedBytes = [byte[]]@(1, 2, 3)
+            $block = New-KlipAroundDataBlock -Sequence 2 -Bytes $originalBytes
+            $block.Data = [Convert]::ToBase64String($compressedBytes)
+            $block.Encoding = 'zstd'
+            $block.CompressedLength = $compressedBytes.Length
+            Mock Expand-KlipAroundZstandardBytes { return ,$originalBytes }
+
+            { Expand-KlipAroundDataBlock -Block $block } | Should -Throw '*unnegotiated*encoding*'
+            $decoded = Expand-KlipAroundDataBlock -Block $block -NegotiatedEncoding zstd
+
+            [Convert]::ToBase64String($decoded) |
+                Should -BeExactly ([Convert]::ToBase64String($originalBytes))
+            Should -Invoke Expand-KlipAroundZstandardBytes -Times 1 -Exactly -ParameterFilter {
+                $ExpectedLength -eq $originalBytes.Length -and
+                [Convert]::ToBase64String($CompressedBytes) -eq [Convert]::ToBase64String([byte[]]@(1, 2, 3))
+            }
+        }
+
+        It 'rejects malformed compressed length before invoking the decoder' {
+            $bytes = [Text.Encoding]::UTF8.GetBytes('original payload')
+            $block = New-KlipAroundDataBlock -Sequence 3 -Bytes $bytes
+            $block.Data = [Convert]::ToBase64String([byte[]]@(1, 2, 3))
+            $block.Encoding = 'zstd'
+            $block.CompressedLength = 4
+            Mock Expand-KlipAroundZstandardBytes { throw 'Decoder must not be called.' }
+
+            { Expand-KlipAroundDataBlock -Block $block -NegotiatedEncoding zstd } |
+                Should -Throw '*invalid compressed byte length*'
+            Should -Invoke Expand-KlipAroundZstandardBytes -Times 0 -Exactly
+        }
+
+        It 'rejects checksum mismatch after negotiated decompression' {
+            $originalBytes = [Text.Encoding]::UTF8.GetBytes('original payload')
+            $block = New-KlipAroundDataBlock -Sequence 4 -Bytes $originalBytes
+            $block.Data = [Convert]::ToBase64String([byte[]]@(1, 2, 3))
+            $block.Encoding = 'zstd'
+            $block.CompressedLength = 3
+            Mock Expand-KlipAroundZstandardBytes { return ,([Text.Encoding]::UTF8.GetBytes('different payload')) }
+
+            { Expand-KlipAroundDataBlock -Block $block -NegotiatedEncoding zstd } |
+                Should -Throw '*checksum mismatch*'
+        }
+
         It 'rejects blocks whose declared size exceeds allowed maximum' {
             $block = [pscustomobject]@{
                 Seq               = 0
@@ -724,7 +1739,7 @@ Describe 'Offline bootstrap installer' {
         }
     }
 
-    It 'installs the essential module files without external dependencies' {
+    It 'installs the module and bundled codec assets for offline use' {
         $created = New-KlipAroundBootstrap -Path $script:bootstrapPath
         $created.FullName | Should -Be $script:bootstrapPath
         $installed = & $script:bootstrapPath -Scope $script:bootstrapScope
@@ -734,10 +1749,13 @@ Describe 'Offline bootstrap installer' {
         $installed.Version | Should -Be ([version]$sourceManifest.ModuleVersion).ToString()
         $installed.Path | Should -Be (Join-Path (Join-Path $script:moduleBase 'KlipAround') $installed.Version)
 
-        $relativeFiles = @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'en-US/about_KlipAround.help.txt')
+        $relativeFiles = @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
         foreach ($directory in @('Private', 'Public')) {
             $relativeFiles += @(Get-ChildItem -LiteralPath (Join-Path $sourceRoot $directory) -Filter '*.ps1' -File | ForEach-Object { "$directory/$($_.Name)" })
         }
+        $relativeFiles += @(Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'lib') -Filter '*.dll' -File -Recurse | ForEach-Object {
+            $_.FullName.Substring($sourceRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar).Replace([IO.Path]::DirectorySeparatorChar, '/').Replace([IO.Path]::AltDirectorySeparatorChar, '/')
+        })
         foreach ($relativeFile in $relativeFiles) {
             $source = Join-Path $sourceRoot $relativeFile
             $destination = Join-Path $installed.Path $relativeFile
@@ -754,6 +1772,25 @@ Describe 'Offline bootstrap installer' {
             $module[0].ExportedFunctions.ContainsKey('New-KlipAroundBootstrap') | Should -BeTrue
             $module[0].ExportedFunctions.ContainsKey('Send-KlipAround') | Should -BeTrue
             $module[0].ExportedFunctions.ContainsKey('Receive-KlipAround') | Should -BeTrue
+            $runspace.Commands.Clear()
+            $installedManifest = Join-Path $installed.Path 'KlipAround.psd1'
+            $manifestLiteral = "'" + $installedManifest.Replace("'", "''") + "'"
+            $codecScript = "Import-Module -Name $manifestLiteral -Force -ErrorAction Stop; `$installedModule = Get-Module KlipAround; & `$installedModule { `$payload = [Text.Encoding]::UTF8.GetBytes(('offline codec ' * 128)); `$compressed = Compress-KlipAroundZstandardBytes -Bytes `$payload; `$decoded = Expand-KlipAroundZstandardBytes -CompressedBytes `$compressed -ExpectedLength `$payload.Length; if ([Convert]::ToBase64String(`$decoded) -cne [Convert]::ToBase64String(`$payload)) { throw 'Installed offline codec round-trip did not preserve the payload.' }; 'PASS: offline installed codec round-trip' }"
+            $encodedCodecScript = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($codecScript))
+            $childPowerShell = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                (Get-Command powershell.exe -ErrorAction Stop).Source
+            }
+            elseif ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+                Join-Path $PSHOME 'pwsh.exe'
+            }
+            else {
+                Join-Path $PSHOME 'pwsh'
+            }
+            $codecResult = @(& $childPowerShell -NoProfile -EncodedCommand $encodedCodecScript 2>&1)
+            $codecExitCode = $LASTEXITCODE
+            $codecExitCode | Should -Be 0
+            $codecResult | Should -Contain 'PASS: offline installed codec round-trip'
+            $runspace.Commands.Clear()
             $runspace.Commands.Clear()
             $nextBootstrap = Join-Path $script:bootstrapTestRoot 'next-installer.ps1'
             $null = $runspace.AddCommand('New-KlipAroundBootstrap').AddParameter('Path', $nextBootstrap)
@@ -1224,6 +2261,74 @@ Describe 'Receiver recovery and metadata' {
             @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
         }
 
+        It 'preserves an existing destination after <Scenario>' -TestCases @(
+            @{ Scenario = 'a corrupt compressed block'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'an unnegotiated compressed block'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a mismatched whole-file hash'; Expected = '*SHA-256 mismatch*' }
+        ) {
+            param($Scenario, $Expected)
+            $bytes = [byte[]]::new(8192)
+            $source = Join-Path $script:receiverDestination 'source.bin'
+            $target = Join-Path $script:receiverDestination 'protected.bin'
+            [IO.File]::WriteAllBytes($source, $bytes)
+            [IO.File]::WriteAllText($target, 'existing destination')
+            $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
+            $blocks = @(
+                (New-KlipAroundDataBlock -Sequence 0 -Bytes ([byte[]]$bytes[0..4095]) -UseCompression)
+                (New-KlipAroundDataBlock -Sequence 1 -Bytes ([byte[]]$bytes[4096..8191]) -UseCompression)
+            )
+            $blocks[0].Encoding | Should -BeExactly 'zstd'
+            if ($Scenario -eq 'a corrupt compressed block') {
+                $blocks[1].Checksum = 'invalid'
+            }
+            $hello = @{ FileCount = 1; BlockSize = 4096; WindowSize = 2 }
+            if ($Scenario -ne 'an unnegotiated compressed block') {
+                $hello.CompressionOffers = @('zstd')
+            }
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-safety' -Role Sender -MessageType HELLO -Payload $hello))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-safety' -Role Sender -MessageType FILE_META -Payload @{
+                FileIndex = 0; Name = 'protected.bin'; Length = $bytes.Length
+                Sha256 = $hash; BlockSize = 4096; TotalBlocks = 2; BlockChecksumAlgorithm = 'CRC32C'
+            }))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-safety' -Role Sender -MessageType DATA_BURST -Payload @{
+                FileIndex = 0; Blocks = $blocks
+            }))
+            if ($Scenario -eq 'a mismatched whole-file hash') {
+                $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-safety' -Role Sender -MessageType FILE_EOF -Payload @{
+                    FileIndex = 0; Sha256 = ('0' * 64)
+                }))
+            }
+
+            { Receive-KlipAround -DestinationPath $script:receiverDestination -SessionId 'compressed-safety' -Force -TimeoutSeconds 1 } |
+                Should -Throw $Expected
+
+            [IO.File]::ReadAllText($target) | Should -BeExactly 'existing destination'
+            @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
+            Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_EOF_ACK' }
+            if ($Scenario -ne 'a mismatched whole-file hash') {
+                $ack = @($script:receiverPublished | Where-Object MessageType -eq 'ACK_REPORT')[0]
+                @($ack.Payload.MissingSeqs).Count | Should -BeGreaterThan 0
+            }
+        }
+
+        It 'refuses an existing destination without Force after compression negotiation' {
+            $target = Join-Path $script:receiverDestination 'protected.bin'
+            [IO.File]::WriteAllText($target, 'existing destination')
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-no-overwrite' -Role Sender -MessageType HELLO -Payload @{
+                FileCount = 1; BlockSize = 4096; WindowSize = 2; CompressionOffers = @('zstd')
+            }))
+            $script:receiverFrames.Enqueue((New-KlipAroundMessage -SessionId 'compressed-no-overwrite' -Role Sender -MessageType FILE_META -Payload @{
+                FileIndex = 0; Name = 'protected.bin'; Length = 1
+                Sha256 = ''; BlockSize = 4096; TotalBlocks = 1; BlockChecksumAlgorithm = 'CRC32C'
+            }))
+
+            { Receive-KlipAround -DestinationPath $script:receiverDestination -SessionId 'compressed-no-overwrite' -TimeoutSeconds 1 } |
+                Should -Throw '*already exists*'
+            [IO.File]::ReadAllText($target) | Should -BeExactly 'existing destination'
+            @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
+            Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_META_ACK' }
+        }
+
         It 'rejects FILE_META with <Case> without acknowledging or replacing the destination' -TestCases @(
             @{ Case = 'an invalid file index'; Property = 'FileIndex'; Value = 1; Expected = '*Invalid FILE_META file index*' }
             @{ Case = 'a negative length'; Property = 'Length'; Value = -1; Expected = '*Invalid FILE_META length*' }
@@ -1282,13 +2387,19 @@ Describe 'Benchmark safety and statistics' {
             { Test-KlipAroundPerformance @parameters } | Should -Throw $Expected
         }
 
-        It 'reports successful transfer metrics and writes the result CSV' {
+        It 'propagates <Mode> and labels successful metrics and CSV' -TestCases @(
+            @{ Disabled = $false; Mode = 'Opportunistic' }
+            @{ Disabled = $true; Mode = 'RawOnly' }
+        ) {
+            param($Disabled, $Mode)
             $script:benchmarkReceiverFolder = $null
             $csvDirectory = Join-Path $TestDrive 'benchmark-output'
             $csvPath = Join-Path $csvDirectory 'metrics.csv'
             Mock Start-Job {
-                param($ArgumentList)
+                param($ArgumentList, $ScriptBlock)
                 $script:benchmarkReceiverFolder = $ArgumentList[2]
+                $script:benchmarkJobArguments = $ArgumentList
+                $script:benchmarkJobScript = $ScriptBlock
                 [pscustomobject]@{ Id = 123 }
             }
             Mock Start-Sleep { }
@@ -1302,21 +2413,37 @@ Describe 'Benchmark safety and statistics' {
             Mock Receive-Job { }
             Mock Remove-Job { }
 
-            $result = Test-KlipAroundPerformance -DestinationPath $TestDrive -BlockSizesKB 4 -WindowSizes 1 -Iterations 1 -TestFileSizeMB 1 -TimeoutSeconds 10 -OutputCsvPath $csvPath
+            $parameters = @{
+                DestinationPath = $TestDrive; BlockSizesKB = 4; WindowSizes = 1
+                Iterations = 1; TestFileSizeMB = 1; TimeoutSeconds = 10; OutputCsvPath = $csvPath
+            }
+            if ($Disabled) { $parameters.NoCompression = $true }
+            $result = Test-KlipAroundPerformance @parameters
 
+            $result.RequestedCompression | Should -BeExactly $Mode
             $result.Results.Count | Should -Be 1
+            $result.Results[0].RequestedCompression | Should -BeExactly $Mode
             $result.Results[0].Succeeded | Should -BeTrue
             $result.Results[0].HashMatch | Should -BeTrue
             $result.Results[0].Error | Should -BeNullOrEmpty
             $result.Summary[0].Successes | Should -Be 1
             $result.Summary[0].SuccessRate | Should -Be 100
+            $result.Summary[0].RequestedCompression | Should -BeExactly $Mode
+            $result.Recommendation.RequestedCompression | Should -BeExactly $Mode
             $result.Recommendation.BlockSizeKB | Should -Be 4
             $csvRows = @(Import-Csv -LiteralPath $csvPath)
             $csvRows.Count | Should -Be 1
+            $csvRows[0].RequestedCompression | Should -BeExactly $Mode
             Test-Path -LiteralPath $csvDirectory | Should -BeTrue
             Test-Path -LiteralPath $result.Results[0].ReceiveFolderPath | Should -BeFalse
-            Should -Invoke Send-KlipAround -Times 1 -Exactly
+            Should -Invoke Send-KlipAround -Times 1 -Exactly -ParameterFilter { $NoCompression.IsPresent -eq $Disabled }
             Should -Invoke Remove-Job -Times 1 -Exactly
+
+            Mock Import-Module { }
+            Mock Receive-KlipAround { }
+            $jobArguments = $script:benchmarkJobArguments
+            & $script:benchmarkJobScript @jobArguments
+            Should -Invoke Receive-KlipAround -Times 1 -Exactly -ParameterFilter { $NoCompression.IsPresent -eq $Disabled }
         }
 
         It 'does not overwrite pre-existing files in the destination' {
@@ -1336,6 +2463,22 @@ Describe 'Benchmark safety and statistics' {
             $result.Results[0].Succeeded | Should -BeFalse
         }
 
+        It 'reports a receiver job failure with the requested mode' {
+            Mock Start-Job { [pscustomobject]@{ Id = 123 } }
+            Mock Start-Sleep { }
+            Mock Send-KlipAround { }
+            Mock Wait-Job { [pscustomobject]@{ Id = $Id } }
+            Mock Get-Job { [pscustomobject]@{ State = 'Failed' } }
+            Mock Receive-Job { 'Simulated receiver failure' }
+            Mock Remove-Job { }
+
+            $result = Test-KlipAroundPerformance -DestinationPath $TestDrive -BlockSizesKB 4 -WindowSizes 1 -Iterations 1 -TestFileSizeMB 1 -TimeoutSeconds 10
+            $result.Results[0].Succeeded | Should -BeFalse
+            $result.Results[0].Error | Should -Match 'Simulated receiver failure'
+            $result.Results[0].RequestedCompression | Should -BeExactly 'Opportunistic'
+            $result.Summary[0].Successes | Should -Be 0
+        }
+
         It 'reports job cleanup failures without losing the transfer failure' {
             Mock Start-Job { [pscustomobject]@{ Id = 123 } }
             Mock Send-KlipAround { throw 'Simulated transfer failure' }
@@ -1344,8 +2487,9 @@ Describe 'Benchmark safety and statistics' {
             Mock Remove-Job { throw 'Simulated remove failure' }
 
             $warnings = @()
-            $result = Test-KlipAroundPerformance -DestinationPath $TestDrive -BlockSizesKB 4 -WindowSizes 1 -Iterations 1 -TestFileSizeMB 1 -TimeoutSeconds 10 -WarningAction SilentlyContinue -WarningVariable warnings
+            $result = Test-KlipAroundPerformance -DestinationPath $TestDrive -BlockSizesKB 4 -WindowSizes 1 -Iterations 1 -TestFileSizeMB 1 -TimeoutSeconds 10 -NoCompression -WarningAction SilentlyContinue -WarningVariable warnings
             $result.Results[0].Succeeded | Should -BeFalse
+            $result.Results[0].RequestedCompression | Should -BeExactly 'RawOnly'
             $result.Results[0].Error | Should -Match 'Simulated transfer failure'
             ($warnings | Out-String) | Should -Match 'Simulated stop failure'
             ($warnings | Out-String) | Should -Match 'Simulated remove failure'

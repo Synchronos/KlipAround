@@ -75,6 +75,16 @@ try {
             Copy-Item -LiteralPath $_.FullName -Destination $destination
         }
     }
+    $runtimeAssets = Join-Path $moduleRoot 'lib'
+    if (-not (Test-Path -LiteralPath $runtimeAssets -PathType Container)) {
+        throw "Runtime dependency assets '$runtimeAssets' were not found."
+    }
+    $runtimeDlls = @(Get-ChildItem -LiteralPath $runtimeAssets -Filter '*.dll' -File -Recurse -ErrorAction Stop)
+    if ($runtimeDlls.Count -eq 0) {
+        throw "No runtime dependency assemblies were found under '$runtimeAssets'."
+    }
+    Copy-Item -LiteralPath $runtimeAssets -Destination $stagingModule -Recurse -ErrorAction Stop
+    Copy-Item -LiteralPath (Join-Path $moduleRoot 'THIRD-PARTY-NOTICES.md') -Destination $stagingModule -ErrorAction Stop
     $helpDestination = Join-Path $stagingModule 'en-US'
     [void](New-Item -ItemType Directory -Path $helpDestination)
     Copy-Item -LiteralPath (Join-Path (Join-Path $moduleRoot 'en-US') 'about_KlipAround.help.txt') -Destination $helpDestination

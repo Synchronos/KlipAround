@@ -24,6 +24,11 @@ Send-KlipAround over the current clipboard link, sweeping block and window combi
 It returns per-run metrics and a summary recommendation based on median throughput and
 successful completion rate.
 
+The requested compression mode is reported as RawOnly or Opportunistic. Opportunistic
+mode permits raw fallback and does not mean compressed blocks were observed.
+Each invocation generates new random input, so separate invocations do not compare
+identical bytes.
+
 The benchmark replaces clipboard contents. It does not restore them.
 
 .PARAMETER BlockSizesKB
@@ -45,6 +50,9 @@ Benchmark payload size in megabytes.
 Timeout setting passed to the sender and receiver. After the sender finishes,
 the benchmark waits up to this value plus 30 seconds for the receiver job.
 This is not a deadline for the whole transfer or benchmark.
+
+.PARAMETER NoCompression
+Disable compression negotiation for both benchmark endpoints.
 
 .PARAMETER DestinationPath
 Optional parent folder for a unique benchmark directory. Defaults to a temporary folder.
@@ -89,6 +97,9 @@ function Test-KlipAroundPerformance {
         [Parameter()]
         [ValidateRange(10, 7200)]
         [int]$TimeoutSeconds = 180,
+
+        [Parameter()]
+        [switch]$NoCompression,
 
         [Parameter()]
         [string]$DestinationPath,
@@ -153,6 +164,7 @@ function Test-KlipAroundPerformance {
 
     $sourceHash = (Get-FileHash -Algorithm SHA256 -Path $testFile -ErrorAction Stop).Hash
     $results = New-Object System.Collections.Generic.List[object]
+    $requestedCompression = if ($NoCompression) { 'RawOnly' } else { 'Opportunistic' }
 
     $totalRuns = $BlockSizesKB.Count * $WindowSizes.Count * $BlockChecksumAlgorithms.Count * $Iterations
     $runNumber = 0
@@ -174,10 +186,10 @@ function Test-KlipAroundPerformance {
                         $targetFile = Join-Path -Path $runFolder -ChildPath (Split-Path -Path $testFile -Leaf)
 
                         $receiverJob = Start-Job -ScriptBlock {
-                            param($ModulePath, $SessionId, $RunFolder, $TimeoutSeconds)
+                            param($ModulePath, $SessionId, $RunFolder, $TimeoutSeconds, $NoCompression)
                             Import-Module $ModulePath -Force -ErrorAction Stop
-                            Receive-KlipAround -SessionId $SessionId -DestinationPath $RunFolder -Force -TimeoutSeconds $TimeoutSeconds -PassThru | Out-Null
-                        } -ArgumentList $modulePath, $sessionId, $runFolder, $TimeoutSeconds
+                            Receive-KlipAround -SessionId $SessionId -DestinationPath $RunFolder -Force -TimeoutSeconds $TimeoutSeconds -NoCompression:$NoCompression -PassThru | Out-Null
+                        } -ArgumentList $modulePath, $sessionId, $runFolder, $TimeoutSeconds, $NoCompression.IsPresent
 
                         Start-Sleep -Milliseconds 400
 
@@ -188,7 +200,7 @@ function Test-KlipAroundPerformance {
 
                         try {
                             $sw = [Diagnostics.Stopwatch]::StartNew()
-                            [void](Send-KlipAround -SessionId $sessionId -Path $testFile -BlockSize ($blockKb * 1024) -WindowSize $window -BlockChecksumAlgorithm $blockChecksumAlgorithm -TimeoutSeconds $TimeoutSeconds -PassThru -ErrorAction Stop)
+                            [void](Send-KlipAround -SessionId $sessionId -Path $testFile -BlockSize ($blockKb * 1024) -WindowSize $window -BlockChecksumAlgorithm $blockChecksumAlgorithm -TimeoutSeconds $TimeoutSeconds -NoCompression:$NoCompression -PassThru -ErrorAction Stop)
                             $sw.Stop()
                             $sendElapsedMs = [int64]$sw.ElapsedMilliseconds
 
@@ -252,6 +264,7 @@ function Test-KlipAroundPerformance {
                                 BlockSizeKB             = $blockKb
                                 WindowSize              = $window
                                 BlockChecksumAlgorithm  = $blockChecksumAlgorithm
+                                RequestedCompression    = $requestedCompression
                                 Iteration               = $iteration
                                 FileSizeMB              = $TestFileSizeMB
                                 SessionId               = $sessionId
@@ -289,6 +302,7 @@ function Test-KlipAroundPerformance {
             BlockSizeKB          = [int]$rows[0].BlockSizeKB
             WindowSize           = [int]$rows[0].WindowSize
             BlockChecksumAlgorithm = [string]$rows[0].BlockChecksumAlgorithm
+            RequestedCompression = [string]$rows[0].RequestedCompression
             Runs                 = $rows.Count
             Successes            = $successRows.Count
             SuccessRate          = [Math]::Round(($successRows.Count / [double][Math]::Max(1, $rows.Count)) * 100, 2)
@@ -308,6 +322,7 @@ function Test-KlipAroundPerformance {
         BlockSizesKB  = $BlockSizesKB
         WindowSizes   = $WindowSizes
         BlockChecksumAlgorithms = $BlockChecksumAlgorithms
+        RequestedCompression = $requestedCompression
         Results       = $results.ToArray()
         Summary       = $summary
         Recommendation = $recommended

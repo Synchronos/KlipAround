@@ -17,6 +17,10 @@ Per-message timeout while waiting for sender messages.
 .PARAMETER Force
 Replace existing destination files after the received content has been verified.
 
+.PARAMETER NoCompression
+Disables compression negotiation and receives raw blocks. Compression is a
+provisional feature-branch capability, not approved for production release.
+
 .PARAMETER SessionId
 Optional session identifier to receive. If omitted, accepts the first sender's transfer.
 
@@ -40,6 +44,9 @@ function Receive-KlipAround {
 
         [Parameter()]
         [switch]$Force,
+
+        [Parameter()]
+        [switch]$NoCompression,
 
         [Parameter()]
         [string]$SessionId,
@@ -72,6 +79,7 @@ function Receive-KlipAround {
     $processedFiles = 0
     $completedFileIndexes = New-Object 'System.Collections.Generic.HashSet[int]'
     $expectedFileCount = 0
+    $negotiatedEncoding = $null
     $tempPath = $null
     $trackSentId = {
         param([Parameter(Mandatory)][string]$MessageId)
@@ -157,6 +165,27 @@ function Receive-KlipAround {
             }
         }
     }
+    $newHelloAck = {
+        $payload = @{
+            Accepted = $true
+            ReceiverHost = $env:COMPUTERNAME
+        }
+        if ($null -ne $negotiatedEncoding) {
+            $payload.Compression = $negotiatedEncoding
+        }
+        return New-KlipAroundMessage -SessionId $SessionId -Role Receiver -MessageType HELLO_ACK -Payload $payload
+    }
+    $assertStableHelloCompression = {
+        param(
+            [Parameter(Mandatory)]
+            $HelloMessage
+        )
+
+        $repeatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $HelloMessage.Payload -NoCompression:$NoCompression
+        if ($repeatedEncoding -cne $negotiatedEncoding) {
+            throw 'Repeated HELLO changed the session compression offers.'
+        }
+    }
 
     try {
         if ([string]::IsNullOrWhiteSpace($SessionId)) {
@@ -234,10 +263,8 @@ function Receive-KlipAround {
                 throw "Invalid HELLO block size '$($hello.Payload.BlockSize)'."
             }
         }
-        $helloAck = New-KlipAroundMessage -SessionId $SessionId -Role Receiver -MessageType HELLO_ACK -Payload @{
-            Accepted = $true
-            ReceiverHost = $env:COMPUTERNAME
-        }
+        $negotiatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $hello.Payload -NoCompression:$NoCompression
+        $helloAck = & $newHelloAck
         & $publishAndTrack $helloAck $TimeoutSeconds
 
         $done = $false
@@ -246,10 +273,8 @@ function Receive-KlipAround {
             $next = Wait-KlipAroundMessage -SessionId $SessionId -ExpectedRole Sender -ExpectedMessageType @('HELLO', 'FILE_META', 'FILE_EOF', 'FIN') -TimeoutSeconds $TimeoutSeconds -IgnoreMessageIds $sentIds -SeenMessageIds $seenMessageIds -SeenMessageIdOrder $seenMessageIdOrder -LastAcceptedMessageId ([ref]$lastAcceptedMessageId) -AuthKey $AuthKey -RequireAuthentication:$authEnabled -SeenAuthDigests $seenAuthDigests -SeenAuthDigestOrder $seenAuthDigestOrder -SeenAuthDigestsMaxCount $seenAuthDigestsMaxCount
             & $assertAuthenticatedSenderMessage $next
             if ($next.MessageType -eq 'HELLO') {
-                $helloAck = New-KlipAroundMessage -SessionId $SessionId -Role Receiver -MessageType HELLO_ACK -Payload @{
-                    Accepted = $true
-                    ReceiverHost = $env:COMPUTERNAME
-                }
+                & $assertStableHelloCompression $next
+                $helloAck = & $newHelloAck
                 & $publishAndTrack $helloAck $TimeoutSeconds
                 continue
             }
@@ -285,10 +310,8 @@ function Receive-KlipAround {
                     & $assertAuthenticatedSenderMessage $followUp
 
                     if ($followUp.MessageType -eq 'HELLO') {
-                        $helloAck = New-KlipAroundMessage -SessionId $SessionId -Role Receiver -MessageType HELLO_ACK -Payload @{
-                            Accepted = $true
-                            ReceiverHost = $env:COMPUTERNAME
-                        }
+                        & $assertStableHelloCompression $followUp
+                        $helloAck = & $newHelloAck
                         & $publishAndTrack $helloAck $TimeoutSeconds
                         continue
                     }
@@ -393,10 +416,8 @@ function Receive-KlipAround {
                     $burst = Wait-KlipAroundMessage -SessionId $SessionId -ExpectedRole Sender -ExpectedMessageType @('DATA_BURST', 'HELLO', 'FILE_META') -TimeoutSeconds $dataWaitSeconds -IgnoreMessageIds $sentIds -SeenMessageIds $seenMessageIds -SeenMessageIdOrder $seenMessageIdOrder -LastAcceptedMessageId ([ref]$lastAcceptedMessageId) -AuthKey $AuthKey -RequireAuthentication:$authEnabled -SeenAuthDigests $seenAuthDigests -SeenAuthDigestOrder $seenAuthDigestOrder -SeenAuthDigestsMaxCount $seenAuthDigestsMaxCount
                     & $assertAuthenticatedSenderMessage $burst
                     if ($burst.MessageType -eq 'HELLO') {
-                        $helloAck = New-KlipAroundMessage -SessionId $SessionId -Role Receiver -MessageType HELLO_ACK -Payload @{
-                            Accepted = $true
-                            ReceiverHost = $env:COMPUTERNAME
-                        }
+                        & $assertStableHelloCompression $burst
+                        $helloAck = & $newHelloAck
                         & $publishAndTrack $helloAck $TimeoutSeconds
                         continue
                     }
@@ -459,7 +480,15 @@ function Receive-KlipAround {
                             continue
                         }
                         try {
-                            $bytes = Expand-KlipAroundDataBlock -Block $block -ExpectedChecksumAlgorithm $blockChecksumAlgorithm -MaximumLength $blockSize
+                            $decodeParameters = @{
+                                Block                     = $block
+                                ExpectedChecksumAlgorithm = $blockChecksumAlgorithm
+                                MaximumLength             = $blockSize
+                            }
+                            if ($null -ne $negotiatedEncoding) {
+                                $decodeParameters.NegotiatedEncoding = $negotiatedEncoding
+                            }
+                            $bytes = Expand-KlipAroundDataBlock @decodeParameters
                             $outOfOrderBlocks[$seq] = $bytes
                         }
                         catch {

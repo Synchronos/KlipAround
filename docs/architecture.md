@@ -110,6 +110,9 @@ The GZip compression proposal in [ADR 0018](decisions/0018-negotiate-optional-pe
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
 approves Zstandard for further testing only. Compression is not implemented
 in KlipAround 1.0.4 or part of the deployed architecture described here.
+[ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
+non-production development on the compression branch before that decision's
+production gate is complete; it does not change this deployed baseline.
 
 ## 5. Building block view
 

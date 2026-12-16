@@ -48,6 +48,8 @@ were written or code was committed:
 | [0019](0019-select-implementation-planning-style.md) | Proposed: select an implementation planning style |
 | [0020](0020-use-tagged-release-notes-page.md) | Use the tagged GitHub release-notes page in package metadata |
 | [0021](0021-evaluate-compression-algorithms.md) | Evaluate compression algorithms; approve Zstandard for further testing |
+| [0022](0022-develop-zstandard-on-feature-branch.md) | Permit non-production Zstandard development before the production gate |
+| [0023](0023-provisional-zstandard-wire-contract.md) | Define provisional Zstandard wire fields for branch development |
 
 Use [adr-template.md](adr-template.md) for new records. See
 [MADR](https://adr.github.io/madr/) and

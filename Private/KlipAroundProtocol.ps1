@@ -125,6 +125,104 @@ function New-KlipAroundMessage {
     }
 }
 
+function Get-KlipAroundPayloadProperty {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        $Payload,
+
+        [Parameter(Mandatory)]
+        [ValidateSet('CompressionOffers', 'Compression')]
+        [string]$Name
+    )
+
+    if ($Payload -is [System.Collections.IDictionary]) {
+        foreach ($key in $Payload.Keys) {
+            if ([string]::Equals([string]$key, $Name, [StringComparison]::OrdinalIgnoreCase)) {
+                if (-not [string]::Equals([string]$key, $Name, [StringComparison]::Ordinal)) {
+                    throw "Malformed $Name property name."
+                }
+                return [pscustomobject]@{ Exists = $true; Value = $Payload[$key] }
+            }
+        }
+        return [pscustomobject]@{ Exists = $false; Value = $null }
+    }
+
+    $property = $Payload.PSObject.Properties[$Name]
+    if ($null -eq $property) {
+        return [pscustomobject]@{ Exists = $false; Value = $null }
+    }
+    if (-not [string]::Equals($property.Name, $Name, [StringComparison]::Ordinal)) {
+        throw "Malformed $Name property name."
+    }
+    return [pscustomobject]@{ Exists = $true; Value = $property.Value }
+}
+
+function Resolve-KlipAroundCompressionOffers {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        $Payload,
+
+        [Parameter()]
+        [switch]$NoCompression
+    )
+
+    $field = Get-KlipAroundPayloadProperty -Payload $Payload -Name CompressionOffers
+    if (-not $field.Exists) {
+        return $null
+    }
+
+    if ($field.Value -is [string] -or $field.Value -isnot [System.Collections.IList] -or
+        $field.Value -is [System.Collections.IDictionary] -or
+        $field.Value.Count -lt 1 -or $field.Value.Count -gt 16) {
+        throw 'Malformed CompressionOffers field.'
+    }
+
+    $seenOffers = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($offer in $field.Value) {
+        if ($offer -isnot [string] -or [string]::IsNullOrWhiteSpace($offer) -or
+            $offer -cne $offer.ToLowerInvariant() -or -not $seenOffers.Add($offer)) {
+            throw 'Malformed CompressionOffers field.'
+        }
+    }
+
+    if ($NoCompression) {
+        return $null
+    }
+    if ($seenOffers.Contains('zstd')) {
+        return 'zstd'
+    }
+    return $null
+}
+
+function Resolve-KlipAroundCompressionSelection {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        $Payload,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$OfferedFormats
+    )
+
+    $field = Get-KlipAroundPayloadProperty -Payload $Payload -Name Compression
+    if (-not $field.Exists) {
+        return $null
+    }
+    if ($field.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($field.Value)) {
+        throw 'Malformed Compression selection.'
+    }
+    if ($field.Value -cne 'zstd') {
+        throw "HELLO_ACK selected unsupported compression '$($field.Value)'."
+    }
+    if ($field.Value -cnotin $OfferedFormats) {
+        throw "HELLO_ACK selected compression '$($field.Value)' that was not offered."
+    }
+    return $field.Value
+}
+
 function New-KlipAroundAuthNonce {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Generates an in-memory nonce value.') ]
@@ -759,16 +857,25 @@ function New-KlipAroundDataBlock {
 
         [Parameter()]
         [ValidateSet('CRC32C', 'SHA256')]
-        [string]$ChecksumAlgorithm = 'CRC32C'
+        [string]$ChecksumAlgorithm = 'CRC32C',
+
+        [Parameter()]
+        [switch]$UseCompression
     )
 
-    return @{
+    $block = @{
         Seq               = $Sequence
         Length            = $Bytes.Length
         ChecksumAlgorithm = $ChecksumAlgorithm
         Checksum          = Get-KlipAroundBlockChecksumHexForByteArray -Bytes $Bytes -Algorithm $ChecksumAlgorithm
         Data              = [Convert]::ToBase64String($Bytes)
     }
+    if ($UseCompression) {
+        $compressedBytes = Compress-KlipAroundZstandardBytes -Bytes $Bytes
+        return Select-KlipAroundEncodedDataBlock -RawBlock $block -CompressedBytes $compressedBytes
+    }
+
+    return $block
 }
 
 function Expand-KlipAroundDataBlock {
@@ -783,8 +890,45 @@ function Expand-KlipAroundDataBlock {
 
         [Parameter()]
         [ValidateRange(0, 1048576)]
-        [int]$MaximumLength = $script:KlipAroundMaxBlockBytes
+        [int]$MaximumLength = $script:KlipAroundMaxBlockBytes,
+
+        [Parameter()]
+        [ValidateSet('zstd')]
+        [string]$NegotiatedEncoding
     )
+
+    $encodingProperty = $null
+    $hasEncoding = $false
+    if ($Block -is [System.Collections.IDictionary]) {
+        foreach ($key in $Block.Keys) {
+            if ([string]::Equals([string]$key, 'Encoding', [StringComparison]::OrdinalIgnoreCase)) {
+                if (-not [string]::Equals([string]$key, 'Encoding', [StringComparison]::Ordinal)) {
+                    throw "Block $($Block.Seq) has a malformed encoding property."
+                }
+                $hasEncoding = $true
+                $encodingProperty = $Block[$key]
+                break
+            }
+        }
+    }
+    else {
+        foreach ($property in $Block.PSObject.Properties) {
+            if ([string]::Equals($property.Name, 'Encoding', [StringComparison]::OrdinalIgnoreCase)) {
+                if (-not [string]::Equals($property.Name, 'Encoding', [StringComparison]::Ordinal)) {
+                    throw "Block $($Block.Seq) has a malformed encoding property."
+                }
+                $hasEncoding = $true
+                $encodingProperty = $property.Value
+                break
+            }
+        }
+    }
+    if ($hasEncoding -and -not $PSBoundParameters.ContainsKey('NegotiatedEncoding')) {
+        throw "Block $($Block.Seq) has an unnegotiated encoding."
+    }
+    if ($hasEncoding -and $encodingProperty -cne $NegotiatedEncoding) {
+        throw "Block $($Block.Seq) uses unsupported encoding '$encodingProperty'."
+    }
 
     $declaredLength = 0
     if (-not [int]::TryParse([string]$Block.Length, [ref]$declaredLength) -or $declaredLength -lt 0) {
@@ -801,15 +945,74 @@ function Expand-KlipAroundDataBlock {
     }
 
     $bytes = [Convert]::FromBase64String($base64Data)
-    if ($bytes.Length -ne $declaredLength) {
+    if ($hasEncoding) {
+        $compressedLength = 0
+        $compressedLengthValue = $null
+        if ($Block -is [System.Collections.IDictionary]) {
+            foreach ($key in $Block.Keys) {
+                if ([string]::Equals([string]$key, 'CompressedLength', [StringComparison]::OrdinalIgnoreCase)) {
+                    if (-not [string]::Equals([string]$key, 'CompressedLength', [StringComparison]::Ordinal)) {
+                        throw "Block $($Block.Seq) has a malformed compressed length property."
+                    }
+                    $compressedLengthValue = $Block[$key]
+                    break
+                }
+            }
+        }
+        else {
+            $compressedLengthProperty = $Block.PSObject.Properties['CompressedLength']
+            if ($null -ne $compressedLengthProperty) {
+                $compressedLengthValue = $compressedLengthProperty.Value
+            }
+        }
+        if (-not [int]::TryParse([string]$compressedLengthValue, [ref]$compressedLength) -or
+            $compressedLength -le 0 -or $compressedLength -gt $MaximumLength -or
+            $compressedLength -ne $bytes.Length) {
+            throw "Block $($Block.Seq) has an invalid compressed byte length."
+        }
+        $bytes = Expand-KlipAroundZstandardBytes -CompressedBytes $bytes -ExpectedLength $declaredLength
+    }
+    elseif ($bytes.Length -ne $declaredLength) {
         throw "Block $($Block.Seq) byte length mismatch."
     }
 
-    $algorithm = 'CRC32C'
-    if ($Block.PSObject.Properties.Name -contains 'ChecksumAlgorithm' -and -not [string]::IsNullOrWhiteSpace([string]$Block.ChecksumAlgorithm)) {
-        $algorithm = [string]$Block.ChecksumAlgorithm
+    $checksumAlgorithmValue = $null
+    $hasSha256 = $false
+    $sha256Value = $null
+    if ($Block -is [System.Collections.IDictionary]) {
+        foreach ($key in $Block.Keys) {
+            if ([string]::Equals([string]$key, 'ChecksumAlgorithm', [StringComparison]::OrdinalIgnoreCase)) {
+                if (-not [string]::Equals([string]$key, 'ChecksumAlgorithm', [StringComparison]::Ordinal)) {
+                    throw "Block $($Block.Seq) has a malformed checksum algorithm property."
+                }
+                $checksumAlgorithmValue = $Block[$key]
+            }
+            elseif ([string]::Equals([string]$key, 'Sha256', [StringComparison]::OrdinalIgnoreCase)) {
+                if (-not [string]::Equals([string]$key, 'Sha256', [StringComparison]::Ordinal)) {
+                    throw "Block $($Block.Seq) has a malformed SHA256 property."
+                }
+                $hasSha256 = $true
+                $sha256Value = $Block[$key]
+            }
+        }
     }
-    elseif ($Block.PSObject.Properties.Name -contains 'Sha256') {
+    else {
+        $checksumAlgorithmProperty = $Block.PSObject.Properties['ChecksumAlgorithm']
+        if ($null -ne $checksumAlgorithmProperty) {
+            $checksumAlgorithmValue = $checksumAlgorithmProperty.Value
+        }
+        $sha256Property = $Block.PSObject.Properties['Sha256']
+        if ($null -ne $sha256Property) {
+            $hasSha256 = $true
+            $sha256Value = $sha256Property.Value
+        }
+    }
+
+    $algorithm = 'CRC32C'
+    if (-not [string]::IsNullOrWhiteSpace([string]$checksumAlgorithmValue)) {
+        $algorithm = [string]$checksumAlgorithmValue
+    }
+    elseif ($hasSha256) {
         $algorithm = 'SHA256'
     }
 
@@ -817,8 +1020,8 @@ function Expand-KlipAroundDataBlock {
         throw "Block $($Block.Seq) checksum algorithm mismatch. Expected $ExpectedChecksumAlgorithm, got $algorithm."
     }
 
-    $expected = if ($algorithm -eq 'SHA256' -and ($Block.PSObject.Properties.Name -contains 'Sha256')) {
-        [string]$Block.Sha256
+    $expected = if ($algorithm -eq 'SHA256' -and $hasSha256) {
+        [string]$sha256Value
     }
     else {
         [string]$Block.Checksum

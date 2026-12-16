@@ -11,12 +11,15 @@ Describe 'KlipAround release package' {
         $package | Should -Not -BeNullOrEmpty
         $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
         try {
-            $required = @('KlipAround.psd1', 'KlipAround.psm1', 'README.md', 'RELEASE-NOTES.md', 'LICENSE', 'en-US/about_KlipAround.help.txt')
+            $required = @('KlipAround.psd1', 'KlipAround.psm1', 'README.md', 'RELEASE-NOTES.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
             foreach ($directory in @('Private', 'Public', 'Tests')) {
                 $required += @(Get-ChildItem -LiteralPath (Join-Path $script:projectRoot $directory) -Filter '*.ps1' -File | ForEach-Object {
                     "$directory/$($_.Name)"
                 })
             }
+            $required += @(Get-ChildItem -LiteralPath (Join-Path $script:projectRoot 'lib') -Filter '*.dll' -File -Recurse | ForEach-Object {
+                $_.FullName.Substring($script:projectRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar).Replace([IO.Path]::DirectorySeparatorChar, '/').Replace([IO.Path]::AltDirectorySeparatorChar, '/')
+            })
             foreach ($name in $required) {
                 $entry = $archive.GetEntry($name)
                 $entry | Should -Not -BeNullOrEmpty

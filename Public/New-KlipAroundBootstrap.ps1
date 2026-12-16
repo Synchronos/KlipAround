@@ -65,6 +65,10 @@ function New-KlipAroundBootstrap {
     foreach ($name in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE')) {
         [void]$files.Add([pscustomobject]@{ Path = (Join-Path $moduleRoot $name); Entry = $name })
     }
+    [void]$files.Add([pscustomobject]@{
+        Path = (Join-Path $moduleRoot 'THIRD-PARTY-NOTICES.md')
+        Entry = 'THIRD-PARTY-NOTICES.md'
+    })
     foreach ($directory in @('Private', 'Public')) {
         $directoryPath = Join-Path $moduleRoot $directory
         $scripts = @(Get-ChildItem -LiteralPath $directoryPath -Filter '*.ps1' -File -ErrorAction Stop | Sort-Object Name)
@@ -74,6 +78,19 @@ function New-KlipAroundBootstrap {
         foreach ($script in $scripts) {
             [void]$files.Add([pscustomobject]@{ Path = $script.FullName; Entry = "$directory/$($script.Name)" })
         }
+    }
+    $runtimeAssets = Join-Path $moduleRoot 'lib'
+    if (-not (Test-Path -LiteralPath $runtimeAssets -PathType Container)) {
+        throw "Runtime dependency assets '$runtimeAssets' were not found."
+    }
+    $runtimeDlls = @(Get-ChildItem -LiteralPath $runtimeAssets -Filter '*.dll' -File -Recurse -ErrorAction Stop)
+    if ($runtimeDlls.Count -eq 0) {
+        throw "No runtime dependency assemblies were found under '$runtimeAssets'."
+    }
+    foreach ($runtimeDll in $runtimeDlls) {
+        $relativePath = $runtimeDll.FullName.Substring($runtimeAssets.Length).TrimStart([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+        $entryPath = 'lib/' + $relativePath.Replace([IO.Path]::DirectorySeparatorChar, '/').Replace([IO.Path]::AltDirectorySeparatorChar, '/')
+        [void]$files.Add([pscustomobject]@{ Path = $runtimeDll.FullName; Entry = $entryPath })
     }
     [void]$files.Add([pscustomobject]@{
         Path = (Join-Path (Join-Path $moduleRoot 'en-US') 'about_KlipAround.help.txt')
@@ -206,7 +223,7 @@ try {
         $archive = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Read)
         try {
             foreach ($entry in $archive.Entries) {
-                if ($entry.FullName -notmatch '^(KlipAround\.psd1|KlipAround\.psm1|LICENSE|(?:Private|Public)/[^/\\]+\.ps1|en-US/about_KlipAround\.help\.txt)$') {
+                if ($entry.FullName -notmatch '^(KlipAround\.psd1|KlipAround\.psm1|LICENSE|THIRD-PARTY-NOTICES\.md|(?:Private|Public)/[^/\\]+\.ps1|lib/(?:net462|netcoreapp3\.1|net[5-9]\.0)/[A-Za-z0-9._-]+\.dll|en-US/about_KlipAround\.help\.txt)$') {
                     throw "Unexpected file in KlipAround payload: '$($entry.FullName)'."
                 }
                 $parts = $entry.FullName.Split('/')

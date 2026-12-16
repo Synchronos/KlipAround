@@ -239,6 +239,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-SessionId`: optional session identifier
 - `-AuthKey`: optional shared key for authenticated messages; both sides must
   use the same key
+- `-NoCompression`: disable compression negotiation and send raw blocks. This
+  capability is provisional on the compression development branch and is not
+  approved for a production release.
 - `-PassThru`: return a transfer summary
 
 ### Receive-KlipAround
@@ -249,6 +252,9 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-SessionId`: optional session identifier
 - `-AuthKey`: optional shared key; when set, the receiver requires authenticated
   messages and rejects unauthenticated senders
+- `-NoCompression`: do not select compression, even if the sender offers it.
+  This capability is provisional on the compression development branch and is
+  not approved for a production release.
 - `-PassThru`: return the received files
 
 Authentication is optional and does not encrypt file contents. With matching
@@ -278,7 +284,11 @@ Get-Help Test-KlipAroundPerformance -Full
 
 Use `Test-KlipAroundPerformance` to compare block and window sizes on the
 current clipboard connection. It returns a recommendation based on the results.
-The benchmark replaces clipboard contents.
+The benchmark replaces clipboard contents. Use `-NoCompression` to force raw
+blocks at both endpoints. Results, summaries, and CSV rows report the requested
+mode as `RawOnly` or `Opportunistic`; the latter does not mean compression was
+actually used. Each benchmark generates new random input, so separate runs do
+not compare identical bytes.
 
 ```powershell
 Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5 -OutputCsvPath C:\Temp\kliparound-benchmark.csv

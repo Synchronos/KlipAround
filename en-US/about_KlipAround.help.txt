@@ -50,7 +50,10 @@ EXAMPLES
 
         PS> Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5
 
-        The benchmark replaces clipboard contents.
+        The benchmark replaces clipboard contents. Use -NoCompression to
+        request raw blocks at both endpoints. RequestedCompression reports
+        RawOnly or Opportunistic, not whether compression was actually used.
+        Separate benchmark runs generate different random input.
 
     Example 6: Create and run an offline installer
 
@@ -64,6 +67,9 @@ EXAMPLES
 
 NOTES
     * Use the same -AuthKey on both ends or omit it on both; mixed use is rejected.
+    * The compression branch has provisional Zstandard negotiation. Use
+      -NoCompression on either endpoint to force raw blocks. Compression is not
+      approved for a production release until the remaining production gates pass.
     * Sender and receiver must run concurrently in clipboard-connected sessions.
     * The transport probe replaces clipboard contents only with -NoRestoreClipboard.
     * Progress bars are shown for overall transfer and per-file block progress.

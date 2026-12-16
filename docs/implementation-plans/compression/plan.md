@@ -2,12 +2,15 @@
 
 ## Purpose
 
-**Status:** Remaining T017 and T019 evaluation is deferred to pre-deployment;
-implementation remains blocked. ADR 0018's GZip proposal is rejected.
+**Status:** Remaining T017 and T019 evaluation is deferred to pre-deployment.
+Development on the compression branch is authorized; production approval
+remains open. ADR 0018's GZip proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) approves
-Zstandard for further testing only, not for implementation or a wire format.
-An explicit production decision and approval of the revised design and plan
-are required before implementation resumes.
+Zstandard for evaluation, not for a production wire format.
+[ADR 0022](../../decisions/0022-develop-zstandard-on-feature-branch.md)
+permits branch implementation before its production gate. An explicit
+production decision and design/plan approval remain required before merge
+to main or deployment.
 
 Evaluate Zstandard as a candidate for negotiated, independent compressed
 blocks with raw fallback. A future design may add `-NoCompression` to the
@@ -16,8 +19,8 @@ authentication, and supported platforms. No replacement design is approved.
 
 ## Scope
 
-**In scope:** Candidate feasibility, dependency and packaging evaluation, and
-an implementation decision. If subsequently approved: negotiation,
+**In scope:** Candidate feasibility, dependency and packaging evaluation, a
+production decision, and provisional branch implementation: negotiation,
 per-block codec and transfer integration, overrides on all three public
 commands, tests, benchmark comparisons, and related docs. Likely implementation
 files are `Private/KlipAroundProtocol.ps1`, the sender, receiver, and benchmark
@@ -36,8 +39,8 @@ and the GZip-specific [protocol proposal](../../protocol-v2.md#proposed-optional
 are historical; follow [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md),
 [architecture](../../architecture.md), and
 [contributor guidance](../../../CONTRIBUTING.md). This
-[pilot-format plan](../README.md) records current scope and gates; its
-future implementation tasks are not authorization to proceed.
+[pilot-format plan](../README.md) records current scope and gates. ADR 0022
+authorizes branch development, not production release.
 
 ## Requirements
 
@@ -58,11 +61,11 @@ future implementation tasks are not authorization to proceed.
 
 ## Change plan
 
-Phase 1 evaluation may proceed under ADR 0021. Phases 2–5 are proposed and
-blocked until the Phase 1 gates and explicit production approval in T019.
-These tasks preserve the intended behavior, but the approved algorithm,
-dependency, wire representation, and any implementation details must be
-resolved before they become actionable.
+Phase 1 evaluation proceeded under ADR 0021. ADR 0022 permits provisional
+Phases 2–5 development on the compression branch while the remaining
+evaluation is deferred. This does not approve a production dependency or
+wire representation; T019 and the deferred checks remain gates for merge
+to main and deployment.
 
 ### Phase 1: Feasibility and baseline
 
@@ -72,8 +75,8 @@ endpoint, then return for a production decision.
 **Status:** Raw interoperability and simulated candidate comparisons have
 been exercised on the runtime matrix. The operator accepted the documented
 evaluation limitations and deferred further T017 and T019 evaluation to
-pre-deployment. The tasks remain open, and implementation remains blocked
-by ADR 0021 and the production approval gate.
+pre-deployment. The tasks remain open; ADR 0022 permits branch development
+without treating those tasks or the production approval gate as complete.
 
 **Dependencies:** None.
 
@@ -127,7 +130,8 @@ remaining uncertainty are understood and accepted. Keep `ZstdSharp.Port`
 for accepting newer versions. The accepted limitations are not evidence
 that every collision or interleaving is safe. T017 remains open for the
 remaining distribution evaluation, and T019 still requires an explicit
-production design and approval.
+production design and approval. ADR 0022 later permitted non-production
+branch implementation without changing that approval requirement.
 
 **Operator decision (2026-12-11):** Accept the current T017 evaluation
 limitations and defer further evaluation to pre-deployment. This includes
@@ -159,20 +163,17 @@ post-implementation legacy tests in T009 and T015.
 T016–T018 and T020, present the evidence and gaps for an
 explicit decision on production algorithm, dependency, loading and offline
 distribution, wire format, compatibility and the revised plan. Update the
-protocol/architecture design and obtain approval before implementation; do
-not infer approval from successful tests.
+protocol/architecture design and obtain production approval before merge
+to main or deployment; do not infer approval from successful tests.
 
 **Operator decision (2026-12-11):** Accept the current T019 evaluation
 limitations and defer further evaluation to pre-deployment as well. This
 does not select a production algorithm or approve a dependency, wire design,
-revised plan, or implementation. T019 remains unchecked. ADR 0021 requires
-specified evidence and design approval before implementation; deferral to
-pre-deployment does not change that requirement. Resolve this sequencing
-conflict before starting implementation, either by satisfying the existing
-gate or by obtaining an explicitly approved superseding decision and revised
-plan. Deferred evidence must not be reported as passing.
+or revised plan for production. T019 remains unchecked. ADR 0022 permits
+implementation on the non-production branch before this gate. Deferred
+evidence must not be reported as passing.
 
-- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Present the candidate evidence and proposed design, record the explicit production decision and approval of the revised plan and protocol design; otherwise keep this task unchecked and implementation blocked.
+- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Present the candidate evidence and proposed design, record the explicit production decision and approval of the revised plan and protocol design; otherwise keep this task unchecked and block merge to main and deployment.
 
 **Preliminary decision brief (2026-12-11; not approved):**
 
@@ -208,8 +209,8 @@ plan. Deferred evidence must not be reported as passing.
   asset selection, without silently narrowing support.
 
 T017 and T019 remain open with further evaluation deferred as recorded above.
-This brief is preparation, not the T019 decision, and neither dependency
-shipping nor implementation is authorized.
+This brief is preparation, not the T019 decision, and dependency shipping
+is not authorized. Branch implementation is permitted by ADR 0022.
 
 **PowerShell 7 runtime compatibility assessment (2026-12-11):** Microsoft's
 [support lifecycle table](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle)
@@ -268,7 +269,8 @@ rather than presenting upstream support as current.
 limits and deployment options on all supported environments, subject to the
 operator's explicit T016 exception above and the T017/T019 deferrals. Those
 deferrals do not establish passing evidence or override ADR 0021's
-pre-implementation gate. The T016 exception does not establish an internal
+production gate, whose development timing ADR 0022 changes. The T016
+exception does not establish an internal
 resource bound or change REQ-005 for production. T002 records
 source and package identity, and T020 records all four simulated
 prototype/legacy pairings on the supported matrix.
@@ -281,10 +283,10 @@ passing.
 
 **Goal:** Encode and decode independently validated raw or approved compressed blocks.
 
-**Status:** Blocked pending T019.
+**Status:** Branch development authorized; production approval remains open.
 
-**Dependencies:** T016–T020 establish and approve the approach before
-T003/T004/T021; T003 precedes T004, and T005 verifies the implementation.
+**Dependencies:** T003 precedes T004, and T005 verifies the implementation.
+T017 and T019 remain open before merge or deployment.
 
 **2.1 — Block representation and bounded decoding** (REQ-002, REQ-003,
 REQ-004, REQ-005, REQ-009, REQ-013). Extend
@@ -298,46 +300,150 @@ output length, block size, and original-byte checksum. Include safe cleanup.
 Establish and document a finite input bound compatible with the sender's actual
 selection rule and verify maximum-block cases.
 
-- [ ] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size comparison, empty/single-byte/max blocks, both checksums, and mixed data.
-- [ ] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the approved negotiated encoding and strict bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016 and approved by T019.
+- [x] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size comparison, empty/single-byte/max blocks, both checksums, and mixed data.
+- [x] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the provisional Zstandard block representation and bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016. Production approval remains gated by T019.
 - [ ] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add malformed, truncated, corrupt frame, trailing/concatenated frame, oversized input/output and internal-resource, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; prove invalid bytes cannot be accepted.
 
-**2.2 — Approved dependency distribution** (REQ-013, REQ-014). Only if T019
-approves a dependency, implement its approved packaging and loading strategy
-for supported online and offline installation paths, and test conflicts and
-failures on each runtime. Preserve existing packaging and installer behavior.
+**2.2 — Dependency distribution** (REQ-013, REQ-014). Develop a proposed
+packaging and loading strategy for supported online and offline installation
+paths, and test conflicts and failures on each runtime before merge or
+deployment. T019 must approve the dependency before shipping. Preserve
+existing packaging and installer behavior.
 If a later approved design does not use a dependency, revise this item and
 retain its ID and rationale rather than silently marking it complete.
 
-- [ ] T021 [REQ-013, REQ-014] [Plan:2.2] Implement and test the explicitly approved dependency packaging, offline distribution, and assembly-loading strategy without committing generated packages or temporary outputs.
+- [x] T021 [REQ-013, REQ-014] [Plan:2.2] Implement and test the provisional dependency packaging, offline distribution, and assembly-loading strategy without committing generated packages or temporary outputs. Production approval remains gated by T019.
+
+**Branch implementation started (2026-12-11):** A private selector maps
+explicit runtime versions to the candidate package's framework assets.
+It does not detect the host, load or distribute assemblies, or establish
+runtime compatibility. The focused selector tests passed 14 cases with no
+failures or skips in each of Windows PowerShell 5.1 and PowerShell 7; 153
+other tests were filtered out in each run. Packaging tests passed 2 cases
+and PowerShell 7 error-severity analysis reported no errors. Unfiltered
+module runs on Windows reported 157 passed and 10 skipped in PowerShell 7,
+and 156 passed and 11 skipped in Windows PowerShell 5.1; both had zero
+failures and exited 0. Skipped cases are not passing evidence. The new
+selector was not run on Linux. T021 remains open.
+
+**Branch continuation (2026-12-12):** The selector now reads the host runtime
+description, including the .NET Framework product version rather than its
+CLR version. A separate helper compares UTF-8 sizes of complete block JSON
+objects, including encoded data and metadata, and keeps raw on ties. Both
+are private, currently unconnected to transfers, and do not load a codec.
+The comparator counts block JSON bytes; one test confirmed the same byte
+difference in an otherwise unchanged actual envelope. It is not yet integrated
+with real codec data or authenticated transfer handling. Focused helper tests
+passed 27 cases with no failures or skips on Windows PowerShell 5.1, Windows
+PowerShell 7, and Ubuntu PowerShell 7; 153 cases were filtered in each run.
+PowerShell 7 error-severity analysis reported no errors, and package tests
+passed 2 cases. An unfiltered Windows PowerShell 7 run had 170 passed and
+10 skipped; Windows PowerShell 5.1 had 169 passed and 11 skipped. Both
+exited 0 with no failures. The concurrent unfiltered Ubuntu run exited 1
+with 168 passed, 1 failed, and 11 skipped: the simulated legacy receiver
+did not initialize within 10 seconds. Concurrent resource contention is
+possible but unconfirmed. An isolated retry of the full parameterized
+boundary-transfer group exited 0 with 23 passed and 1 skipped, including
+the previously failing case; 156 other cases were filtered. A subsequent
+unfiltered Ubuntu run alone exited 0 with 169 passed, 0 failed, and
+11 skipped. The retries do not erase the original failure or establish its
+cause. Skips are not passing evidence. These checks do not complete T003
+or T021.
+
+Separate session-only probes called the library's pointer-based APIs through
+PowerShell reflection and decoded an empty synthetic frame using a fixed
+262144-byte zeroed static workspace on Windows PowerShell 5.1 and Windows
+PowerShell 7; the library estimated 95968 bytes for the context in each.
+These exploratory results do not prove complete allocation or stack bounds,
+decoder correctness, or other-runtime behavior. No static-context decoder
+has been added to the module.
+
+**Block validation continuation:** Raw block decoding now rejects an explicit
+encoding field when no codec has been negotiated, including dictionary and
+object inputs. The focused envelope/block group passed 40 tests on each of
+Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu PowerShell 7, with
+143 tests filtered out on each. This is partial regression evidence only:
+compressed decoding, negotiation, and the remaining T003–T005 cases are not
+implemented. An unfiltered Windows PowerShell 7 suite passed 173 tests with
+10 skipped and no failures. Skipped cases are not passing evidence.
+
+**Representation continuation (2026-12-15):** A private helper creates a
+provisional encoded block from a raw block and supplied compressed bytes,
+preserving the original checksum and choosing raw unless the complete encoded
+block is smaller. It is not connected to a compressor or transfer path.
+Focused selection tests using synthetic, non-Zstandard candidate bytes passed
+11 cases on each of Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
+PowerShell 7; 179 cases were filtered out on each. These tests cover empty,
+single-byte, and maximum-size original blocks, both checksum algorithms,
+metadata overhead, ties, and empty candidate rejection. They do not establish
+codec correctness, mixed-block decoding, or complete T003. An unfiltered
+Windows PowerShell 7 suite passed 180 tests with 10 skipped and no failures;
+package tests passed 2 cases, and error-severity analysis reported no errors.
+Skipped cases are not passing evidence.
+
+**Codec continuation:** The private helper now calls the bundled Zstandard
+codec and compares complete serialized block sizes. The decoder validates
+frame headers and size limits, rejects trailing or concatenated frames, and
+verifies the original-byte checksum. Focused codec, frame, selection, and
+block tests passed 74 cases with no failures or skips on Windows PowerShell
+5.1, Windows PowerShell 7, and Ubuntu PowerShell 7; 139 tests were filtered
+out in each run. These include actual empty, single-byte, maximum-size,
+CRC32C/SHA256, raw-fallback, and mixed raw/compressed block cases. Full module
+tests passed on Windows PowerShell 7 (203 passed, 10 skipped), Windows
+PowerShell 5.1 (202 passed, 11 skipped), and Ubuntu PowerShell 7 (202 passed,
+11 skipped), all with zero failures. Package tests passed 2/2; offline
+bootstrap/codec round-trip tests passed 7/7 on all three runtimes; PowerShell 7
+errors-only analysis found no errors. Native clipboard tests were disabled.
+The test cases satisfy T003; they are codec/unit coverage, not negotiated
+transfer or legacy-pair evidence. T004/T005 remain open: wire negotiation and
+transfer integration are not implemented, and T016's decoder-internal
+resource proof is still unresolved. T021 and the T017/T019 production gates
+also remain open.
 
 **Acceptance criteria:** Focused codec tests pass with their runtimes and
-outcomes recorded, approved dependency packaging and loading work on the
+outcomes recorded, provisional dependency packaging and loading work on the
 supported matrix, the raw default remains compatible, and malformed or
-unnegotiated input is rejected within bounds.
+unnegotiated input is rejected within bounds. Production approval remains
+gated by T017/T019.
 
 ### Phase 3: Session negotiation and transfer (P1)
 
 **Goal:** Negotiate once and preserve integrity, retries, and legacy behavior.
 
-**Status:** Blocked pending T019 and Phase 2.
+**Status:** Provisional integration and focused simulated tests are complete.
+T005's decoder-internal resource proof and the production gates remain open.
 
-**Dependencies:** T019 before implementation; T004 and T021 before codec integration;
+**Dependencies:** T004 and T021 before codec integration;
 T002 before legacy-pair tests; T006 before T007; T007 and T004 before T008;
 T008 before T009.
 
 **3.1 — Handshake and override** (REQ-001, REQ-006, REQ-008, REQ-009).
 Add `[switch]$NoCompression` to `Public/Send-KlipAround.ps1` and
-`Public/Receive-KlipAround.ps1`. The sender offers the approved format in
-`HELLO.Payload` unless disabled; the receiver selects it only if offered and
-locally enabled. The wire identifier and field details require T019 approval.
-Guard missing properties under strict mode. An absent selection is raw; reject
-malformed or unoffered selections. Bind the first selection for the entire
-session and reproduce it on every `HELLO_ACK` path, including retries during
-data and FIN grace. Ensure signed messages cover the payload fields.
+`Public/Receive-KlipAround.ps1`. The sender offers the provisional format in
+`HELLO.Payload` unless disabled; The receiver selects it only if offered and
+locally enabled. The branch-only provisional contract from
+[ADR 0023](../../decisions/0023-provisional-zstandard-wire-contract.md) uses
+`CompressionOffers: ["zstd"]` in `HELLO` and `Compression: "zstd"` in
+`HELLO_ACK`; an absent selection means raw. T019 production design approval
+remains required before merge or deployment. Guard missing properties under
+strict mode. Reject malformed or unoffered selections. Bind the first
+selection for the entire session and reproduce it on every `HELLO_ACK` path,
+including retries during data and FIN grace. Ensure signed messages cover the
+payload fields.
 
-- [ ] T006 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Add sender/receiver negotiation, `-NoCompression` separately on each endpoint, legacy-field-absence, invalid selection, retry consistency, and authenticated handshake cases in `Tests/KlipAround.Tests.ps1`.
-- [ ] T007 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Implement offer and selection handling in `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`, including all repeated `HELLO_ACK` paths.
+- [x] T006 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Add tests for the provisional `CompressionOffers`/`Compression` contract, `-NoCompression` separately on each endpoint, legacy-field absence, malformed/unoffered selection, retry consistency, and authenticated handshakes in `Tests/KlipAround.Tests.ps1`.
+- [x] T007 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Implement provisional offer and selection handling in `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`, including all repeated `HELLO_ACK` paths; keep T019 as a production gate.
+
+**Negotiation continuation:** Added the ADR 0023 branch-only wire contract,
+`-NoCompression` on both commands, strict offer/selection parsing, and
+selection stability checks for repeated HELLOs. Focused negotiation tests
+passed 19 cases with no failures or skips on Windows PowerShell 5.1, Windows
+PowerShell 7, and Ubuntu PowerShell 7. The full module suite passed on all
+three runtimes (Windows PowerShell 7: 222 passed, 10 skipped; Windows
+PowerShell 5.1 and Ubuntu PowerShell 7: 221 passed, 11 skipped). The tests
+cover authenticated HELLO/HELLO_ACK signatures and repeated acknowledgments.
+They do not yet test compressed DATA_BURST transfer or released-peer
+interoperability. T017/T019 remain production gates.
 
 **3.2 — Sender/receiver integration** (REQ-002, REQ-003, REQ-004, REQ-005,
 REQ-008, REQ-009). Pass selected mode to the codec. Cache the chosen block
@@ -347,8 +453,49 @@ recovery while ensuring failure is observable and never counted as successful
 raw decoding. Preserve whole-file SHA-256 verification over original bytes,
 safe staging, explicit overwrite policy, and partial-file cleanup.
 
-- [ ] T008 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Wire `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated messages, and original-byte hashing.
-- [ ] T009 [REQ-001, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Extend `Tests/KlipAround.Tests.ps1` with negotiated mixed-block transfers, SREJ/lost ACK, authenticated transfer and tampering, malformed-block recovery, empty and boundary files, SHA-256 verification, overwrite policy and destination preservation, partial-file cleanup, and both new/1.0.4 peer directions.
+- [x] T008 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Wire `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated messages, and original-byte hashing.
+- [x] T009 [REQ-001, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Extend `Tests/KlipAround.Tests.ps1` with negotiated mixed-block transfers, SREJ/lost ACK, authenticated transfer and tampering, malformed-block recovery, empty and boundary files, SHA-256 verification, overwrite policy and destination preservation, partial-file cleanup, and both new/1.0.4 peer directions.
+
+**Transfer continuation:** Negotiated blocks are encoded and decoded in the
+transfer path, and retries retain their cached representation. A maximum-size
+incompressible candidate can exceed the raw block limit; it is now allowed
+within the compressor's destination buffer so the serialized-size comparison
+can select raw. Focused simulated cases exercise mixed blocks, a malformed
+frame and SREJ, authenticated ACK loss and tampering, both endpoint overrides,
+empty and block-boundary files, overwrite and destination preservation, cleanup,
+and matching file hashes. Four verified 1.0.4 peer pairings cover both
+directions with and without authentication. The package hash and loaded module
+paths are checked. These results do not prove native clipboard or RDP behavior,
+nor resolve T005's decoder-internal resource bound.
+
+With Pester 6.2.0, `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, and
+`KLIPAROUND_REQUIRE_LEGACY_PACKAGE=1`, the focused selection below passed 23
+tests on each of Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
+PowerShell 7; each had 0 failures, 0 skips, and 229 filtered tests. The
+selection also includes the benchmark cases described in Phase 4. Windows
+PowerShell 5.1 used the existing Pester installation via a process-local
+module path.
+
+```powershell
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Filter.FullName = @('*incompressible maximum-size*', '*compressed simulated transfer*', '*preserves an existing destination after*', '*refuses an existing destination without Force*', '*Benchmark safety and statistics*')
+$config.Run.Exit = $true
+Invoke-Pester -Configuration $config
+```
+
+Two earlier combined runs and subsequent receiver-only diagnostics failed
+because a new test was accidentally nested inside another test, modifying
+Pester's test collection at runtime. The test was moved to the correct scope
+before the passing runs above. The
+unfiltered Windows PowerShell 7 suite subsequently passed 243 tests with
+0 failures and 10 skips; no tests were filtered. Skips are not passes.
+The unfiltered command used the same setup above without the
+`$config.Filter.FullName` assignment. Native clipboard tests were disabled.
+The Windows PowerShell 7 manifest/import and errors-only PSScriptAnalyzer
+checks passed, as did both package tests. Plan mapping and local link checks
+passed, and `git diff --check` reported no whitespace errors.
 
 **Acceptance criteria:** Record passing negotiation and transfer test results,
 including authenticated cases. Invalid blocks are not accepted or promoted;
@@ -359,9 +506,10 @@ sending compressed blocks to the old peer.
 
 **Goal:** Make raw-only benchmarking selectable and compare matched workloads.
 
-**Status:** Blocked pending T019 and endpoint integration.
+**Status:** Benchmark override and focused tests are complete; matched
+measurements remain pending.
 
-**Dependencies:** T019 and endpoint overrides in T007 precede T010; completed
+**Dependencies:** Endpoint overrides in T007 precede T010; completed
 transfer integration and benchmark propagation precede T012. Use T018's
 prototype measurements for the decision, then select or confirm the final
 compression level using T012 measurements of the implemented feature.
@@ -373,8 +521,27 @@ summary and CSV without mislabeling a raw fallback as observed compression.
 Do not silently change the current random input workload. Verify that comparisons
 use the same bytes, not just the same size or newly generated random files.
 
-- [ ] T010 [REQ-006, REQ-007, REQ-012] [Plan:4.1] Add `-NoCompression` propagation and mode labeling to `Public/Test-KlipAroundPerformance.ps1` for both endpoints and output shapes.
-- [ ] T011 [REQ-007] [Plan:4.1] Extend benchmark tests in `Tests/KlipAround.Tests.ps1` to assert sender/job switch propagation, default behavior, result/summary/CSV labels, and failure handling.
+- [x] T010 [REQ-006, REQ-007, REQ-012] [Plan:4.1] Add `-NoCompression` propagation and mode labeling to `Public/Test-KlipAroundPerformance.ps1` for both endpoints and output shapes.
+- [x] T011 [REQ-007] [Plan:4.1] Extend benchmark tests in `Tests/KlipAround.Tests.ps1` to assert sender/job switch propagation, default behavior, result/summary/CSV labels, and failure handling.
+
+**Benchmark continuation:** `-NoCompression` reaches both endpoints.
+`RequestedCompression` reports `RawOnly` or `Opportunistic` in the overall
+result, per-run rows, summary, recommendation, and CSV; it is a requested mode,
+not evidence that compression occurred. The existing random workload is
+unchanged, and separate benchmark invocations do not use matched bytes.
+Following the combined tests above, an additional receiver-job failure case
+was added. The full Windows PowerShell 7 run includes it. The benchmark group
+alone then passed 8 tests on each of Windows PowerShell 5.1 and Ubuntu
+PowerShell 7, with 0 failures or skips and 245 filtered tests:
+
+```powershell
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Filter.FullName = @('*Benchmark safety and statistics*')
+$config.Run.Exit = $true
+Invoke-Pester -Configuration $config
+```
 
 **4.2 — Representative measurements** (REQ-012, REQ-013). Compare the same
 deterministic text/repetitive, random, and already-compressed bytes in both
@@ -399,7 +566,7 @@ gap.
 
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
-**Status:** Blocked pending T019 and implementation.
+**Status:** Branch development authorized; implemented behavior remains pending.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -1322,10 +1489,9 @@ comparisons remain unverified.
 ## Decisions, deviations, and open items
 
 - The operator accepted the current T017 and T019 evaluation limitations and
-  deferred further evaluation to pre-deployment. Both remain unchecked; the
-  deferral conflicts with ADR 0021's evidence-before-implementation sequence.
-  Resolve the sequence through the existing gate or an explicitly approved
-  superseding decision and revised plan before implementation. At the deferred
+  deferred further evaluation to pre-deployment. Both remain unchecked;
+  ADR 0022 permits non-production branch work ahead of ADR 0021's original
+  implementation sequence, without changing its production gate. At the deferred
   checkpoint, verify the unresolved runtime, dependency, packaging, loading,
   installation, resource-bound and design evidence rather than treating it as
   already passed.
@@ -1334,13 +1500,36 @@ comparisons remain unverified.
   approves Zstandard for further testing only. The original GZip task T001
   and no-new-dependency requirement REQ-010 are withdrawn.
 - T019 must obtain explicit approval of the production design and this revised
-  plan before implementation. Decide whether and how to ship a dependency;
+  plan before merge to main or deployment. Decide whether and how to ship a dependency;
   address packaging, offline installation, security, maintenance, and the
   documented, accepted loading limitations in that design.
 - The operator accepted T016's unproved initialization and generated-stack
   bounds for the feasibility evaluation. T019 must address this residual
   risk and REQ-005 for production; the acceptance is not evidence that a
   complete internal or process-memory bound has been proven.
+- **Managed codec API change (2026-12-15):** The module now calls
+  `ZstdSharp.Compressor` and `ZstdSharp.Decompressor` through their managed
+  byte-array APIs instead of invoking `ZstdSharp.Unsafe.Methods` and marshalling
+  unmanaged buffers. Input/output, declared content-size, and window limits
+  remain. Because the managed decoder accepts concatenated frames, frame block
+  headers are parsed to identify the end of one frame and reject trailing data.
+  The caller-owned static decoder workspace was removed; allocations internal
+  to the managed decoder are not bounded here. T016's accepted limitation and
+  the REQ-005/T005/T019 production gates remain open.
+- **Managed codec validation (2026-12-15):** The focused Zstandard tests passed
+  47/47 on Windows PowerShell 7.7.1, Windows PowerShell 5.1, and Ubuntu
+  PowerShell 7.7.0. The module suite excluding the existing `Slow`-tagged
+  transfer matrix passed on Windows PowerShell 7 (200 passed, 9 skipped,
+  26 not run), Windows PowerShell 5.1 (199 passed, 10 skipped, 26 not run),
+  and Ubuntu PowerShell 7.7.0 (199 passed, 10 skipped, 26 not run).
+  PowerShell 5.1 used the already-installed Pester 6.2.0 through a
+  process-local module-path addition. Errors-only analysis found no errors,
+  and package tests passed 2/2. The earlier unfiltered Windows PowerShell 7
+  run was interrupted after five minutes, with unknown outcome. On rerun at
+  the operator's request, the unfiltered suite passed (225 passed, 0 failed,
+  10 skipped, 0 not run) in 373.34 seconds, including the existing slow
+  transfer matrix. Native clipboard opt-in was disabled. The full unfiltered
+  suite has not been run on the other supported runtimes.
 - Specify a supported dependency-loading strategy with explicit failure
   behavior. The operator accepted the known loading limitations; the
   PowerShell 5.1 prototype crash was isolated to the full
