@@ -615,7 +615,9 @@ gap.
 
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
-**Status:** Branch development authorized; implemented behavior remains pending.
+**Status:** T013 public help and README updates are complete for the
+provisional branch behavior. T014 reconciliation and T015 release-quality
+validation remain open.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -631,8 +633,36 @@ benchmark mode. Preserve rejected ADR 0018 and the scope of ADR 0021; record
 the production decision in a new or superseding ADR. Add an unreleased entry
 to `RELEASE-NOTES.md` without changing a published version's historical notes.
 
-- [ ] T013 [REQ-006, REQ-007, REQ-011] [Plan:5.1] Update `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`, `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`, and `README.md` to document actual command behavior.
+- [x] T013 [REQ-006, REQ-007, REQ-011] [Plan:5.1] Update `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`, `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`, and `README.md` to document actual command behavior.
 - [ ] T014 [REQ-011, REQ-013, REQ-014] [Plan:5.1] Reconcile `docs/protocol-v2.md`, `docs/architecture.md`, `docs/troubleshooting.md`, the production decision record, installation guidance, and `RELEASE-NOTES.md` with verified behavior and pending evidence.
+
+**T013 documentation verification (2026-12-16):** The updated help and
+README describe provisional negotiation, raw-only overrides, per-block
+fallback, verification and limits, bundled runtime files, simulated legacy
+evidence, and benchmark mode labels and limitations. They do not claim a
+decoder-internal memory bound or production approval. Existing examples were
+not changed or executed; no native clipboard was used.
+
+Fresh Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu PowerShell 7
+processes imported the manifest and checked rendered `Get-Help -Full` output
+for all three commands and `about_KlipAround`; all four checks passed on each
+runtime and each process exited 0. With native clipboard tests disabled, this
+focused Windows PowerShell 7 selection passed 38, failed 0, skipped 0, and
+filtered 227 tests (exit 0):
+
+```powershell
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Filter.FullName = @('*compression negotiation helpers*', '*compression negotiation endpoints*', '*compressed simulated transfer*', '*Benchmark safety and statistics*')
+$config.Run.Exit = $true
+Invoke-Pester -Configuration $config
+```
+
+The test runner emitted two existing `NoTypeInformation` deprecation warnings.
+The PowerShell 7 errors-only analyzer reported 0 errors; packaging passed 2/2
+with no skips (exit 0). Local README and plan links and anchors were checked;
+no diagrams changed. These checks do not replace T014, T015, or T017/T019.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,

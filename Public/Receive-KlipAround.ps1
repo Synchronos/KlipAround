@@ -8,6 +8,13 @@ Receives files through a shared clipboard.
 Receive-KlipAround receives files from Send-KlipAround through a shared clipboard.
 Run Send-KlipAround at the same time on the source computer or session.
 
+On the compression development branch, the receiver selects Zstandard when
+the sender offers it, unless NoCompression is set. Otherwise it receives raw
+blocks. A negotiated transfer can contain compressed and raw blocks. Block
+checksums and the file SHA-256 are checked against the original bytes before
+the file is accepted. Compression is provisional and not approved for
+production.
+
 .PARAMETER DestinationPath
 Folder where received files are written.
 
@@ -18,8 +25,8 @@ Per-message timeout while waiting for sender messages.
 Replace existing destination files after the received content has been verified.
 
 .PARAMETER NoCompression
-Disables compression negotiation and receives raw blocks. Compression is a
-provisional feature-branch capability, not approved for production release.
+Do not select compression, even if the sender offers it; receive raw blocks.
+The sender can also force a raw session with its own NoCompression switch.
 
 .PARAMETER SessionId
 Optional session identifier to receive. If omitted, accepts the first sender's transfer.

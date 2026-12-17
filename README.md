@@ -125,6 +125,30 @@ If data or acknowledgments are missing:
 - After `FIN`, the receiver briefly waits to acknowledge retried completion messages.
 - If a command exits before the transfer finishes, you must restart the transfer.
 
+### Provisional compression
+
+On the compression development branch, the sender offers Zstandard by default.
+If the receiver does not select it, the session uses raw blocks. If it does,
+the sender compresses each block and sends it compressed only when the complete
+serialized block is smaller. Otherwise it sends that block raw. A file can
+contain both kinds of block. Compression errors do not silently trigger raw
+fallback.
+
+Use `-NoCompression` on either `Send-KlipAround` or `Receive-KlipAround` to
+request a raw-only session. The receiver checks block checksums and the file
+SHA-256 against the original bytes. It rejects invalid compressed blocks,
+requests missing blocks again, and verifies the file before replacing an
+existing destination.
+
+The receiver limits compressed input and declared output to the negotiated
+block size, at most 1 MiB, and limits the Zstandard frame window to 1 MiB.
+These limits do not establish a bound on memory used inside the managed
+decoder. Compression remains provisional and is not approved for production.
+
+Simulated transfers with version 1.0.4 tested raw fallback in both directions,
+with and without authentication. These tests do not establish native clipboard
+or Remote Desktop compatibility or performance.
+
 ## Installation
 
 To load the module from its folder:
@@ -143,9 +167,12 @@ Microsoft.PowerShell.PSResourceGet 1.1.0 or later:
 ```
 
 The package is saved in `artifacts`. It includes the module, help, README,
-license, and tests, but not smoke-test artifacts. The build does not publish
-the package or overwrite an existing one. Use `-OutputDirectory` to choose
-another location.
+license, bundled Zstandard runtime files and notices, and tests, but not
+smoke-test artifacts. The offline bootstrap also includes the runtime files
+and notices; it does not download them during installation. When copying the
+module folder, keep its `lib` folder intact. Missing or conflicting runtime
+files can prevent compressed transfers. The build does not publish the package
+or overwrite an existing one. Use `-OutputDirectory` to choose another location.
 
 ### Offline bootstrap
 
@@ -239,9 +266,7 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-SessionId`: optional session identifier
 - `-AuthKey`: optional shared key for authenticated messages; both sides must
   use the same key
-- `-NoCompression`: disable compression negotiation and send raw blocks. This
-  capability is provisional on the compression development branch and is not
-  approved for a production release.
+- `-NoCompression`: do not offer compression; send raw blocks
 - `-PassThru`: return a transfer summary
 
 ### Receive-KlipAround
@@ -252,9 +277,7 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 - `-SessionId`: optional session identifier
 - `-AuthKey`: optional shared key; when set, the receiver requires authenticated
   messages and rejects unauthenticated senders
-- `-NoCompression`: do not select compression, even if the sender offers it.
-  This capability is provisional on the compression development branch and is
-  not approved for a production release.
+- `-NoCompression`: do not select compression, even if the sender offers it
 - `-PassThru`: return the received files
 
 Authentication is optional and does not encrypt file contents. With matching
@@ -285,10 +308,11 @@ Get-Help Test-KlipAroundPerformance -Full
 Use `Test-KlipAroundPerformance` to compare block and window sizes on the
 current clipboard connection. It returns a recommendation based on the results.
 The benchmark replaces clipboard contents. Use `-NoCompression` to force raw
-blocks at both endpoints. Results, summaries, and CSV rows report the requested
-mode as `RawOnly` or `Opportunistic`; the latter does not mean compression was
-actually used. Each benchmark generates new random input, so separate runs do
-not compare identical bytes.
+blocks at both endpoints. The overall result, per-run results, summaries,
+recommendation, and CSV rows report the requested mode as `RawOnly` or
+`Opportunistic`; the latter does not mean compression was actually used.
+Each benchmark generates new random input, so separate runs do not compare
+identical bytes.
 
 ```powershell
 Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5 -OutputCsvPath C:\Temp\kliparound-benchmark.csv

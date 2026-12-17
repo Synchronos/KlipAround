@@ -24,10 +24,12 @@ Send-KlipAround over the current clipboard link, sweeping block and window combi
 It returns per-run metrics and a summary recommendation based on median throughput and
 successful completion rate.
 
-The requested compression mode is reported as RawOnly or Opportunistic. Opportunistic
-mode permits raw fallback and does not mean compressed blocks were observed.
-Each invocation generates new random input, so separate invocations do not compare
-identical bytes.
+The requested compression mode is reported in the overall result, per-run
+results, summary, recommendation, and CSV as RawOnly or Opportunistic.
+Opportunistic permits raw fallback and does not mean compressed blocks were
+observed. Each invocation generates new random input, so separate invocations
+do not compare identical bytes. Compression is provisional on the development
+branch and is not approved for production.
 
 The benchmark replaces clipboard contents. It does not restore them.
 
@@ -52,7 +54,8 @@ the benchmark waits up to this value plus 30 seconds for the receiver job.
 This is not a deadline for the whole transfer or benchmark.
 
 .PARAMETER NoCompression
-Disable compression negotiation for both benchmark endpoints.
+Request raw blocks by disabling compression negotiation on both benchmark
+endpoints. Without this switch, both endpoints request opportunistic compression.
 
 .PARAMETER DestinationPath
 Optional parent folder for a unique benchmark directory. Defaults to a temporary folder.

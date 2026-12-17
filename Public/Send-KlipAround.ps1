@@ -8,6 +8,14 @@ Sends files through a shared clipboard.
 Send-KlipAround sends files to Receive-KlipAround through a shared clipboard.
 Run Receive-KlipAround at the same time on the destination computer or session.
 
+On the compression development branch, the sender offers Zstandard by default.
+If the receiver does not select it, the sender uses raw blocks. When it is
+selected, the sender tries compression for each block and sends it compressed
+only if its complete serialized representation is smaller; otherwise that
+block stays raw. A transfer can contain both compressed and raw blocks.
+Compression errors do not trigger raw fallback. This behavior is provisional
+and is not approved for production.
+
 .PARAMETER Path
 One or more file paths to transfer. Existing literal paths take precedence over wildcard expansion.
 
@@ -27,8 +35,8 @@ Maximum retries when the receiver does not respond or confirm further progress.
 Checksum algorithm for per-block integrity. Defaults to SHA256.
 
 .PARAMETER NoCompression
-Disables compression negotiation and sends raw blocks. Compression is a
-provisional feature-branch capability, not approved for production release.
+Do not offer compression; send raw blocks. The receiver can also force a raw
+session with its own NoCompression switch.
 
 .PARAMETER PrecomputeHash
 Computes each file SHA-256 before data transfer (legacy behavior). By default, SHA-256 is

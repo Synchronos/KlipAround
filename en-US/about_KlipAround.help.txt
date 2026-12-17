@@ -23,6 +23,19 @@ LONG DESCRIPTION
         3. Start Send-KlipAround on the source side.
         4. Wait for both commands to complete.
 
+    On the compression development branch, the sender offers Zstandard by
+    default. If the receiver does not select it, the session uses raw blocks.
+    If selected, the sender uses compression only when the full serialized
+    block is smaller; other blocks stay raw. Both kinds can occur in one file.
+    Use -NoCompression on either endpoint to request a raw-only session.
+    A compression error is not a reason to silently send a raw block.
+
+    The receiver checks the original bytes and verifies the whole file before
+    replacing an existing destination. It limits compressed input, declared
+    output, and frame window sizes, but the managed decoder's internal memory
+    bound has not been established. Compression remains provisional and is not
+    approved for production.
+
 EXAMPLES
     Example 1: Test clipboard access in the current session
 
@@ -67,9 +80,11 @@ EXAMPLES
 
 NOTES
     * Use the same -AuthKey on both ends or omit it on both; mixed use is rejected.
-    * The compression branch has provisional Zstandard negotiation. Use
-      -NoCompression on either endpoint to force raw blocks. Compression is not
-      approved for a production release until the remaining production gates pass.
+    * The branch package and offline bootstrap include the Zstandard runtime
+      files. Keep the module's lib folder intact when copying the module.
+    * Simulated transfers with version 1.0.4 tested raw fallback in both
+      directions, with and without authentication. This is not native clipboard
+      or Remote Desktop validation.
     * Sender and receiver must run concurrently in clipboard-connected sessions.
     * The transport probe replaces clipboard contents only with -NoRestoreClipboard.
     * Progress bars are shown for overall transfer and per-file block progress.
