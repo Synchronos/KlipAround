@@ -7,9 +7,9 @@ claim that every possible input is schema-validated. The implementation is in
 [receiver](../Public/Receive-KlipAround.ps1). Architecture and rationale remain
 in the [arc42](architecture.md) and [ADRs](decisions/README.md).
 
-The compression extension described below is a rejected historical proposal,
-not part of the 1.0.4 implementation. The rest of this document describes
-current wire behavior unless explicitly marked otherwise.
+The baseline below describes 1.0.4. The separately identified compression
+extension is implemented provisionally on the development branch, not in
+1.0.4 and not approved for production. The earlier GZip proposal was rejected.
 
 ## Transport and compatibility
 
@@ -152,7 +152,7 @@ guarantees.
 
 ## Proposed optional compression extension
 
-**Branch-only provisional design:** The GZip-specific design in
+**Branch-only provisional implementation:** The GZip-specific design in
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
 accepts Zstandard for further testing, and [ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md)
@@ -160,17 +160,16 @@ records a provisional branch-only wire contract. T017 and T019 still gate
 merge and deployment; this is not a production compatibility claim.
 
 This optional protocol-v2 extension is not present in released KlipAround
-1.0.4. The development branch has a provisional block codec; session
-negotiation and transfer integration are being implemented. A peer that does
-not explicitly negotiate compression continues to exchange the existing raw
-block format.
+1.0.4. The development branch implements negotiation, a block codec, and
+transfer integration. If no compression is selected, the endpoints exchange
+the existing raw block format.
 
 ### Negotiation and compatibility
 
 Compression is negotiated once per session using optional fields in the
 message `Payload`:
 
-| Message | Proposed field | Meaning |
+| Message | Branch field | Meaning |
 | --- | --- | --- |
 | `HELLO` | `CompressionOffers: ["zstd"]` | Sender offers Zstandard. Omission means no compression is offered. |
 | `HELLO_ACK` | `Compression: "zstd"` | Receiver's selection; it must have appeared in the sender's offer. |
@@ -182,10 +181,9 @@ reason to guess or silently continue with compressed data. The selected
 algorithm remains fixed for the session, including repeated `HELLO_ACK`
 responses.
 
-The proposed local `-NoCompression` switch is available on both
-`Send-KlipAround` and `Receive-KlipAround`:
+The local `-NoCompression` switch is available on all three commands:
 
-| Command | Proposed behavior with `-NoCompression` |
+| Command | Branch behavior with `-NoCompression` |
 | --- | --- |
 | `Send-KlipAround` | Omits `CompressionOffers`; sends raw blocks. |
 | `Receive-KlipAround` | Does not select compression, even when the sender offers it. |
@@ -195,8 +193,9 @@ The switch is local command behavior, not a wire field. Setting it on either
 transfer endpoint is sufficient to make that session use raw blocks: the
 sender either makes no offer or receives no selection. Omitting it leaves the
 normal opportunistic negotiation and per-block size comparison in effect.
-Benchmark runs with and without the switch should use identical matrix inputs
-and report which mode was used.
+The benchmark reports the requested mode, not observed compression. Separate
+benchmark invocations generate different random input and are not matched
+comparisons.
 
 This is designed for backward-compatible fallback without changing the
 `Protocol` value:
@@ -206,9 +205,11 @@ This is designed for backward-compatible fallback without changing the
   no selection and sends raw blocks.
 * A new receiver selects no algorithm when an older sender provides no offer.
   It sends the ordinary raw-block flow.
-* Therefore, an older peer never receives a compressed block. This expectation
-  must be verified by interoperability tests against the released 1.0.4
-  package before implementation is considered wire-compatible.
+* Simulated tests using a verified 1.0.4 package exercised both directions,
+  with and without authentication, on the three tested runtime environments.
+  They verified raw fallback, endpoint identity, and matching file hashes.
+  This does not establish compatibility with every peer or with native
+  clipboard redirection.
 
 Keep negotiation data in `Payload`: authenticated mode signs the payload, so
 offers and selections are covered by the existing message HMAC. Do not add
@@ -222,7 +223,7 @@ shape. A compressed block retains the existing `Seq`, `Length`, checksum, and
 `Data` fields, with `Length` and the checksum referring to original bytes and
 `Data` carrying compressed bytes. It adds:
 
-| Field | Proposed meaning |
+| Field | Branch meaning |
 | --- | --- |
 | `Encoding` | Lowercase algorithm identifier `zstd`. Omitted for a raw block. |
 | `CompressedLength` | Exact compressed byte count before Base64 encoding. Present only for a compressed block. |
@@ -230,32 +231,37 @@ shape. A compressed block retains the existing `Seq`, `Length`, checksum, and
 | `Data` | Base64 of exactly one complete Zstandard frame when compressed; Base64 of original bytes when raw. |
 | `ChecksumAlgorithm`, `Checksum` | Existing algorithm and checksum over the original, uncompressed bytes. |
 
-The sender compresses a block only if its complete serialized block
-representation, including Base64 expansion and compression metadata, is
-smaller than the raw representation. Otherwise it sends that block in the
-existing raw form. A burst can therefore contain both raw and compressed
-blocks. This per-block fallback avoids whole-file buffering, bounds working
-memory by the existing block/window limits, and keeps retries block-oriented.
+The sender tries compression per block and sends the compressed representation
+only when its complete serialized block, including Base64 expansion and
+compression metadata, is smaller than the raw representation. A tie uses raw.
+A burst can contain both forms. The sender caches unacknowledged blocks, so a
+retry uses the same representation without hashing the source bytes again.
+Block/window limits do not establish a bound on all process memory.
 
-The receiver validates compressed length and encoded input bounds before
-decompression, limits output to the declared original `Length` and negotiated
-`BlockSize`, requires the decompressed byte count to match `Length`, and then
-checks the existing block checksum over those decompressed bytes. Malformed,
-truncated, oversized, trailing, or mismatching data must not be accepted as a
-block.
-The existing whole-file SHA-256 verification remains unchanged. The precise
-compressed-input bound must account for GZip's worst-case expansion and be
-tested at the maximum supported block size.
+The receiver checks encoded input size, requires compressed length to be
+positive, equal the decoded input size, and not exceed the negotiated
+`BlockSize`; it also rejects a declared output above that block size. Both
+are at most 1 MiB. It rejects frame windows above 1 MiB, requires exactly one
+complete standard frame, checks any declared frame content size, verifies
+the decompressed length, and checks the block checksum over original bytes.
+An invalid block is reported as missing for retransmission; it is not treated
+as a successful raw block. Whole-file length and SHA-256 verification and
+staging remain in effect before promotion. The sender may create a compressed
+candidate larger than the input limit; it sends the raw block if that candidate
+is not smaller after serialization.
 
 ### Algorithm choice and limits
 
-Zstandard is the current evaluation candidate, using the provisionally bundled
-ZstdSharp.Port 0.9.1 assets. These assets and the wire contract are not approved
-for release. See [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-and the [compression plan](implementation-plans/compression/plan.md) for
-evidence and unresolved runtime/resource limitations. Compression level is a
-sender implementation choice, not a negotiated wire field; benchmark it on
-supported runtimes before choosing a production default.
+The branch uses provisionally bundled ZstdSharp.Port 0.9.1 assets and managed
+compressor/decompressor APIs. Its compression level is 3, an implementation
+choice rather than a negotiated wire field. Simulated matched-input
+measurements did not establish that level 3 is faster than levels 1 or 6.
+The managed decoder's internal allocations have not been bounded; input,
+output, and window checks are not a process-memory guarantee. T019 owns this
+remaining risk and the production decision. See
+[ADR 0024](decisions/0024-provisional-compression-architecture.md) and the
+[compression plan](implementation-plans/compression/plan.md) for evidence
+and open loading and distribution limitations.
 
 Compression is an optimization, not a security feature. Decompression must be
 bounded even for authenticated sessions, since authentication does not remove

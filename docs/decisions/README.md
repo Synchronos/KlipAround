@@ -50,6 +50,7 @@ were written or code was committed:
 | [0021](0021-evaluate-compression-algorithms.md) | Evaluate compression algorithms; approve Zstandard for further testing |
 | [0022](0022-develop-zstandard-on-feature-branch.md) | Permit non-production Zstandard development before the production gate |
 | [0023](0023-provisional-zstandard-wire-contract.md) | Define provisional Zstandard wire fields for branch development |
+| [0024](0024-provisional-compression-architecture.md) | Proposed: document the branch compression architecture for production review |
 
 Use [adr-template.md](adr-template.md) for new records. See
 [MADR](https://adr.github.io/madr/) and

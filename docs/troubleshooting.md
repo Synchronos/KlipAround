@@ -1,7 +1,8 @@
 # Troubleshooting
 
 Use this guide with the [command help](../README.md#get-help-topics) and
-[compatibility record](compatibility.md). It describes KlipAround 1.0.4.
+[compatibility record](compatibility.md). It describes KlipAround 1.0.4,
+with separately marked guidance for provisional compression-branch behavior.
 
 ## Before diagnosing a transfer
 
@@ -72,6 +73,33 @@ in both directions. That manual check also replaces clipboard contents.
 | Cleanup warning mentions a partial file | A handle, permission, or filesystem failure prevented cleanup. | Stop both commands and confirm the exact named file belongs to this failed attempt before removing it. Do not bulk-delete `*.part` files or other sessions' partials. |
 | Sender finished but receiver remains running briefly | The receiver waits after `FIN` to re-acknowledge a retried completion message. | Allow the completion grace period. Do not assume the pause means more file data is being transferred. |
 
+### Provisional compression branch
+
+Compression is not part of 1.0.4 and is not approved for production. The
+branch offers Zstandard by default. If a compressed transfer fails:
+
+* Check the first error on both endpoints. A missing runtime asset or a
+  conflicting already-loaded assembly can prevent the codec from loading.
+  Keep the installed module's `lib` folder intact and start a fresh
+  PowerShell session to rule out a conflicting assembly. Do not remove files
+  from another installation or terminate unrelated processes.
+* The receiver treats an invalid compressed block as missing and requests it
+  again. Repeated failures can appear as lack of progress or a timeout rather
+  than a detailed decoder error. Keep any existing destination; it is not
+  replaced until the received file is verified.
+* For an authorized diagnostic transfer, use `-NoCompression` on the branch
+  sender or receiver to request a raw-only session. This can help distinguish
+  compression-specific failures from general clipboard problems; it does not
+  diagnose the cause by itself. Keep authentication settings unchanged.
+* `RequestedCompression` in benchmark output is the requested mode, not proof
+  that any block was compressed. Separate benchmark runs use different random
+  input. Benchmarks overwrite the clipboard and require operator approval.
+
+The branch limits input, declared output, and frame window sizes, but the
+managed decoder's internal allocation bound remains unproved. See the
+[compression plan](implementation-plans/compression/plan.md) for the open
+production and distribution gates.
+
 ### Conservative transfer settings
 
 This example deliberately replaces the clipboard. Use two PowerShell sessions
@@ -108,6 +136,11 @@ Use platform-appropriate existing paths on Linux.
 * **Payload hash or archive validation fails:** obtain a fresh installer from
   a trusted source. Do not edit out its validation checks. Its hash detects
   corruption, not an untrusted script author.
+* **Compression-branch runtime assets are missing:** generate a new bootstrap
+  from a complete, trusted branch installation, or reinstall a complete branch
+  package. The branch bootstrap bundles its codec assets and notices; it does
+  not fetch them during installation. These assets remain unapproved for
+  production.
 
 ## Reporting a reproducible issue
 

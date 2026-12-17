@@ -2,11 +2,18 @@
 
 ## Unreleased (compression development branch only)
 
-- Added provisional Zstandard negotiation and a `-NoCompression` override to
-  the sender, receiver, and benchmark. Benchmark results label the requested
-  mode, not observed compression. This work is not part of version 1.0.4 and is not
-  approved for production release; the remaining compatibility and production
-  gates must pass first.
+- Added provisional Zstandard negotiation and per-block compression, with raw
+  fallback when no codec is selected or a compressed block is not smaller.
+  `-NoCompression` requests raw blocks on the sender, receiver, or both
+  benchmark endpoints. Benchmark results label the requested mode, not
+  observed compression.
+- Bundled branch-only codec runtime assets and notices in package and offline
+  bootstrap payloads. Simulated tests exercised raw fallback with a verified
+  1.0.4 peer in both directions, with and without authentication.
+- This work is not part of version 1.0.4 and is not approved for production.
+  The managed decoder's internal allocation bound, dependency evaluation, and
+  production design decision remain open. Simulated results do not establish
+  native clipboard or Remote Desktop behavior.
 
 ## 1.0.4
 

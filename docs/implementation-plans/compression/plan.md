@@ -13,9 +13,9 @@ production decision and design/plan approval remain required before merge
 to main or deployment.
 
 Evaluate Zstandard as a candidate for negotiated, independent compressed
-blocks with raw fallback. A future design may add `-NoCompression` to the
-sender, receiver, and benchmark while preserving integrity, retries,
-authentication, and supported platforms. No replacement design is approved.
+blocks with raw fallback. The branch implements `-NoCompression` on the
+sender, receiver, and benchmark alongside integrity checks, retries, and
+authentication. No production replacement design is approved.
 
 ## Scope
 
@@ -35,8 +35,9 @@ and PowerShell 7 Windows/Linux runtimes, and bounded resources. Compare
 serialized sizes and timings without assuming a speed improvement. A NuGet
 dependency may be evaluated but is not approved for shipping.
 [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
-and the GZip-specific [protocol proposal](../../protocol-v2.md#proposed-optional-compression-extension)
-are historical; follow [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md),
+records the rejected GZip proposal. Follow
+[ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md),
+the [branch protocol](../../protocol-v2.md#proposed-optional-compression-extension),
 [architecture](../../architecture.md), and
 [contributor guidance](../../../CONTRIBUTING.md). This
 [pilot-format plan](../README.md) records current scope and gates. ADR 0022
@@ -691,8 +692,8 @@ gap.
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
 **Status:** T013 public help and README updates are complete for the
-provisional branch behavior. T014 reconciliation and T015 release-quality
-validation remain open.
+provisional branch behavior. T014's branch documentation is reconciled, but
+its production decision record remains blocked by T019. T015 remains open.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -738,6 +739,23 @@ The test runner emitted two existing `NoTypeInformation` deprecation warnings.
 The PowerShell 7 errors-only analyzer reported 0 errors; packaging passed 2/2
 with no skips (exit 0). Local README and plan links and anchors were checked;
 no diagrams changed. These checks do not replace T014, T015, or T017/T019.
+
+**T014 partial documentation verification (2026-12-16):** The protocol,
+architecture, troubleshooting, installation guidance, and unreleased notes
+describe the provisional branch and evidence limitations. Proposed
+[ADR 0024](../../decisions/0024-provisional-compression-architecture.md)
+records the branch architecture for review; it is not the production
+decision record required to close T014. T017 and T019 remain open.
+
+The existing plan-mapping and link script reported 14 requirements, 5 steps,
+14 items, 21 tasks, and 44 local links with no errors. An additional
+Markdown parser check found no errors in 135 local links and images across
+the seven changed Markdown files. All six architecture Mermaid blocks match
+the pre-change baseline; they were not rendered. PowerShell 7
+PSScriptAnalyzer reported 0 errors, and the package tests passed 2, failed 0,
+skipped 0 (exit 0). No executable examples were changed or run, and no
+native clipboard operations were performed. These checks do not close T015
+or establish production readiness.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,

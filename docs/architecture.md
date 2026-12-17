@@ -1,15 +1,19 @@
 # KlipAround architecture
 
-This document describes the implemented architecture of KlipAround 1.0.4
-using the [arc42](https://arc42.org/) structure. It is based on the source,
-tests, [README](../README.md), and [architectural decision records](decisions/README.md).
-Where the project has no documented target or guarantee, none is assumed.
+This document describes the KlipAround 1.0.4 architecture and, where explicitly
+marked, the provisional compression-branch implementation using the
+[arc42](https://arc42.org/) structure. It is based on the source, tests,
+[README](../README.md), and [architectural decision records](decisions/README.md).
+The branch design is not approved for production. Where the project has no
+documented target or guarantee, none is assumed.
 
 The context, container, component, and deployment diagrams use
 [C4](https://c4model.com/) abstractions in Mermaid, not a separate model or
 diagram generator. Labels identify element types and technologies; arrows
-name relationships, not execution order. Each view is scoped below. There
-is no code-level diagram because source links provide the needed detail.
+name relationships, not execution order. The diagrams depict the 1.0.4
+baseline; branch-only differences are described alongside them. Each view is
+scoped below. There is no code-level diagram because source links provide the
+needed detail.
 
 ## 1. Introduction and goals
 
@@ -57,6 +61,9 @@ as stakeholder-approved priorities or measured service-level objectives. See
 * Building a Gallery package requires Git and PowerShell with
   Microsoft.PowerShell.PSResourceGet 1.1.0 or later. These are build-time
   dependencies, not prerequisites for running the installed module.
+* On the compression branch, the codec uses bundled ZstdSharp.Port 0.9.1
+  runtime assets. Production dependency, loading, and distribution approval
+  remain open.
 
 See [section 11](#11-risks-and-technical-debt) for limitations of the current
 design, including protocol compatibility and the lack of resume.
@@ -113,6 +120,10 @@ in KlipAround 1.0.4 or part of the deployed architecture described here.
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
 non-production development on the compression branch before that decision's
 production gate is complete; it does not change this deployed baseline.
+[ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md) records
+the provisional wire contract, and
+[ADR 0024](decisions/0024-provisional-compression-architecture.md) records the
+branch architecture for review without approving it for production.
 
 ## 5. Building block view
 
@@ -186,6 +197,7 @@ adding another production service.
 | Sender | Negotiate a session, send blocks, and retry. Existing literal paths take precedence over wildcard expansion. | Command or pipeline input for source paths; v2 messages and acknowledgments. | [Send-KlipAround.ps1](../Public/Send-KlipAround.ps1) |
 | Receiver | Accept a session, validate metadata and blocks, stage files, and acknowledge completion. | Destination path and optional session ID; verified files and optional `-PassThru` file objects. | [Receive-KlipAround.ps1](../Public/Receive-KlipAround.ps1) |
 | Protocol | Frame and filter messages and encode and verify data blocks. | Typed v2 envelopes and the clipboard adapter's text interface. | [KlipAroundProtocol.ps1](../Private/KlipAroundProtocol.ps1) |
+| Compression codec (branch only; not shown in baseline diagram) | Validate Zstandard frames and compress or decompress blocks using bundled managed assets. | Protocol block helpers call the codec when compression is selected. | [KlipAroundCompression.ps1](../Private/KlipAroundCompression.ps1) |
 | Clipboard adapter | Read and write text using platform-specific facilities. | Text reads/writes; optional Windows change listener. | [Clipboard.ps1](../Private/Clipboard.ps1) |
 | Hashing | Compute SHA-256 and CRC32C checksums. | Checksum helpers shared by transfer and protocol code. | [Hashing.ps1](../Private/Hashing.ps1) |
 | Diagnostics | Probe the clipboard with consent and benchmark transfer settings. | Public probe and benchmark commands. | [Test-KlipAroundTransport.ps1](../Public/Test-KlipAroundTransport.ps1), [Test-KlipAroundPerformance.ps1](../Public/Test-KlipAroundPerformance.ps1) |
@@ -208,9 +220,10 @@ they are not authentication credentials.
 See the [protocol reference](protocol-v2.md) for field definitions, sequencing,
 retry timing, compatibility behavior, and error semantics.
 
-The [historical compression proposal](protocol-v2.md#proposed-optional-compression-extension)
-describes optional session negotiation and per-block compression, but its
-GZip design was rejected and no replacement wire format has been approved.
+The [branch compression contract](protocol-v2.md#proposed-optional-compression-extension)
+adds optional session negotiation and per-block Zstandard encoding. The
+earlier GZip design was rejected; the branch contract is not an approved
+production replacement.
 
 ## 6. Runtime view
 
@@ -282,7 +295,8 @@ license into a compressed ZIP embedded as Base64 in a generated script. The
 destination script checks the payload hash and archive entries, stages a
 versioned install in `CurrentUser` or `AllUsers`, and requires `-Force` to
 replace an existing version. Its checksum detects accidental corruption; it
-does not authenticate the script.
+does not authenticate the script. On the compression branch, it also embeds
+the bundled codec runtime files and third-party notices.
 
 ## 7. Deployment view
 
@@ -356,6 +370,9 @@ flowchart LR
   metadata; it does not enforce a clean working tree or validate the tag.
   Release-notes metadata links to the tagged GitHub page, as recorded in
   [ADR 0020](decisions/0020-use-tagged-release-notes-page.md).
+* The compression-branch package and bootstrap bundle framework-specific
+  codec assemblies and notices. Their branch tests are not production
+  approval or proof of every online installation and assembly-loading case.
 
 See [installation and platform instructions](../README.md#installation) and
 the [release checklist](releasing.md). The repository documentation under
@@ -388,30 +405,26 @@ Transfers use and replace clipboard contents. The transport probe refuses to
 access the clipboard without `-NoRestoreClipboard`; with that switch it
 overwrites the clipboard and does not restore previous contents.
 
-### Proposed optional compression (not implemented)
+### Provisional branch compression
 
-The rejected GZip proposal would have negotiated `gzip` in `HELLO` /
-`HELLO_ACK`, then considered each block independently. The sender would use
-compressed bytes only when the full serialized block was smaller; otherwise
-that block would keep the existing raw representation. Missing capability
-negotiation would mean raw blocks, preserving interoperability with existing
-peers. The receiver would decompress within
-the declared block-size limit and verify the existing checksum against the
-original bytes; file-level SHA-256 and staging behavior remain unchanged.
+The branch sender offers Zstandard and the receiver selects it only when
+offered and enabled. Without a selection the session uses raw blocks. With a
+selection, the sender compares each complete serialized compressed block with
+its raw form and sends raw on a tie or expansion. It can mix both forms in a
+file. The receiver validates the frame and checksum over original bytes;
+staging and whole-file SHA-256 verification remain in place.
 
-The proposed `-NoCompression` switch on `Send-KlipAround` would suppress the
-sender's offer; on `Receive-KlipAround` it would decline compression. Either
-side would therefore force raw blocks for that session. The same switch on
-`Test-KlipAroundPerformance` would apply to both internal endpoints, enabling
-an otherwise identical raw-only comparison run; benchmark output should
-identify the selected mode.
+`-NoCompression` on either transfer command forces a raw-only session. The
+benchmark passes the switch to both internal endpoints and labels the
+requested mode; separate invocations generate different random inputs. The
+codec loads bundled, runtime-specific managed assemblies when needed.
 
 Strict decoding tests led to rejection of
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md).
-[ADR 0021](decisions/0021-evaluate-compression-algorithms.md) approves
-Zstandard for further testing, not for implementation. The
-[historical protocol proposal](protocol-v2.md#proposed-optional-compression-extension)
-does not define an approved replacement.
+[ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
+this branch work, and [ADR 0024](decisions/0024-provisional-compression-architecture.md)
+records its architecture for review. Neither is production approval. The
+decoder's internal memory bound and dependency evaluation remain open.
 
 ### Observability and testing
 
@@ -429,8 +442,8 @@ dated results. For operator recovery, see [troubleshooting](troubleshooting.md).
 The [MADR decision index](decisions/README.md) records the historical
 decisions, including the clipboard transport, platform adapters, safe staging,
 retry protocol, v2 framing, offline installation, Gallery packaging, consent
-for clipboard probes, CI, and release metadata, plus the proposed compression
-design. The index notes where historical ordering is approximate.
+for clipboard probes, CI, and release metadata, plus the provisional branch
+compression records. The index notes where historical ordering is approximate.
 [Section 4](#4-solution-strategy) links individual decisions to the goals and
 constraints they address.
 
@@ -492,12 +505,13 @@ individual block does not make its serialized representation smaller, the
 sender must use the existing raw block format. If a block is compressed, the
 receiver must enforce compressed-input and decompressed-output bounds, restore
 exactly the declared original block length, and verify its checksum over the
-original bytes. These are proposed acceptance criteria, not implemented or
-tested behavior; interoperability must be tested in both directions with an
-unchanged 1.0.4 peer. `-NoCompression` on either transfer endpoint must
-suppress negotiation and keep the session raw; the performance benchmark's
-switch must apply this setting to both internal endpoints and label its output
-so raw and opportunistic results can be compared.
+original bytes. The provisional branch implementation exercises these cases
+and raw fallback against a verified 1.0.4 peer in both directions, with and
+without authentication, over simulated transport. It does not establish
+native clipboard or RDP behavior, or a bound on allocations within the
+managed decoder. `-NoCompression` on either transfer endpoint keeps the
+session raw; the benchmark applies it to both endpoints and labels the
+requested mode.
 
 No numerical throughput, recovery-time, availability, or maximum-file-size
 service-level target is specified. The benchmark reports observed performance
@@ -514,7 +528,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
-| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | For any future design, bound input, output and internal decoder resources, verify decompressed length and checksum, and retain whole-file SHA-256 verification. See [Q7](#q7-compression-proposal) and [ADR 0021](decisions/0021-evaluate-compression-algorithms.md). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame window, length and checksum and retains whole-file verification. Its decoder-internal allocation bound is unproved; T019 must address that risk before production. See [Q7](#q7-compression-proposal) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 
@@ -545,6 +559,6 @@ These are in suggested priority order by consequence.
 | Window | The configured maximum number of blocks in a burst. |
 | `ACK_REPORT` | Receiver response containing cumulative progress and optional missing sequences. |
 | Partial file | Unique temporary receive file that is promoted only after verification. |
-| Compression negotiation | Proposed session-level selection of a block compression format; absent selection means raw blocks. |
+| Compression negotiation | Branch-only session-level selection of a block compression format; absent selection means raw blocks. |
 | Bootstrap | Generated standalone script that installs an embedded module payload offline. |
 | `-NoRestoreClipboard` | Explicit consent for the transport probe to replace and not restore clipboard contents. |
