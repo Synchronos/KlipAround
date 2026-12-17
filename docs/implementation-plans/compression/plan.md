@@ -555,8 +555,8 @@ sending compressed blocks to the old peer.
 
 **Goal:** Make raw-only benchmarking selectable and compare matched workloads.
 
-**Status:** Benchmark override and focused tests are complete; matched
-measurements remain pending.
+**Status:** Benchmark override, focused tests, and matched simulated
+measurements are complete. Production decisions remain open.
 
 **Dependencies:** Endpoint overrides in T007 precede T010; completed
 transfer integration and benchmark propagation precede T012. Use T018's
@@ -603,7 +603,82 @@ latency. Benchmark compression levels on the supported runtimes before
 selecting a default. Run any actual clipboard benchmark only with explicit
 operator approval and isolated endpoints; record unavailable runtimes as gaps.
 
-- [ ] T012 [REQ-012, REQ-013] [Plan:4.2] Use `Tests/KlipAround.Tests.ps1` harness or a task-local measurement script to run matched simulated transfer comparisons of the implemented feature; record measurements and methodology in this plan without committing generated payloads or private data.
+- [x] T012 [REQ-012, REQ-013] [Plan:4.2] Use `Tests/KlipAround.Tests.ps1` harness or a task-local measurement script to run matched simulated transfer comparisons of the implemented feature; record measurements and methodology in this plan without committing generated payloads or private data.
+
+**Matched implementation measurements (2026-12-15 Pacific):** A session-only
+PowerShell harness loaded the implemented sender and receiver in separate
+runspaces and replaced their clipboard adapters with an in-memory shared
+transport. It generated the inputs once and reused exactly the same files on
+every runtime and in every mode: 65,536 bytes of repeated text, 65,536 bytes
+from a seeded pseudorandom generator, and a 66,041-byte GZip stream made from
+those two inputs. The last fixture includes a compressible tail and is not
+representative of every pre-compressed file. All 108 transfers checked sender
+and receiver SHA-256 against the source; each input's hash was identical
+across runs and runtimes.
+
+Each runtime ran three iterations per workload and mode, sequentially in the
+fixed order raw, Zstandard level 1, level 3, then level 6. The block size was
+16,384 bytes, window size 4, checksum CRC32C, timeout 6 seconds, and
+authentication disabled. Level 3 used the unmodified implementation; the
+session harness temporarily replaced only the sender compressor's level for
+levels 1 and 6, checking that the override was installed. Raw mode used
+`-NoCompression` at both endpoints. No generated inputs or outputs are
+committed. The harness counted UTF-8 bytes of the actual serialized envelopes
+published to the simulated transport, including metadata and acknowledgments.
+No data-burst retries occurred.
+
+| Runtime | Mode | Text: all / data bytes | Random: all / data bytes | GZip: all / data bytes |
+|---|---|---:|---:|---:|
+| Windows PowerShell 5.1 and Windows PowerShell 7 | Raw | 91,234 / 88,062 | 91,236 / 88,062 | 92,678 / 89,148 |
+| Windows PowerShell 5.1 and Windows PowerShell 7 | Levels 1, 3, 6 | 4,468 / 1,246 | 91,286 / 88,062 | 92,313 / 88,733 |
+| Ubuntu PowerShell 7 | Raw | 91,204 / 88,060 | 91,206 / 88,060 | 92,644 / 89,144 |
+| Ubuntu PowerShell 7 | Levels 1, 3, 6 | 4,438 / 1,244 | 91,256 / 88,060 | 92,279 / 88,729 |
+
+All three levels emitted four compressed blocks for text, none for random
+bytes, and one of five blocks for the GZip fixture. The random case used raw
+blocks after negotiation; its total envelope size still includes negotiation
+overhead. Platform envelope sizes differ in part because of line endings.
+
+The table below gives median sender / end-to-end milliseconds from the three
+runs. End-to-end starts before endpoint runspaces launch and ends after the
+receiver's FIN grace period.
+
+| Input | Mode | Windows PowerShell 5.1 | Windows PowerShell 7 | Ubuntu PowerShell 7 |
+|---|---|---:|---:|---:|
+| Text | Raw | 847 / 9,207 | 757 / 9,186 | 827 / 10,778 |
+| Text | Level 1 | 644 / 8,872 | 495 / 8,649 | 727 / 10,644 |
+| Text | Level 3 | 413 / 8,585 | 356 / 8,528 | 544 / 10,340 |
+| Text | Level 6 | 400 / 8,548 | 461 / 8,622 | 552 / 10,450 |
+| Random | Raw | 391 / 8,600 | 430 / 8,575 | 568 / 10,489 |
+| Random | Level 1 | 485 / 8,656 | 425 / 8,565 | 572 / 10,495 |
+| Random | Level 3 | 500 / 8,721 | 382 / 8,573 | 551 / 10,423 |
+| Random | Level 6 | 393 / 8,569 | 434 / 8,564 | 505 / 10,526 |
+| GZip | Raw | 494 / 8,655 | 434 / 8,628 | 550 / 10,416 |
+| GZip | Level 1 | 510 / 8,754 | 460 / 8,581 | 588 / 10,469 |
+| GZip | Level 3 | 483 / 8,628 | 433 / 8,579 | 590 / 10,476 |
+| GZip | Level 6 | 489 / 8,661 | 530 / 8,646 | 642 / 10,597 |
+
+The runs used Windows PowerShell 5.1.26100.10248 on .NET Framework
+4.8.10011.0, Windows PowerShell 7.7.1 on .NET 11.0.1, and Ubuntu under WSL
+PowerShell 7.7.0 on .NET 11.0.0. Each harness invocation exited 0; nine
+invocations produced 12 matching transfers apiece. The execution pattern was
+`<runtime> -NoLogo -NoProfile -File <session-harness> -Repository <checkout>
+-WorkDirectory <session-input-directory> -Iteration <1|2|3>`, with Linux
+invoked via `wsl.exe --distribution Ubuntu --cd <checkout> --exec pwsh`.
+The first Windows PowerShell 7 iteration used the same harness before the
+iteration label and override assertion were added; its level override used
+the same guarded replacement.
+
+These are small, fixed-order samples affected by cold starts, polling,
+runspace setup, and the FIN grace period. They do not measure native clipboard
+or RDP, establish a general performance improvement, or reliably rank the
+levels. T018's separate 128 KiB prototype also found substantial savings for
+text and raw fallback for random data, but its codec and timing method were
+different. All three measured levels produced equal serialized sizes here;
+retain level 3 as the branch default rather than claiming an unsupported
+speed advantage. The production design and level remain subject to T019;
+larger, varied workloads and authorized native measurements would be needed
+to support broader performance claims.
 
 **Acceptance criteria:** Tests confirm that both endpoints receive the override
 and output identifies the requested mode. Matched workloads on all three
@@ -1616,7 +1691,8 @@ comparisons remain unverified.
   PowerShell 5.1 prototype crash was isolated to the full
   script-resolver/runspace setup, but its exact recursive call chain remains
   unknown.
-- Compression level remains open pending representative measurements.
+- Level 3 remains the provisional branch default after T012; the production
+  level remains subject to T019.
 - The approved isolated Linux native baseline has a failing
   inaccessible-display case. Windows native clipboard and RDP checks remain
   separate and require explicit approval and isolated endpoints.
