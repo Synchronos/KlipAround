@@ -768,6 +768,68 @@ unavailable runtime or compatibility evidence.
 
 - [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run focused and full checks described in `CONTRIBUTING.md` and `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved dependency loading and online/offline packaging; review benchmark evidence and record results, skips, and limitations in this plan.
 
+**T015 branch verification (2026-12-16):** On checkout commit `933415a`,
+the verified 1.0.4 package matched the previously recorded SHA-256. All runs
+used Pester 6.2.0 and set `KLIPAROUND_TEST_REAL_CLIPBOARD=0`. Each runtime
+ran sequentially in a fresh process, tested the manifest, and imported the
+module before its module-suite run. Windows PowerShell 5.1 added
+`C:\Program Files\PowerShell\Modules` to its process-local module path.
+Ubuntu ran under WSL. The first Ubuntu environment probe used `--cd .` and
+failed with `Wsl/E_INVALIDARG`; using the checkout's absolute Windows path
+worked. No test ran in the failed probe.
+
+| Runtime | Focused | Strict legacy | Unfiltered suite |
+|---|---|---|---|
+| Windows PowerShell 5.1.26100.10248, .NET Framework 4.8.10011.0 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 254 passed, 0 failed, 11 skipped |
+| Windows PowerShell 7.7.1, .NET 11.0.1 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 255 passed, 0 failed, 10 skipped |
+| Ubuntu PowerShell 7.7.0, .NET 11.0.0 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 254 passed, 0 failed, 11 skipped |
+
+Every listed process exited 0; unfiltered runs had 0 not run. The strict
+runner required all four signed and unsigned 1.0.4 sender/receiver cases to
+pass; its one skip was the disabled native Linux transfer. The unfiltered
+skips comprise platform-inapplicable adapter/listener cases and three
+disabled native Linux clipboard cases. Skips are not passes.
+
+The focused and full runs used this common setup in each fresh runtime:
+
+```powershell
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+Test-ModuleManifest -Path .\KlipAround.psd1 -ErrorAction Stop | Out-Null
+Import-Module .\KlipAround.psd1 -Force -ErrorAction Stop
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+# Focused run only; omit this filter for the unfiltered run.
+$config.Filter.FullName = @('*Zstandard block codec*', '*Zstandard frame header validation*', '*rejects malformed compressed length*', '*rejects checksum mismatch after negotiated decompression*', '*compressed simulated transfer*', '*Receiver recovery and metadata*', '*compression negotiation helpers*', '*compression negotiation endpoints*', '*Benchmark safety and statistics*')
+Invoke-Pester -Configuration $config
+```
+
+In the same setup, the strict legacy run replaced the Pester configuration
+and invocation with the following command and a distinct session-only report
+directory per runtime:
+
+```powershell
+.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session-report-directory>
+```
+
+The separate coverage-runner tests, `Invoke-Pester -Path
+.\Build\Invoke-KlipAroundTests.Tests.ps1 -CI`, passed 7, failed 0, skipped 0
+on each runtime (exit 0). In Windows PowerShell 7, the CI-documented
+`Invoke-ScriptAnalyzer -Path . -Recurse -Settings
+.\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop` reported
+0 errors; `Build\New-KlipAroundPackage.Tests.ps1` passed 2, failed 0,
+skipped 0 (exit 0). PowerShell 7 emitted `NoTypeInformation` deprecation
+warnings. The authenticated rejection test also emitted its expected warning.
+
+The T012 benchmark review remains unchanged: the small matched simulated
+samples do not establish native/RDP performance or a reliable winning level.
+Live clipboard testing was authorized, but no disposable environment with
+the required private X11 isolation was established, so no native probe or
+transfer was run. Simulated evidence is not native support evidence.
+Approved dependency loading, online/offline distribution, and the production
+decision remain open under T017/T019. T015 remains unchecked.
+
 The original T004, T005, T012, and T015 references to REQ-010 were replaced
 with REQ-013 because REQ-010's no-dependency constraint was withdrawn. The
 withdrawn T001 retains its historical reference.
