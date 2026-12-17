@@ -175,6 +175,17 @@ evidence must not be reported as passing.
 
 - [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Present the candidate evidence and proposed design, record the explicit production decision and approval of the revised plan and protocol design; otherwise keep this task unchecked and block merge to main and deployment.
 
+**Operator decision (2026-12-16):** Move the unresolved internal-resource
+bound for the managed decoder from T005 to T019. T019 owns defining the
+resource-bound scope, assessing the pinned managed `Unwrap` path and relevant
+allocations, and considering isolated-process measurements on the supported
+runtimes as corroborating evidence, not proof by themselves. Distinguish
+decoder-controlled allocations from whole-process memory, including clipboard
+ingestion and transfer buffering. If a defensible bound cannot be established,
+present the risk and alternatives for an explicit production decision.
+This transfers ownership only: it does not waive or revise REQ-005, establish
+a bound, approve a design, or unblock merge or deployment.
+
 **Preliminary decision brief (2026-12-11; not approved):**
 
 - **Candidate:** Continue evaluating `ZstdSharp.Port` 0.9.1; ship raw-only
@@ -187,8 +198,9 @@ evidence must not be reported as passing.
   length and checksums, authentication, and explicit error behavior.
   Exact fields, compatibility and retry semantics still need a protocol
   design and approval.
-- **Resource risk:** Require exact-single-frame and window preflight,
-  bounded input/output and a bounded context allocator. The operator
+- **Resource risk:** This historical proposal assumed a bounded context
+  allocator; the current managed API does not use it. Require
+  exact-single-frame and window preflight and bounded input/output. The operator
   accepted T016's remaining feasibility limitation, not a production
   waiver: T019 must reconcile REQ-005 and ADR 0021 with the unproved
   initialization and generated-stack costs before a production choice.
@@ -302,7 +314,43 @@ selection rule and verify maximum-block cases.
 
 - [x] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size comparison, empty/single-byte/max blocks, both checksums, and mixed data.
 - [x] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the provisional Zstandard block representation and bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016. Production approval remains gated by T019.
-- [ ] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add malformed, truncated, corrupt frame, trailing/concatenated frame, oversized input/output and internal-resource, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; prove invalid bytes cannot be accepted.
+- [x] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add and verify malformed, truncated, corrupt frame, trailing/concatenated frame, oversized input/output, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; verify rejection and cleanup for the tested invalid inputs.
+
+**T005 rejection and cleanup verification (2026-12-16):** Focused Pester
+tests passed on Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
+PowerShell 7: each run passed 59, failed 0, skipped 0, and did not run 206
+filtered tests; each process exited 0. Native clipboard tests were disabled.
+The tests cover the specified frame, bounds, negotiation, checksum, and
+compressor-failure cases. Simulated receiver cases verify rejection after
+staging a valid first block for malformed, corrupt, truncated, trailing,
+concatenated, oversized-window, oversized-input/output, and length-mismatch
+frames, as well as a bad block checksum. They verify the missing sequence,
+no EOF acknowledgement, preservation of an existing destination, and
+removal of the observed partial file after the simulated sender stops.
+A malformed-frame case also verifies that a new destination is not created.
+Separate cases verify unnegotiated compression and a whole-file hash mismatch.
+
+The fresh runtime processes imported the manifest and ran this selection:
+
+```powershell
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+Import-Module .\KlipAround.psd1 -Force -ErrorAction Stop
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+$config.Filter.FullName = @('*Zstandard block codec*', '*Zstandard frame header validation*', '*rejects malformed compressed length*', '*rejects checksum mismatch after negotiated decompression*', '*compressed simulated transfer*', '*Receiver recovery and metadata*')
+Invoke-Pester -Configuration $config
+```
+
+Windows PowerShell 5.1 additionally included the shared PowerShell module
+directory in `PSModulePath`; Ubuntu ran through WSL. In PowerShell 7,
+the contributor-documented errors-only analyzer reported 0 errors and the
+packaging tests passed 2/2 (exit 0). These filtered, simulated checks do not
+establish native clipboard behavior or replace T015's full validation.
+The managed decoder's unresolved internal-resource bound remains with T019;
+these results do not establish that bound or satisfy REQ-005 in full, approve
+a production design, or unblock merge or deployment.
 
 **2.2 — Dependency distribution** (REQ-013, REQ-014). Develop a proposed
 packaging and loading strategy for supported online and offline installation
@@ -395,10 +443,10 @@ PowerShell 5.1 (202 passed, 11 skipped), and Ubuntu PowerShell 7 (202 passed,
 bootstrap/codec round-trip tests passed 7/7 on all three runtimes; PowerShell 7
 errors-only analysis found no errors. Native clipboard tests were disabled.
 The test cases satisfy T003; they are codec/unit coverage, not negotiated
-transfer or legacy-pair evidence. T004/T005 remain open: wire negotiation and
-transfer integration are not implemented, and T016's decoder-internal
-resource proof is still unresolved. T021 and the T017/T019 production gates
-also remain open.
+transfer or legacy-pair evidence. At that point T004/T005 remained open:
+wire negotiation and transfer integration were not implemented, and T016's
+decoder-internal resource proof was unresolved. T021 and the T017/T019
+production gates also remained open.
 
 **Acceptance criteria:** Focused codec tests pass with their runtimes and
 outcomes recorded, provisional dependency packaging and loading work on the
@@ -410,8 +458,9 @@ gated by T017/T019.
 
 **Goal:** Negotiate once and preserve integrity, retries, and legacy behavior.
 
-**Status:** Provisional integration and focused simulated tests are complete.
-T005's decoder-internal resource proof and the production gates remain open.
+**Status:** Provisional integration, focused simulated tests, and T005's
+rejection and cleanup verification are complete. The T017/T019 production
+gates remain open; T019 owns the decoder-internal resource risk.
 
 **Dependencies:** T004 and T021 before codec integration;
 T002 before legacy-pair tests; T006 before T007; T007 and T004 before T008;
@@ -466,7 +515,7 @@ empty and block-boundary files, overwrite and destination preservation, cleanup,
 and matching file hashes. Four verified 1.0.4 peer pairings cover both
 directions with and without authentication. The package hash and loaded module
 paths are checked. These results do not prove native clipboard or RDP behavior,
-nor resolve T005's decoder-internal resource bound.
+nor resolve the decoder-internal resource risk assigned to T019.
 
 With Pester 6.2.0, `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, and
 `KLIPAROUND_REQUIRE_LEGACY_PACKAGE=1`, the focused selection below passed 23
@@ -1514,8 +1563,10 @@ comparisons remain unverified.
   remain. Because the managed decoder accepts concatenated frames, frame block
   headers are parsed to identify the end of one frame and reject trailing data.
   The caller-owned static decoder workspace was removed; allocations internal
-  to the managed decoder are not bounded here. T016's accepted limitation and
-  the REQ-005/T005/T019 production gates remain open.
+  to the managed decoder are not bounded here. Per the 2026-12-16 operator
+  decision, T019 owns this residual risk. T005's rejection and cleanup
+  verification was still open at that point; see the later T005 evidence in
+  section 2.1. REQ-005 and the T019 production gate remain unchanged.
 - **Managed codec validation (2026-12-15):** The focused Zstandard tests passed
   47/47 on Windows PowerShell 7.7.1, Windows PowerShell 5.1, and Ubuntu
   PowerShell 7.7.0. The module suite excluding the existing `Slow`-tagged

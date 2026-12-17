@@ -499,6 +499,16 @@ Describe 'KlipAround Zstandard block codec' {
                 Should -Throw
         }
 
+        It 'rejects a valid frame whose content size differs from the declared length' {
+            $bytes = [Text.Encoding]::UTF8.GetBytes(('declared length ' * 128))
+            $frame = Compress-KlipAroundZstandardBytes -Bytes $bytes
+
+            foreach ($length in @(($bytes.Length - 1), ($bytes.Length + 1))) {
+                { Expand-KlipAroundZstandardBytes -CompressedBytes $frame -ExpectedLength $length } |
+                    Should -Throw '*content size does not match*'
+            }
+        }
+
         It 'does not convert compressor errors into raw fallback' {
             $bytes = [Text.Encoding]::UTF8.GetBytes(('compression failure ' * 20))
             Mock Compress-KlipAroundZstandardBytes { throw 'Synthetic compressor failure.' }
@@ -2162,6 +2172,7 @@ Describe 'Receiver recovery and metadata' {
             [void](New-Item -ItemType Directory -Path $script:receiverDestination)
             $script:receiverFrames = [System.Collections.Generic.Queue[hashtable]]::new()
             $script:receiverPublished = [System.Collections.Generic.List[hashtable]]::new()
+            $script:receiverPartialObserved = $false
             Mock Wait-KlipAroundMessage {
                 if ($script:receiverFrames.Count -gt 0) {
                     $message = $script:receiverFrames.Dequeue()
@@ -2178,6 +2189,9 @@ Describe 'Receiver recovery and metadata' {
             }
             Mock Publish-KlipAroundMessage {
                 param($Message)
+                if ($Message.MessageType -eq 'ACK_REPORT') {
+                    $script:receiverPartialObserved = @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count -gt 0
+                }
                 [void]$script:receiverPublished.Add($Message)
                 return $Message
             }
@@ -2263,6 +2277,17 @@ Describe 'Receiver recovery and metadata' {
 
         It 'preserves an existing destination after <Scenario>' -TestCases @(
             @{ Scenario = 'a corrupt compressed block'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a malformed compressed frame'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a malformed compressed frame without an existing destination'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a corrupt compressed frame'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a truncated compressed frame'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a compressed frame with trailing bytes'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'concatenated compressed frames'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'an oversized frame window'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a mismatched compressed length'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'a mismatched declared length'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'an oversized compressed input'; Expected = '*fixture exhausted*' }
+            @{ Scenario = 'an oversized declared output'; Expected = '*fixture exhausted*' }
             @{ Scenario = 'an unnegotiated compressed block'; Expected = '*fixture exhausted*' }
             @{ Scenario = 'a mismatched whole-file hash'; Expected = '*SHA-256 mismatch*' }
         ) {
@@ -2271,15 +2296,69 @@ Describe 'Receiver recovery and metadata' {
             $source = Join-Path $script:receiverDestination 'source.bin'
             $target = Join-Path $script:receiverDestination 'protected.bin'
             [IO.File]::WriteAllBytes($source, $bytes)
-            [IO.File]::WriteAllText($target, 'existing destination')
+            $existingDestination = $Scenario -ne 'a malformed compressed frame without an existing destination'
+            if ($existingDestination) { [IO.File]::WriteAllText($target, 'existing destination') }
             $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
             $blocks = @(
                 (New-KlipAroundDataBlock -Sequence 0 -Bytes ([byte[]]$bytes[0..4095]) -UseCompression)
                 (New-KlipAroundDataBlock -Sequence 1 -Bytes ([byte[]]$bytes[4096..8191]) -UseCompression)
             )
             $blocks[0].Encoding | Should -BeExactly 'zstd'
-            if ($Scenario -eq 'a corrupt compressed block') {
-                $blocks[1].Checksum = 'invalid'
+            switch -Wildcard ($Scenario) {
+                'a corrupt compressed block' { $blocks[1].Checksum = 'invalid' }
+                'a malformed compressed frame*' {
+                    $frame = [Convert]::FromBase64String($blocks[1].Data)
+                    $frame[0] = $frame[0] -bxor 0xff
+                    $blocks[1].Data = [Convert]::ToBase64String($frame)
+                }
+                'a corrupt compressed frame' {
+                    $frame = [Convert]::FromBase64String($blocks[1].Data)
+                    $frame[$frame.Length - 1] = $frame[$frame.Length - 1] -bxor 1
+                    $blocks[1].Data = [Convert]::ToBase64String($frame)
+                }
+                'a truncated compressed frame' {
+                    $frame = [Convert]::FromBase64String($blocks[1].Data)
+                    $truncated = [byte[]]::new($frame.Length - 1)
+                    [Array]::Copy($frame, $truncated, $truncated.Length)
+                    $blocks[1].Data = [Convert]::ToBase64String($truncated)
+                    $blocks[1].CompressedLength = $truncated.Length
+                }
+                'a compressed frame with trailing bytes' {
+                    $frame = [Convert]::FromBase64String($blocks[1].Data)
+                    $trailing = [byte[]]::new($frame.Length + 1)
+                    [Array]::Copy($frame, $trailing, $frame.Length)
+                    $blocks[1].Data = [Convert]::ToBase64String($trailing)
+                    $blocks[1].CompressedLength = $trailing.Length
+                }
+                'concatenated compressed frames' {
+                    $frame = [Convert]::FromBase64String($blocks[1].Data)
+                    $concatenated = [byte[]]::new($frame.Length * 2)
+                    [Array]::Copy($frame, 0, $concatenated, 0, $frame.Length)
+                    [Array]::Copy($frame, 0, $concatenated, $frame.Length, $frame.Length)
+                    $blocks[1].Data = [Convert]::ToBase64String($concatenated)
+                    $blocks[1].CompressedLength = $concatenated.Length
+                }
+                'an oversized frame window' {
+                    $frame = [byte[]]@(0x28, 0xB5, 0x2F, 0xFD, 0, 0x58)
+                    $blocks[1].Data = [Convert]::ToBase64String($frame)
+                    $blocks[1].CompressedLength = $frame.Length
+                }
+                'a mismatched compressed length' { $blocks[1].CompressedLength++ }
+                'a mismatched declared length' { $blocks[1].Length-- }
+                'an oversized compressed input' {
+                    $oversized = [byte[]]::new(4097)
+                    $blocks[1].Data = [Convert]::ToBase64String($oversized)
+                    $blocks[1].CompressedLength = $oversized.Length
+                }
+                'an oversized declared output' { $blocks[1].Length = 4097 }
+            }
+            if ($Scenario -eq 'a corrupt compressed frame') {
+                { Expand-KlipAroundDataBlock -Block $blocks[1] -MaximumLength 4096 -NegotiatedEncoding zstd } |
+                    Should -Throw
+            }
+            if ($Scenario -eq 'an oversized frame window') {
+                { Expand-KlipAroundDataBlock -Block $blocks[1] -MaximumLength 4096 -NegotiatedEncoding zstd } |
+                    Should -Throw '*window size*exceeds*'
             }
             $hello = @{ FileCount = 1; BlockSize = 4096; WindowSize = 2 }
             if ($Scenario -ne 'an unnegotiated compressed block') {
@@ -2302,12 +2381,19 @@ Describe 'Receiver recovery and metadata' {
             { Receive-KlipAround -DestinationPath $script:receiverDestination -SessionId 'compressed-safety' -Force -TimeoutSeconds 1 } |
                 Should -Throw $Expected
 
-            [IO.File]::ReadAllText($target) | Should -BeExactly 'existing destination'
+            if ($existingDestination) {
+                [IO.File]::ReadAllText($target) | Should -BeExactly 'existing destination'
+            }
+            else {
+                Test-Path -LiteralPath $target | Should -BeFalse
+            }
+            $script:receiverPartialObserved | Should -BeTrue
             @(Get-ChildItem -LiteralPath $script:receiverDestination -Filter '*.kliparound.part').Count | Should -Be 0
             Should -Invoke Publish-KlipAroundMessage -Times 0 -Exactly -ParameterFilter { $Message.MessageType -eq 'FILE_EOF_ACK' }
             if ($Scenario -ne 'a mismatched whole-file hash') {
                 $ack = @($script:receiverPublished | Where-Object MessageType -eq 'ACK_REPORT')[0]
-                @($ack.Payload.MissingSeqs).Count | Should -BeGreaterThan 0
+                $ack.Payload.AckNextSeq | Should -Be $(if ($Scenario -eq 'an unnegotiated compressed block') { 0 } else { 1 })
+                @($ack.Payload.MissingSeqs) | Should -Contain 1
             }
         }
 
