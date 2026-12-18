@@ -183,6 +183,186 @@ finally {
 }
 ```
 
+#### Reusable WSLC test image
+
+On Windows with the Windows Subsystem for Linux Container CLI (`wslc`), the
+following builds the [container recipe](Build/NativeClipboard.Containerfile)
+as a reusable Linux image with PowerShell, Pester, Xvfb and `xclip`. Building
+downloads the base image and packages. Run it from the repository root:
+
+```powershell
+wslc build --file .\Build\NativeClipboard.Containerfile --tag kliparound-native-test:local .\Build
+```
+
+The base image is pinned by digest and the Pester version follows CI. System
+packages come from the configured Ubuntu repositories and can change, so a
+rebuild is not guaranteed to be byte-identical. The image persists locally
+until removed; it does not contain a KlipAround checkout or test results.
+Check that the cached tools start without pulling an image or using a network:
+
+```powershell
+wslc run --rm --pull never --network none --entrypoint pwsh kliparound-native-test:local -NoLogo -NoProfile -Command 'Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop; Get-Command Xvfb,xclip -ErrorAction Stop'
+```
+
+For each native run, create a separate disposable container from this image
+with networking disabled, copy the current checkout into it rather than
+mounting the host workspace, and start a private Xvfb display with TCP
+listening disabled. Before enabling the native tests, inspect the container's
+mounts, display settings and X11 sockets: confirm they cannot reach the host
+display, WSLg clipboard, or a clipboard-enabled remote desktop. A container
+or the `--network none` option alone does not prove clipboard isolation.
+Obtain explicit approval for each native test activity as described above.
+
+Run the probe and transfer cases using that private display, record actual
+pass/fail/skip counts and exit codes, and discard the test container afterward.
+The image remains available for later runs; do not remove other containers,
+images, or volumes. Never retain clipboard envelopes or test files containing
+sensitive data in reports. This setup tests Linux, not the Windows clipboard
+adapter or RDP.
+
+#### Windows-to-container RDP transfer test
+
+This is separate from the Linux opt-in tests above: **do not run those tests
+on the RDP-connected display**. Obtain explicit operator approval to use the
+Windows host clipboard for the real transfer. It will be overwritten and not
+restored. Pause competing clipboard activity and use only synthetic test data.
+This procedure covers one Windows RDP client and one Linux xrdp server; it
+does not establish general RDP compatibility.
+
+Build the reusable native image above, then build the local
+[RDP image](Build/RdpClipboard.Containerfile). The RDP image and its generated
+test-server key are for local testing only; do not publish or share the image.
+The base image is local, but installing xrdp packages requires downloads.
+Repository package versions may change between builds.
+
+```powershell
+wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build
+```
+
+From the repository root, create a new container. Do not reuse an existing
+container with this name. Stop if a command fails or the port is occupied:
+
+```powershell
+wslc create --name kliparound-rdp-test --pull never --publish 127.0.0.1:33989:3389 --entrypoint sleep kliparound-rdp-test:local 3600
+wslc inspect --type container kliparound-rdp-test
+```
+
+Before starting services, verify the inspection shows no host mounts and
+publishes port 3389 only on host loopback port 33989. A loopback publication
+alone does not protect the container from other containers on its bridge
+network: ensure no untrusted peers can reach it. If these conditions cannot
+be verified, stop; do not start the RDP server.
+
+```powershell
+wslc start kliparound-rdp-test
+wslc exec kliparound-rdp-test sh -c 'set -e; mkdir -p /run/xrdp /work/rdpflow/out; chown -R kliptest:kliptest /work/rdpflow; /usr/sbin/xrdp-sesman; /usr/sbin/xrdp'
+Test-NetConnection -ComputerName 127.0.0.1 -Port 33989
+```
+
+Confirm `TcpTestSucceeded` is true. Set a temporary password interactively
+using `wslc exec -it kliparound-rdp-test passwd kliptest`; do not place it in
+commands, files, logs, or messages. Open Remote Desktop Connection to
+`127.0.0.1:33989`, enable clipboard under Local Resources, and sign in as
+`kliptest` with Xorg. The temporary server may present an untrusted
+certificate; verify the destination before deciding whether to continue.
+The display number may differ between sessions.
+
+Copy only the current module inputs and the test endpoint into the container.
+Create a new, empty host test directory and synthetic fixture:
+
+```powershell
+foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'Public', 'Private', 'lib', 'Build\RdpClipboardEndpoint.ps1')) {
+    wslc cp (Join-Path (Get-Location).Path $item) 'kliparound-rdp-test:/work/'
+    if ($LASTEXITCODE -ne 0) { throw "Copy failed: $item" }
+}
+$testDir = Join-Path ([IO.Path]::GetTempPath()) ('kliparound-rdp-' + [guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $testDir -ErrorAction Stop | Out-Null
+$fixture = Join-Path $testDir 'source.bin'
+[IO.File]::WriteAllText($fixture, ('KlipAround RDP transfer test data. ' * 600))
+wslc cp $fixture 'kliparound-rdp-test:/work/rdpflow/'
+if ($LASTEXITCODE -ne 0) { throw 'Copying the fixture failed.' }
+```
+
+In the RDP session's xterm, verify that `DISPLAY` identifies that session's
+Xorg display and that its X authority file is accessible. If `XAUTHORITY` is
+unset, X clients normally use `$HOME/.Xauthority`; check that file instead.
+Use the RDP session's own display, not a separate Xvfb display. Check
+redirection in both directions with disposable text before starting the
+endpoints:
+
+1. In Windows PowerShell, run `Set-Clipboard 'KlipAround-Windows-check'`.
+   In the RDP xterm, run `xclip -selection clipboard -o` and check for the
+   same text.
+2. In the RDP xterm, run
+   `printf %s KlipAround-Linux-check | xclip -selection clipboard`. In
+   Windows PowerShell, run `Get-Clipboard -Raw` and check for the same text.
+
+Do not copy or log clipboard envelopes. If either direction fails, stop
+rather than substituting a simulated clipboard.
+
+The [endpoint fixture](Build/RdpClipboardEndpoint.ps1) records only block
+encoding names in its marker file. For a Windows-to-Linux compressed run,
+first start the receiver in the RDP xterm:
+
+```sh
+mkdir -p /work/rdpflow/out/win-zstd
+pwsh -NoLogo -NoProfile -File /work/RdpClipboardEndpoint.ps1 -Role receiver -Manifest /work/KlipAround.psd1 -SessionId rdp-win-zstd -Path /work/rdpflow/out/win-zstd -Marker /work/rdpflow/unused.txt -Mode compressed
+```
+
+Promptly start the sender in Windows PowerShell 7 from the repository root;
+the waiting receiver can time out:
+
+```powershell
+pwsh -NoLogo -NoProfile -File .\Build\RdpClipboardEndpoint.ps1 -Role sender -Manifest (Resolve-Path .\KlipAround.psd1).Path -SessionId rdp-win-zstd -Path $fixture -Marker (Join-Path $testDir 'win-zstd.txt') -Mode compressed
+```
+
+Wait for both endpoints and check their exit codes immediately: use
+`$LASTEXITCODE` in Windows PowerShell and `echo $?` in the RDP xterm.
+Both must be zero. Compare
+`Get-FileHash -Algorithm SHA256 $fixture` with
+`wslc exec --user kliptest kliparound-rdp-test sha256sum /work/rdpflow/out/win-zstd/source.bin`.
+The sender's marker must contain `zstd` for an observed compressed block;
+successful transfer alone does not prove compression was used.
+
+For a Linux-to-Windows compressed run, prepare an empty Windows destination
+and start its receiver:
+
+```powershell
+$destination = Join-Path $testDir 'linux-zstd'
+New-Item -ItemType Directory -Path $destination -ErrorAction Stop | Out-Null
+pwsh -NoLogo -NoProfile -File .\Build\RdpClipboardEndpoint.ps1 -Role receiver -Manifest (Resolve-Path .\KlipAround.psd1).Path -SessionId rdp-linux-zstd -Path $destination -Marker (Join-Path $testDir 'unused.txt') -Mode compressed
+```
+
+Promptly start the Linux sender in the RDP xterm:
+
+```sh
+pwsh -NoLogo -NoProfile -File /work/RdpClipboardEndpoint.ps1 -Role sender -Manifest /work/KlipAround.psd1 -SessionId rdp-linux-zstd -Path /work/rdpflow/source.bin -Marker /work/rdpflow/linux-zstd.txt -Mode compressed
+```
+
+Wait for both endpoints and check that both exit codes are zero. Compare
+`Get-FileHash -Algorithm SHA256 $fixture` and
+`Get-FileHash -Algorithm SHA256 (Join-Path $destination 'source.bin')`.
+Read `/work/rdpflow/linux-zstd.txt` for the sender's block encodings; it must
+contain `zstd`. Repeat both directions with distinct session IDs, fresh
+destination directories and markers, and `-Mode raw` on both endpoints.
+Each raw marker must be nonempty and contain only `raw`. Record endpoint exit codes, hashes
+matching or not, and marker counts; do not record clipboard contents.
+
+The fixture's mock-based checks do not access a clipboard and can be run
+independently in a fresh PowerShell process:
+
+```powershell
+Invoke-Pester -Path .\Build\RdpClipboardEndpoint.Tests.ps1 -CI
+```
+
+These checks do not replace a real transfer or prove RDP compatibility.
+
+When finished, disconnect the RDP session, stop and remove only the dedicated
+container with `wslc stop kliparound-rdp-test` and
+`wslc remove kliparound-rdp-test`, and remove the named synthetic files and
+empty directories under `$testDir`. The local images remain for future use.
+Do not delete unrelated containers, images, or files.
+
 See the [compatibility record](docs/compatibility.md) for evidence and
 outstanding gaps.
 
