@@ -240,9 +240,22 @@ not establish which conditions apply to the bundled assembly. The package's
 recorded source revision is
 `7601f4f6225089ffb291dc7d58293c7bbf5c5d4f`. Its
 [source project](https://github.com/dotnet/corefx/blob/7601f4f6225089ffb291dc7d58293c7bbf5c5d4f/src/System.Threading.Tasks.Extensions/src/System.Threading.Tasks.Extensions.csproj)
-lists local and shared .NET source files, references, and imported build
-files; inspecting that list alone does not establish a complete provenance
-or determine whether any entry in the wider notice applies.
+lists one package-local source file (`ThrowHelper.cs`) plus seven shared
+CoreLib source files. Their pinned source headers each identify the .NET
+Foundation MIT license; the package project also references
+`System.Runtime.CompilerServices.Unsafe`. The pinned package source directory
+contains no other C# files. This is evidence against an obvious direct use of
+the third-party projects named in the broad notice, but it does not prove that
+none of their code or notices applies to this compiled asset.
+
+The package's `THIRD-PARTY-NOTICES.TXT` itself states that its attached
+notices are "provided for information only"; it lists multiple upstream
+projects and does not map them to this package's asset. No source-to-binary
+mapping, per-package applicability statement, or legal determination was
+found. Therefore the technical review cannot establish either that the named
+third-party conditions apply to this DLL or that they can safely be omitted.
+The exact package notice remains linked in the root notice, but is not
+currently included in the offline payload.
 
 The other four bundled Microsoft packages' cached package roots contain no
 separate license or notice files; their package metadata identifies MIT
@@ -252,15 +265,18 @@ offline. Before shipping, obtain a maintainer or legal review of the
 applicable terms and decide what must accompany both distribution paths.
 Including the unmodified upstream notice offline is a conservative option,
 not proof that all obligations have been satisfied. T017 remains open; this
-is evidence for review, not a legal opinion or production approval.
+is evidence for review, not a legal opinion or production approval. The
+operator must choose whether to include the full upstream notice in both
+payloads while applicability remains unresolved, or wait for maintainer/legal
+determination before changing the distribution.
 
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
-upstream third-party notice review and any required offline redistribution,
-actual Windows package-manager and online distribution validation, in-host
-validation of the other supported PowerShell 7 runtime families, and
-unresolved dependency/interleaving conflicts.
+maintainer/legal determination of notice applicability and any required
+offline-payload changes, actual Windows package-manager and online distribution
+validation, in-host validation of the other supported PowerShell 7 runtime
+families, and unresolved dependency/interleaving conflicts.
 
 **Beta version follow-up (2026-12-17):** The manifest now declares numeric
 `ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package
