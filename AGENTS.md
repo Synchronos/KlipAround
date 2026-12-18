@@ -26,6 +26,10 @@ Follow [the existing checks](CONTRIBUTING.md#run-the-existing-checks) and the [C
 - Report executed commands, results, skips, failures, and limitations accurately.
 - Never treat skipped, filtered, or simulated tests as evidence of complete validation or native platform support.
 
+## Execution blockers
+
+Before requesting approval or changing a plan to unblock work, identify the known blockers and explain what they prevent, citing the applicable shareable requirements and locations. State whether the requested approval or change would resolve them, and offer practical alternatives with their limits. If a blocker or its rationale cannot be disclosed or is unknown, say so without inventing an explanation.
+
 ## Agent refusal diagnostics
 
 VS Code runtime diagnostics are the preferred source of evidence for model requests, tool execution, and delegated agent activity. Enable diagnostic capture before starting agent work when investigating intermittent failures; capture may not be retroactive.
@@ -46,7 +50,8 @@ Use VS Code's Agent Debug Logs and Chat Debug view, when available, to correlate
 
 Native clipboard operations can overwrite clipboard contents without restoring them.
 
-- Run native clipboard tests, including the Linux probe and transfer tests enabled by `KLIPAROUND_TEST_REAL_CLIPBOARD=1`, only with explicit operator approval in a disposable environment using a private X11 display. The flag is neither consent nor isolation.
+- Run the opt-in Linux native probe and transfer tests only with explicit operator approval in a disposable environment using a private X11 display, without host clipboard or RDP forwarding. The flag `KLIPAROUND_TEST_REAL_CLIPBOARD=1` is neither consent nor isolation.
+- For a separate Windows-to-container RDP transfer test, the operator may explicitly approve using the Windows host clipboard. Use a disposable container and test data, prevent competing clipboard activity, and acknowledge that clipboard contents will be overwritten and not restored. Do not run the Linux opt-in tests in that RDP-connected display.
 - Obtain explicit approval before running real transfers, benchmarks, or `Test-KlipAroundTransport -NoRestoreClipboard`.
 
 See [simulated versus native testing](CONTRIBUTING.md#simulated-versus-native-testing).
