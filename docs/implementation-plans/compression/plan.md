@@ -231,6 +231,29 @@ selector and offline-bootstrap command above passed 32, failed 0, skipped 0,
 with 233 filtered on Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
 PowerShell 7; each process exited 0. No clipboard access was enabled.
 
+**Tasks.Extensions notice review (2026-12-17):** The bundled net462
+`System.Threading.Tasks.Extensions.dll` matches the cached 4.5.4 package's
+net461 asset by SHA-256. That package includes an MIT license and a separate
+.NET Core-wide third-party notice. The notice describes itself as informational
+and contains notices with different conditions; that description alone does
+not establish which conditions apply to the bundled assembly. The package's
+recorded source revision is
+`7601f4f6225089ffb291dc7d58293c7bbf5c5d4f`. Its
+[source project](https://github.com/dotnet/corefx/blob/7601f4f6225089ffb291dc7d58293c7bbf5c5d4f/src/System.Threading.Tasks.Extensions/src/System.Threading.Tasks.Extensions.csproj)
+lists local and shared .NET source files, references, and imported build
+files; inspecting that list alone does not establish a complete provenance
+or determine whether any entry in the wider notice applies.
+
+The other four bundled Microsoft packages' cached package roots contain no
+separate license or notice files; their package metadata identifies MIT
+licensing. This inventory does not rule out applicable notices elsewhere.
+The branch notice links the Tasks.Extensions file but does not include it
+offline. Before shipping, obtain a maintainer or legal review of the
+applicable terms and decide what must accompany both distribution paths.
+Including the unmodified upstream notice offline is a conservative option,
+not proof that all obligations have been satisfied. T017 remains open; this
+is evidence for review, not a legal opinion or production approval.
+
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
