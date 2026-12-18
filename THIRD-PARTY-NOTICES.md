@@ -31,8 +31,10 @@ System.Threading.Tasks.Extensions also includes a separate
 [upstream third-party notices file](https://github.com/dotnet/corefx/blob/7601f4f6225089ffb291dc7d58293c7bbf5c5d4f/THIRD-PARTY-NOTICES.TXT).
 The exact file is included as
 `THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt` in the module,
-package, and offline bootstrap as a precaution. Its applicability to the
-bundled assembly remains under review; inclusion is not a legal determination.
+package, and offline bootstrap. The project maintainer considers the upstream
+notices applicable to the bundled assembly, to the best of their understanding
+(2026-12-17). This records the maintainer's assessment, not an external legal
+opinion.
 
 ## MIT license
 

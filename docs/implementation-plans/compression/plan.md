@@ -223,7 +223,8 @@ separate third-party notice is linked to its recorded upstream source
 revision, but is not included in the offline payload. The upstream and cached
 package notice texts matched after line-ending normalization; an initial
 byte-for-byte comparison failed because the line endings differ. Review of
-that notice's applicability and redistribution requirements remains open.
+that notice's applicability and redistribution requirements remained open at
+this point; see the subsequent maintainer assessment below.
 
 On Windows PowerShell 7, errors-only PSScriptAnalyzer reported 0 errors and
 the packaging tests passed 2, failed 0, skipped 0 (exit 0). The targeted
@@ -256,26 +257,26 @@ found. Therefore the technical review cannot establish either that the named
 third-party conditions apply to this DLL or that they can safely be omitted.
 The exact package notice remains linked in the root notice and is now
 included in both package and offline-bootstrap source payloads following the
-operator's precautionary choice below.
+operator's precautionary choice. The maintainer subsequently accepted the
+upstream notices as applicable to the bundled assembly, based on their best
+understanding; see the assessment below.
 
 The other four bundled Microsoft packages' cached package roots contain no
 separate license or notice files; their package metadata identifies MIT
 licensing. This inventory does not rule out applicable notices elsewhere.
-Before shipping, obtain a maintainer or legal review of the applicable terms
-and confirm what must accompany both distribution paths.
-**Operator decision (2026-12-17):** Include the exact upstream notice in both
-package and offline-bootstrap payloads as a precaution while applicability
-remains unresolved. This does not establish that each notice applies, replace
-maintainer/legal review, or approve production distribution. T017 remains
-open.
+**Maintainer assessment (2026-12-17):** The maintainer accepts the upstream
+notices as applicable to the bundled assembly, to the best of their
+understanding. The full notice is included in both package and offline-
+bootstrap payloads. This records the maintainer's assessment, not an external
+legal opinion or production approval. T017 remains open for its other
+validation and dependency/loading work.
 
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
-maintainer/legal determination of notice applicability, actual Windows
-package-manager and online distribution validation, in-host validation of the
-other supported PowerShell 7 runtime families, and unresolved
-dependency/interleaving conflicts.
+actual Windows package-manager and online distribution validation, in-host
+validation of the other supported PowerShell 7 runtime families, and
+unresolved dependency/interleaving conflicts.
 
 **Beta version follow-up (2026-12-17):** The manifest now declares numeric
 `ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package
@@ -299,8 +300,9 @@ Focused bootstrap tests passed 32/32 (233 filtered) on Windows PowerShell
 5.1.26100.10248, Windows PowerShell 7.7.1, and Ubuntu PowerShell 7.7.0; each
 process exited 0. Package tests passed 2/2 on Windows PowerShell 7.7.1.
 PSScriptAnalyzer reported zero errors, and `git diff --check` passed.
-Applicability remains unresolved; these checks establish payload behavior,
-not a legal determination or production approval.
+The maintainer's current assessment accepts notice applicability based on
+their best understanding. These checks establish payload behavior, not an
+external legal opinion or production approval.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
 text, repetitive, random, and already-compressed data in an isolated prototype.
