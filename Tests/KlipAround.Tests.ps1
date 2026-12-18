@@ -2909,6 +2909,33 @@ Describe 'Clipboard command wrappers' {
 
 Describe 'Linux clipboard errors' {
     InModuleScope KlipAround {
+        BeforeAll {
+            if (-not ('KlipAroundBlockingCloseWriter' -as [type])) {
+                Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+
+public sealed class KlipAroundBlockingCloseWriter : StreamWriter {
+    public readonly ManualResetEventSlim Started = new ManualResetEventSlim();
+    public readonly ManualResetEventSlim Release = new ManualResetEventSlim();
+
+    public KlipAroundBlockingCloseWriter(Stream stream)
+        : base(stream, new UTF8Encoding(false), 1024, true) { }
+
+    public override void Close() {
+        Started.Set();
+        if (!Release.Wait(TimeSpan.FromSeconds(10))) {
+            throw new TimeoutException("Test close was not released.");
+        }
+        base.Close();
+    }
+}
+'@
+            }
+        }
+
         It 'reports when xclip is unavailable' {
             if ($PSVersionTable.PSEdition -eq 'Desktop') {
                 Set-ItResult -Skipped -Because 'The xclip subprocess requires PowerShell Core on Linux.'
@@ -2935,6 +2962,148 @@ Describe 'Linux clipboard errors' {
             }
             finally {
                 $env:DISPLAY = $originalDisplay
+            }
+        }
+
+        It 'flushes buffered input while closing it off the calling thread' {
+            $stream = [IO.MemoryStream]::new()
+            $writer = [KlipAroundBlockingCloseWriter]::new($stream)
+            try {
+                $writer.Write('buffered input')
+                $close = Start-KlipAroundXclipInputClose -Writer $writer
+                $writer.Started.Wait(5000) | Should -BeTrue
+                $close.IsCompleted | Should -BeFalse
+                $writer.Release.Set()
+                $close.Wait(5000) | Should -BeTrue
+                [Text.Encoding]::UTF8.GetString($stream.ToArray()) | Should -Be 'buffered input'
+            }
+            finally {
+                $writer.Release.Set()
+                $stream.Dispose()
+            }
+        }
+
+        It 'unblocks a real pipe close after its stalled child is stopped' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
+                return
+            }
+
+            $process = [Diagnostics.Process]::new()
+            $process.StartInfo.FileName = '/bin/sh'
+            $process.StartInfo.Arguments = '-c "exec sleep 30"'
+            $process.StartInfo.UseShellExecute = $false
+            $process.StartInfo.RedirectStandardInput = $true
+            $started = $false
+            $write = $null
+            $close = $null
+            try {
+                [void]$process.Start()
+                $started = $true
+                $writer = $process.StandardInput
+                $writer.AutoFlush = $false
+                $bytes = [byte[]]::new(4194304)
+                $write = $writer.BaseStream.WriteAsync($bytes, 0, $bytes.Length)
+                $writer.Write('buffered input')
+                $close = Start-KlipAroundXclipInputClose -Writer $writer
+                $close.Wait(500) | Should -BeFalse
+
+                Stop-Process -Id $process.Id -ErrorAction Stop
+                $process.WaitForExit(5000) | Should -BeTrue
+                try {
+                    [void]$close.Wait(5000)
+                }
+                catch {
+                    if (-not $close.IsFaulted) { throw }
+                }
+                $close.IsCompleted | Should -BeTrue
+            }
+            finally {
+                if ($started -and -not $process.HasExited) {
+                    Stop-Process -Id $process.Id -ErrorAction Stop
+                    [void]$process.WaitForExit(5000)
+                }
+                if ($null -ne $write -and $write.IsFaulted) { $null = $write.Exception }
+                if ($null -ne $close -and $close.IsFaulted) { $null = $close.Exception }
+                $process.Dispose()
+            }
+        }
+
+        It 'reports a close-only <ErrorKind> error with child exit <ExitCode>' -TestCases @(
+            @{ ExitCode = 0; ErrorKind = 'io'; Expected = '*synthetic close failure*' }
+            @{ ExitCode = 42; ErrorKind = 'io'; Expected = '*xclip failed (exit 42): synthetic child failure*' }
+            @{ ExitCode = 42; ErrorKind = 'unexpected'; Expected = '*synthetic unexpected close failure*' }
+        ) {
+            param($ExitCode, $ErrorKind, $Expected)
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
+                return
+            }
+
+            $fakeDirectory = Join-Path $TestDrive "fake-xclip-close-$ExitCode-$ErrorKind"
+            [void](New-Item -ItemType Directory -Path $fakeDirectory -ErrorAction Stop)
+            $fakeXclip = Join-Path $fakeDirectory 'xclip'
+            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`nIFS= read -r line`nprintf '%s\n' 'synthetic child failure' >&2`nexit $ExitCode`n")
+            & chmod +x $fakeXclip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not make the xclip test executable.' }
+            $script:closeError = if ($ErrorKind -eq 'io') {
+                [IO.IOException]::new('synthetic close failure')
+            }
+            else {
+                [InvalidOperationException]::new('synthetic unexpected close failure')
+            }
+            Mock Start-KlipAroundXclipInputClose {
+                [Threading.Tasks.Task]::FromException($script:closeError)
+            }
+            $originalPath = $env:PATH
+            $originalDisplay = $env:DISPLAY
+            try {
+                $env:PATH = "${fakeDirectory}:$originalPath"
+                $env:DISPLAY = ':test'
+                { Invoke-KlipAroundXclip -Operation Write -Text "input`n" -TimeoutMilliseconds 5000 } |
+                    Should -Throw $Expected
+                Should -Invoke Start-KlipAroundXclipInputClose -Times 1 -Exactly
+            }
+            finally {
+                $env:PATH = $originalPath
+                $env:DISPLAY = $originalDisplay
+            }
+        }
+
+        It 'times out a stalled input close and stops its child' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
+                return
+            }
+
+            $fakeDirectory = Join-Path $TestDrive 'fake-xclip-stalled-close'
+            [void](New-Item -ItemType Directory -Path $fakeDirectory)
+            $fakeXclip = Join-Path $fakeDirectory 'xclip'
+            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`necho `$`$ > `"`$KLIPAROUND_TEST_XCLIP_PID`"`nexec sleep 30`n")
+            & chmod +x $fakeXclip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not make the xclip test executable.' }
+            $script:closeCompletion = [Threading.Tasks.TaskCompletionSource[bool]]::new()
+            Mock Start-KlipAroundXclipInputClose { $script:closeCompletion.Task }
+            $originalPath = $env:PATH
+            $originalDisplay = $env:DISPLAY
+            $originalPidFile = $env:KLIPAROUND_TEST_XCLIP_PID
+            try {
+                $env:PATH = "${fakeDirectory}:$originalPath"
+                $env:DISPLAY = ':test'
+                $env:KLIPAROUND_TEST_XCLIP_PID = Join-Path $fakeDirectory 'pid'
+                $timer = [Diagnostics.Stopwatch]::StartNew()
+                { Invoke-KlipAroundXclip -Operation Write -Text 'input' -TimeoutMilliseconds 500 } |
+                    Should -Throw '*xclip Write timed out*'
+                $timer.Elapsed.TotalSeconds | Should -BeLessThan 5
+                $childId = [int][IO.File]::ReadAllText($env:KLIPAROUND_TEST_XCLIP_PID)
+                Get-Process -Id $childId -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+                Should -Invoke Start-KlipAroundXclipInputClose -Times 1 -Exactly
+            }
+            finally {
+                [void]$script:closeCompletion.TrySetResult($true)
+                $env:PATH = $originalPath
+                $env:DISPLAY = $originalDisplay
+                $env:KLIPAROUND_TEST_XCLIP_PID = $originalPidFile
             }
         }
 

@@ -65,7 +65,7 @@ in both directions. That manual check also replaces clipboard contents.
 | `Set-Clipboard` or `Get-Clipboard` unavailable | Check that the command is running in a supported Windows PowerShell environment, or Linux PowerShell 7 with `xclip`. | Use a supported runtime and platform prerequisites. Do not substitute an in-memory clipboard: it cannot connect separate processes. |
 | Linux reports `xclip` missing | Inspect `Get-Command xclip -ErrorAction SilentlyContinue`. | Install `xclip` using the host's package manager, then confirm access to the intended X11-compatible display. |
 | Linux reports `DISPLAY` unset or inaccessible, or `xclip failed` | Inspect `$env:DISPLAY` and display access permissions. | Run in the intended X11 or XWayland desktop session with legitimate display access. Setting `DISPLAY` to an arbitrary value does not grant access. Native Wayland-only and headless sessions without X11 clipboard access are unsupported. |
-| `xclip Read` or `Write` times out | The display or clipboard owner may be unresponsive. | Restore display access, then retry with a disposable file. KlipAround bounds these operations and stops its stalled subprocess; do not kill processes by name. |
+| `xclip Read` or `Write` times out | The display or clipboard owner may be unresponsive. | Restore display access, then retry with a disposable file. KlipAround stops its stalled subprocess, including when waiting for input-pipe closure; do not kill processes by name. |
 | Destination does not resolve or is not a folder | The receiver requires an existing directory. | Create or select the correct directory and check write permissions before restarting. |
 | Target file already exists | Compare it with the source; it may be a completed file from an earlier attempt. | Use a new destination or intentionally authorize replacement with `-Force`. Never add `-Force` just to suppress an unexplained error. |
 | Invalid received filename | The receiver rejects rooted paths, directory components, and names invalid on its platform. | Rename the source file to a name valid on the destination platform. Do not weaken path validation. |
@@ -75,6 +75,8 @@ in both directions. That manual check also replaces clipboard contents.
 
 When a Linux clipboard write encounters a broken pipe and `xclip` exits with an
 error, KlipAround reports the `xclip` exit code and diagnostic instead.
+Input-pipe close runs on a worker so the caller can time out; a blocked
+operating-system close cannot itself be forcibly cancelled.
 
 ### Provisional compression branch
 

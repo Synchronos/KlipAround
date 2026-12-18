@@ -2026,6 +2026,38 @@ included those files and the about help. With native clipboard opt-in disabled,
 PowerShell 7.5.0 in a network-disabled disposable container passed 257 tests,
 skipped 13, failed 0, and filtered 0; it exited 0. The container was removed.
 
+**Linux input-close follow-up (2026-12-18 UTC):** Input-pipe closure now runs
+on a thread-pool worker; the caller waits using the remaining clipboard timeout
+and stops a still-running child on timeout. A blocked operating-system close
+cannot itself be forcibly cancelled. A synthetic blocked-pipe test confirmed
+that stopping its child released the close worker in that scenario, but this
+is not proof that every operating-system stall will unblock.
+
+The Linux focused close and subprocess selection passed 11 tests, failed 0,
+skipped 0, and did not run 265 (exit 0). It covered buffered-data flushing,
+real blocked-pipe cleanup, close-only I/O and unexpected failures, child
+error precedence, and a stalled close. Before implementation the new cases
+failed because the close helper did not exist. The first blocked-pipe test
+attempt failed because its writer used autoflush; disabling autoflush for
+that synthetic setup produced the intended blocked-close scenario.
+
+With explicit approval, an isolated disposable WSLC container with a private
+Xvfb display ran `wslc exec kliparound-close-check sh /work/run-native.sh`.
+The inaccessible-display case, native clipboard round trip, and native
+boundary-file transfer passed. The filtered run passed 28, failed 0,
+skipped 0, and did not run 246 (exit 0); the broader selection also included
+simulated transfer and legacy cases. The temporary container was removed.
+The targeted Windows PowerShell 7 and 5.1 clipboard selections passed 16
+and 15 tests, with 17 and 18 skipped and 243 not run respectively. The
+PowerShell 7 errors-only analyzer reported zero errors and packaging passed
+2 of 2. With native clipboard opt-in disabled, full module-suite runs passed
+256 and skipped 20 on Windows PowerShell 7, passed 257 and skipped 19 on
+Windows PowerShell 5.1, and passed 263 and skipped 13 on Linux PowerShell
+7.5.0. All three had zero failures and zero filtered tests and exited 0.
+The Linux suite used a disposable network-disabled container that was removed.
+Platform and opt-in skips are not native clipboard or Windows two-process
+evidence.
+
 **Windows-to-container RDP transfers (2026-12-18 UTC):** With explicit
 operator approval to overwrite the Windows host clipboard without restoration,
 used a disposable WSLC container with xrdp 0.9.24, xorgxrdp 0.9.19, and
@@ -2147,7 +2179,8 @@ not full-suite evidence.
   cases must still follow the contributor guide's disposable private-X11
   requirements, without a forwarded host clipboard or RDP connection.
 - The previously failing inaccessible-display case passed after the Linux
-  clipboard fix above; the close-only and synchronous-close limits remain.
+  clipboard fix above. Close-only failure and timeout behavior were tested;
+  a blocked operating-system close still cannot be forcibly cancelled.
   A separate local Windows native two-process transfer remains unverified.
   The RDP test above covers one Windows/Linux
   configuration only; other RDP configurations remain unverified. Except for

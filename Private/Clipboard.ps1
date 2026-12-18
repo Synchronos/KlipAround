@@ -251,6 +251,18 @@ function New-KlipAroundClipboardListener {
     }
 }
 
+function Start-KlipAroundXclipInputClose {
+    [CmdletBinding()]
+    [OutputType([System.Threading.Tasks.Task])]
+    param(
+        [Parameter(Mandatory)]
+        [System.IO.StreamWriter]$Writer
+    )
+
+    $close = [System.Delegate]::CreateDelegate([System.Action], $Writer, 'Close')
+    return [System.Threading.Tasks.Task]::Run($close)
+}
+
 function Invoke-KlipAroundXclip {
     [CmdletBinding()]
     param(
@@ -332,11 +344,16 @@ function Invoke-KlipAroundXclip {
             }
         }
         try {
-            $process.StandardInput.Close()
+            $close = Start-KlipAroundXclipInputClose -Writer $process.StandardInput
+            $closeCompleted = $close.Wait((& $remainingMilliseconds))
         }
         catch {
             if (-not (& $isInputIOException $_.Exception)) { throw }
             if (-not $inputError) { $inputError = $_ }
+            $closeCompleted = $true
+        }
+        if (-not $closeCompleted) {
+            throw [System.InvalidOperationException]::new($timeoutMessage)
         }
         if (-not $process.WaitForExit((& $remainingMilliseconds))) {
             throw [System.InvalidOperationException]::new($timeoutMessage)
