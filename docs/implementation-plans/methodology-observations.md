@@ -74,3 +74,45 @@ change the methodology.
 The [compression plan](compression/plan.md) retains the implementation and
 validation evidence. Earlier immutable snapshots may contain observations that
 were subsequently moved here; they remain historical.
+
+## Follow-up — 2026-12-18 UTC
+
+- Planning tools have different artifact contracts. The external planning
+  quality gate expected a separate full specification and constitution, along
+  with traceability and testing-strategy details. It was not run while those
+  inputs remained unresolved, so no quality-gate result was established. The
+  missing constitution was one input gap, not the only one. The implementation
+  workflow also lists a constitution among its required artifacts. In
+  contrast, this repository's [plan guide](README.md) does not require a
+  separate constitution, and the snapshot generator's `--constitution`
+  argument is optional; copying a file does not ratify it.
+- The demonstrated cost was workflow friction and inability to claim the
+  external gate result, not a confirmed implementation defect. The active
+  plan and contributor guidance retained the project constraints, while the
+  separate draft constitution had been consolidated during the planning-style
+  pilot ([ADR 0019](../decisions/0019-select-implementation-planning-style.md)).
+- Before invoking an external planning or implementation workflow, inspect its
+  actual input contract and distinguish required artifacts from optional
+  snapshots. If a consumer requires a constitution, first check whether it
+  accepts referenced authoritative documents or requires explicit principles
+  and other standalone inputs. A thin adapter may reduce duplication, but it
+  must not be presented as a quality-gate pass or as sufficient by itself.
+  External compatibility remains unverified; adding a constitution alone
+  would not satisfy the gate's separate specification and testing-strategy
+  requirements.
+- During native-clipboard test planning, blockers were not initially explained
+  together with what they prevented, whether the requested approval would
+  resolve them, and the available alternatives. This caused avoidable
+  back-and-forth, not a confirmed implementation defect. Operator consent and
+  environment isolation are separate prerequisites; approval alone does not
+  establish that a native test environment is safe or ready.
+  **Addressed in agent guidance:** [AGENTS.md](../../AGENTS.md#execution-blockers)
+  now requires listing blockers, their effects, whether the requested decision
+  resolves them, and alternatives with limits. Its
+  [clipboard guidance](../../AGENTS.md#clipboard-operations) distinguishes
+  the environment-specific cases.
+
+The [compression plan](compression/plan.md) remains authoritative for this
+workstream's requirements, decisions, and evidence. This observation does not
+change the repository's planning format or establish a ratified
+repository-wide constitution.
