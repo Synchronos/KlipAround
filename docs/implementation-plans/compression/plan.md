@@ -1928,8 +1928,113 @@ In PowerShell 7, `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
 .\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop` reported
 zero errors. The contributor-documented Pester configuration for
 `.\Build\New-KlipAroundPackage.Tests.ps1` reported 2 passed, 0 failed,
-0 skipped, exit 0. Linux, native clipboard/RDP, and compression benchmark
-comparisons remain unverified.
+0 skipped, exit 0. Linux native validation remains limited by the
+inaccessible-display failure recorded above. At that time, Windows native
+two-process/RDP validation and compression benchmark comparisons were
+unverified; see the later RDP test below.
+
+**Windows native clipboard probe (2026-12-18 UTC):** With explicit operator
+approval, ran `Test-KlipAroundTransport -ProbeClipboardBytes 4096
+-NoRestoreClipboard` after importing the checkout module in Windows PowerShell
+7.7.1 Core and Windows PowerShell 5.1.26100.10248 Desktop. Both exited 0 and
+reported `Succeeded=True`, `RoundTripMatch=True`, and 4,096 bytes written and
+read in the `Console` session (`IsRemoteDesktop=False`). Each probe left its
+payload on the system clipboard; the PowerShell 5.1 probe ran last. This
+verifies same-session Windows text clipboard read/write only, not a
+two-process file transfer, cross-session sharing, or RDP.
+
+**Reusable Linux test image (2026-12-18 UTC):** With operator approval,
+WSLC built a local image containing PowerShell 7.5.0, Pester 6.2.0, Xvfb,
+and xclip. A disposable `wslc run --rm --pull never --network none` invocation
+imported Pester and found both executables, exiting 0. The image is retained
+for future tests; the build recipe and isolation prerequisites are documented
+in the [contributor guide](../../../CONTRIBUTING.md#reusable-wslc-test-image).
+This offline tool check did not start Xvfb, verify clipboard isolation, or run
+a native clipboard test or transfer.
+
+**WSLC native clipboard tests (2026-12-18 UTC):** With explicit operator
+approval, created a dedicated container from that image with network mode
+`none` and copied only the checkout module, runtime assets, and tests into it.
+Inspection showed no configured mounts, host display variables, WSLg mount,
+or existing X11 sockets. A private Xvfb display was started with TCP
+listening disabled. The session-only harness ran
+`wslc exec kliparound-native-def21541 sh /work/run-native.sh`, selecting the
+two native clipboard cases and the multi-file transfer group. Pester 6.2.0
+on PowerShell 7.5.0 reported 23 passed, 1 failed, 4 skipped, and 239 not run;
+the command exited 1. The native clipboard round-trip and native boundary
+file transfer passed. The inaccessible-display case failed because a broken
+pipe was reported instead of the expected `xclip failed`, reproducing the
+previously recorded failure. The four legacy cases were skipped because the
+legacy package was not copied into the container. Other selected transfer
+cases use simulated clipboard transport.
+
+A separate session-only harness ran
+`wslc exec kliparound-native-def21541 sh /work/two-process.sh` with a fresh
+private Xvfb display. Sender and receiver ran in distinct PowerShell processes
+for each mode. A repetitive 20,400-byte file had matching SHA-256 hashes after
+both transfers. The sender's test-only wrapper recorded five Zstandard blocks
+in the compressed run and five raw blocks in the `-NoCompression` control;
+both endpoint pairs exited 0 and the harness exited 0. Only block encoding
+metadata was recorded, not clipboard envelopes. This is a local Linux
+two-process test, not Windows, RDP, cross-desktop, or full-suite validation.
+An initial shell invocation failed on CRLF line endings; after correction,
+the first Pester filter selected only the two probe cases, and a later
+attempt stopped before testing because the previous Xvfb run had left an
+empty socket directory. The final runs above used a corrected filter and
+checked for an existing socket instead. The dedicated container was stopped
+and removed; the reusable image remains.
+
+**Windows-to-container RDP transfers (2026-12-18 UTC):** With explicit
+operator approval to overwrite the Windows host clipboard without restoration,
+used a disposable WSLC container with xrdp 0.9.24, xorgxrdp 0.9.19, and
+xclip 0.13. Its RDP port was published to host loopback, with no configured
+host mounts. The operator connected the Windows RDP client with clipboard
+redirection and confirmed competing clipboard activity was paused. The Linux
+endpoint used the RDP session's own Xorg display; the opt-in Linux native
+tests were not run on that display. Synthetic marker checks verified
+clipboard redirection in both directions.
+
+A separate session-only PowerShell harness ran a 21,000-byte repetitive test
+file from Windows PowerShell 7.7.1 to Linux PowerShell 7.5.0 and in the
+reverse direction, with a 4,096-byte block size and window size 1. For each
+direction it ran both opportunistic compression and `-NoCompression`.
+All four transfers completed with both endpoints exiting 0 and matching
+SHA-256 hashes. A test-only sender wrapper recorded six Zstandard blocks in
+each compression run and six raw blocks in each control. The harness exited
+0. It recorded block encoding metadata, not clipboard envelopes.
+
+This tests one local Windows-client-to-xrdp configuration, without KlipAround
+message authentication, and is not a benchmark, a full runtime matrix, or proof of
+general RDP compatibility. Windows PowerShell 5.1 and other RDP clients and
+servers were not tested. An initial version-query command had a PowerShell
+quoting error; the corrected query reported the versions above. The RDP
+container was stopped and removed. The local xrdp test image remains, as
+does the previously built private-X11 test image.
+
+**RDP fixture reproducibility (2026-12-18 UTC):** Saved the
+[RDP image recipe](../../../Build/RdpClipboard.Containerfile), the
+[endpoint fixture](../../../Build/RdpClipboardEndpoint.ps1), and the
+[operator procedure](../../../CONTRIBUTING.md#windows-to-container-rdp-transfer-test).
+The documented `wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build`
+completed using cached layers. A disposable setup-check container had no
+configured host mounts, published its RDP port on loopback, started xrdp,
+accepted a loopback TCP connection, imported the copied module, and parsed
+the fixture; it was removed without an RDP login or clipboard access.
+
+The [mock-based fixture tests](../../../Build/RdpClipboardEndpoint.Tests.ps1)
+passed 5 of 5 with no skips in fresh Windows PowerShell 5.1 and PowerShell 7
+processes and in a disposable Linux container with networking disabled.
+They check sender encoding markers, receiver mode, and invalid inputs without
+accessing a clipboard. An initial manual invalid-input check used a
+nonexistent exception type and failed; the corrected check passed. The saved
+fixture has input guards absent from the session-only harness used in the
+live test above. No new live RDP transfer was run with the saved fixture, so
+these checks do not extend the earlier native transfer evidence.
+Both Windows runtimes passed source manifest validation and import.
+PowerShell 7's contributor-documented PSScriptAnalyzer errors-only check
+reported zero errors, and the package test file passed 2 of 2 tests. The
+focused compression block-size run passed 11 tests with 256 not run; it is
+not full-suite evidence.
 
 ## Decisions, deviations, and open items
 
@@ -1977,13 +2082,31 @@ comparisons remain unverified.
   10 skipped, 0 not run) in 373.34 seconds, including the existing slow
   transfer matrix. Native clipboard opt-in was disabled. The full unfiltered
   suite has not been run on the other supported runtimes.
-- Specify a supported dependency-loading strategy with explicit failure
-  behavior. The operator accepted the known loading limitations; the
-  PowerShell 5.1 prototype crash was isolated to the full
+- **Accepted evaluation loading limitation (2026-12-17):** Retain
+  module-relative in-process loading with explicit errors for conflicts
+  detected by the pre-load and post-load checks. An incompatible assembly
+  already loaded in the shared PowerShell process can prevent compression
+  from loading. In that case, users can start a fresh process or request a
+  raw-only session with `-NoCompression`. The checks do not guarantee
+  isolation from arbitrary modules, load orders, or concurrent loads. The
+  operator accepts this limitation for T019; stronger isolation is not
+  required on this point. This does not complete T019 or approve production
+  release.
+- The PowerShell 5.1 prototype crash was isolated to the full
   script-resolver/runspace setup, but its exact recursive call chain remains
   unknown.
 - Level 3 remains the provisional branch default after T012; the production
   level remains subject to T019.
+- **Proposed RDP test host (2026-12-18 UTC):** The maintainer waives this
+  plan's isolated-Windows-endpoint requirement for the specific proposed RDP
+  transfer between the current Windows host and a disposable xrdp container.
+  The host is not disposable; this decision is not evidence of isolation or
+  freedom from clipboard interference. The opt-in Linux probe and transfer
+  cases must still follow the contributor guide's disposable private-X11
+  requirements, without a forwarded host clipboard or RDP connection.
 - The approved isolated Linux native baseline has a failing
-  inaccessible-display case. Windows native clipboard and RDP checks remain
-  separate and require explicit approval and isolated endpoints.
+  inaccessible-display case. A separate local Windows native two-process
+  transfer remains unverified.
+  The RDP test above covers one Windows/Linux
+  configuration only; other RDP configurations remain unverified. Except for
+  the RDP host decision above, the plan requires isolated endpoints.
