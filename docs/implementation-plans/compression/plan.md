@@ -276,7 +276,45 @@ both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
 actual Windows package-manager and online distribution validation, in-host
 validation of the other supported PowerShell 7 runtime families, and
-unresolved dependency/interleaving conflicts.
+broader assembly-isolation and concurrent-load safety beyond the controlled
+cases below.
+
+**Dependency conflict follow-up (2026-12-17):** A fresh Windows PowerShell
+5.1 process preloaded `System.Memory.dll` from a different path, then loaded
+the module's own `ZstdSharp.dll`. Before the fix, the loader reused the
+expected Zstandard assembly without checking its already-loaded dependency;
+a compression probe succeeded with the dependency still loaded from the
+alternate path. The dependency check had been limited to the branch that loads
+Zstandard itself. It now validates and loads every packaged dependency before
+either loading or reusing Zstandard. A regression test covers the preloaded
+Zstandard plus conflicting dependency case.
+
+A second controlled probe loaded a duplicate `System.Memory.dll` from another
+path during the `ZstdSharp` assembly-load event. Before the follow-up fix, the
+loader returned successfully with both dependency paths present because its
+preflight had already completed. The loader now checks dependency paths again
+after Zstandard is loaded, and a fresh-process regression test covers this
+interleaving.
+
+The focused Pester filter `*KlipAround Zstandard*` passed on Windows
+PowerShell 5.1.26100.10248 (49 passed, 0 failed, 0 skipped); Windows
+PowerShell 7.7.1 (47 passed, 0 failed, 2 skipped); and Ubuntu PowerShell
+7.7.0 (47 passed, 0 failed, 2 skipped). The two skipped cases require
+`System.Memory.dll`, which is bundled only with the `net462` asset; 218
+unselected tests were not run on each runtime. In fresh Windows PowerShell
+5.1 processes, alternate-path conflicts for all five `net462` dependencies
+were explicitly rejected (5/5). An actual cached
+`System.Runtime.CompilerServices.Unsafe` 6.0.0.0 assembly was rejected
+against the bundled 6.0.1.0 asset. A controlled `AssemblyLoad` event that
+loaded a duplicate `ZstdSharp` assembly at a different path between dependency
+preflight and the module load was rejected as an unexpected loaded path; the
+probe exited 0 after observing the expected error. Errors-only PSScriptAnalyzer
+reported zero errors and `git diff --check` passed.
+
+These are targeted conflict checks, not proof against arbitrary assembly
+interleavings or isolation from incompatible assemblies in the shared process.
+T017 remains open for the runtime and distribution checks above and for
+broader loading-safety evidence.
 
 **Beta version follow-up (2026-12-17):** The manifest now declares numeric
 `ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package

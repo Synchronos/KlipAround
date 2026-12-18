@@ -61,6 +61,34 @@ function Get-KlipAroundCurrentZstandardAssetFramework {
     return Get-KlipAroundZstandardAssetFramework -Edition $edition -RuntimeVersion $version
 }
 
+function Assert-KlipAroundZstandardDependencyPaths {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$AssetDirectory
+    )
+
+    foreach ($dependencyName in @(
+            'System.Buffers.dll',
+            'System.Numerics.Vectors.dll',
+            'System.Runtime.CompilerServices.Unsafe.dll',
+            'System.Memory.dll',
+            'System.Threading.Tasks.Extensions.dll'
+        )) {
+        $dependencyPath = Join-Path $AssetDirectory $dependencyName
+        if (Test-Path -LiteralPath $dependencyPath -PathType Leaf) {
+            $resolvedDependencyPath = [IO.Path]::GetFullPath($dependencyPath)
+            $dependencyAssemblyName = [IO.Path]::GetFileNameWithoutExtension($dependencyName)
+            foreach ($loadedDependency in [AppDomain]::CurrentDomain.GetAssemblies() |
+                    Where-Object { $_.GetName().Name -eq $dependencyAssemblyName }) {
+                if ([IO.Path]::GetFullPath($loadedDependency.Location) -ne $resolvedDependencyPath) {
+                    throw "A conflicting $dependencyAssemblyName assembly is already loaded from '$($loadedDependency.Location)'."
+                }
+            }
+        }
+    }
+}
+
 function Get-KlipAroundZstandardApiTypes {
     [CmdletBinding()]
     param()
@@ -88,37 +116,33 @@ function Get-KlipAroundZstandardApiTypes {
             throw "A conflicting ZstdSharp assembly is already loaded from '$($assembly.Location)'."
         }
     }
+
+    Assert-KlipAroundZstandardDependencyPaths -AssetDirectory $assetDirectory
+    foreach ($dependencyName in @(
+            'System.Buffers.dll',
+            'System.Numerics.Vectors.dll',
+            'System.Runtime.CompilerServices.Unsafe.dll',
+            'System.Memory.dll',
+            'System.Threading.Tasks.Extensions.dll'
+        )) {
+        $dependencyPath = Join-Path $assetDirectory $dependencyName
+        if (Test-Path -LiteralPath $dependencyPath -PathType Leaf) {
+            [void][Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath($dependencyPath))
+        }
+    }
+
     if ($loadedAssembly.Count -gt 0) {
         $assembly = $loadedAssembly[0]
     }
     else {
-        foreach ($dependencyName in @(
-                'System.Buffers.dll',
-                'System.Numerics.Vectors.dll',
-                'System.Runtime.CompilerServices.Unsafe.dll',
-                'System.Memory.dll',
-                'System.Threading.Tasks.Extensions.dll'
-            )) {
-            $dependencyPath = Join-Path $assetDirectory $dependencyName
-            if (Test-Path -LiteralPath $dependencyPath -PathType Leaf) {
-                $resolvedDependencyPath = [IO.Path]::GetFullPath($dependencyPath)
-                $dependencyAssemblyName = [IO.Path]::GetFileNameWithoutExtension($dependencyName)
-                foreach ($loadedDependency in [AppDomain]::CurrentDomain.GetAssemblies() |
-                        Where-Object { $_.GetName().Name -eq $dependencyAssemblyName }) {
-                    if ([IO.Path]::GetFullPath($loadedDependency.Location) -ne $resolvedDependencyPath) {
-                        throw "A conflicting $dependencyAssemblyName assembly is already loaded from '$($loadedDependency.Location)'."
-                    }
-                }
-                [void][Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath($dependencyPath))
-            }
-        }
-
         $assembly = [Reflection.Assembly]::LoadFrom($resolvedAssemblyPath)
     }
     if ($assembly.GetName().Version.ToString() -ne '0.9.1.0' -or
         [IO.Path]::GetFullPath($assembly.Location) -ne $resolvedAssemblyPath) {
         throw "Zstandard loaded from an unexpected assembly: '$($assembly.Location)'."
     }
+
+    Assert-KlipAroundZstandardDependencyPaths -AssetDirectory $assetDirectory
 
     $script:KlipAroundZstandardApiTypes = [pscustomobject]@{
         Compressor   = $assembly.GetType('ZstdSharp.Compressor', $true)

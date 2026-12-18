@@ -233,6 +233,127 @@ catch {
             $childExitCode | Should -Be 0
             $childResult | Should -Contain 'EXPECTED_CONFLICT'
         }
+
+        It 'rejects a conflicting preloaded dependency when Zstandard is already loaded' {
+            $moduleRoot = (Get-Module KlipAround).ModuleBase
+            $assetFramework = Get-KlipAroundCurrentZstandardAssetFramework
+            $assetDirectory = Join-Path (Join-Path $moduleRoot 'lib') $assetFramework
+            $sourceDependency = Join-Path $assetDirectory 'System.Memory.dll'
+            if (-not (Test-Path -LiteralPath $sourceDependency -PathType Leaf)) {
+                Set-ItResult -Skipped -Because 'The selected runtime asset has no packaged System.Memory dependency.'
+                return
+            }
+
+            $conflictDirectory = Join-Path $TestDrive 'conflicting-system-memory'
+            [void](New-Item -ItemType Directory -Path $conflictDirectory)
+            $conflictDependency = Join-Path $conflictDirectory 'System.Memory.dll'
+            Copy-Item -LiteralPath $sourceDependency -Destination $conflictDependency
+            $zstandardAssembly = Join-Path $assetDirectory 'ZstdSharp.dll'
+            $manifest = Join-Path $moduleRoot 'KlipAround.psd1'
+            $dependencyLiteral = "'" + $conflictDependency.Replace("'", "''") + "'"
+            $assemblyLiteral = "'" + $zstandardAssembly.Replace("'", "''") + "'"
+            $manifestLiteral = "'" + $manifest.Replace("'", "''") + "'"
+            $childScript = @"
+`$ErrorActionPreference = 'Stop'
+[void][Reflection.Assembly]::LoadFrom($dependencyLiteral)
+[void][Reflection.Assembly]::LoadFrom($assemblyLiteral)
+Import-Module -Name $manifestLiteral -Force -ErrorAction Stop
+`$module = Get-Module KlipAround
+try {
+    & `$module { Get-KlipAroundZstandardApiTypes }
+    throw 'Expected a conflicting dependency to be rejected.'
+}
+catch {
+    if (`$_.Exception.Message -like '*conflicting System.Memory assembly*') {
+        'EXPECTED_DEPENDENCY_CONFLICT'
+        exit 0
+    }
+    throw
+}
+"@
+            $encodedScript = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childScript))
+            $childPowerShell = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                (Get-Command powershell.exe -ErrorAction Stop).Source
+            }
+            elseif ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+                Join-Path $PSHOME 'pwsh.exe'
+            }
+            else {
+                Join-Path $PSHOME 'pwsh'
+            }
+            $childResult = @(& $childPowerShell -NoProfile -EncodedCommand $encodedScript 2>&1)
+            $childExitCode = $LASTEXITCODE
+
+            $childExitCode | Should -Be 0
+            $childResult | Should -Contain 'EXPECTED_DEPENDENCY_CONFLICT'
+        }
+
+        It 'rejects a dependency conflict introduced during Zstandard loading' {
+            $moduleRoot = (Get-Module KlipAround).ModuleBase
+            $assetFramework = Get-KlipAroundCurrentZstandardAssetFramework
+            $assetDirectory = Join-Path (Join-Path $moduleRoot 'lib') $assetFramework
+            $sourceDependency = Join-Path $assetDirectory 'System.Memory.dll'
+            if (-not (Test-Path -LiteralPath $sourceDependency -PathType Leaf)) {
+                Set-ItResult -Skipped -Because 'The selected runtime asset has no packaged System.Memory dependency.'
+                return
+            }
+
+            $conflictDirectory = Join-Path $TestDrive 'interleaved-system-memory'
+            [void](New-Item -ItemType Directory -Path $conflictDirectory)
+            $conflictDependency = Join-Path $conflictDirectory 'System.Memory.dll'
+            Copy-Item -LiteralPath $sourceDependency -Destination $conflictDependency
+            $manifest = Join-Path $moduleRoot 'KlipAround.psd1'
+            $dependencyLiteral = "'" + $conflictDependency.Replace("'", "''") + "'"
+            $manifestLiteral = "'" + $manifest.Replace("'", "''") + "'"
+            $childScript = @"
+`$ErrorActionPreference = 'Stop'
+Import-Module -Name $manifestLiteral -Force -ErrorAction Stop
+`$module = Get-Module KlipAround
+`$global:klipAroundDependencyInjected = `$false
+`$global:klipAroundConflictingDependencyPath = $dependencyLiteral
+`$handler = [System.AssemblyLoadEventHandler]{
+    param(`$sender, `$eventArgs)
+    if (-not `$global:klipAroundDependencyInjected -and
+        `$eventArgs.LoadedAssembly.GetName().Name -eq 'ZstdSharp') {
+        `$global:klipAroundDependencyInjected = `$true
+        [void][Reflection.Assembly]::LoadFile(`$global:klipAroundConflictingDependencyPath)
+    }
+}
+[AppDomain]::CurrentDomain.add_AssemblyLoad(`$handler)
+try {
+    try {
+        & `$module { Get-KlipAroundZstandardApiTypes }
+        throw 'Expected an interleaved dependency conflict to be rejected.'
+    }
+    catch {
+        if (`$global:klipAroundDependencyInjected -and
+            `$_.Exception.Message -like '*conflicting System.Memory assembly*') {
+            'EXPECTED_INTERLEAVED_DEPENDENCY_CONFLICT'
+            exit 0
+        }
+        throw
+    }
+}
+finally {
+    [AppDomain]::CurrentDomain.remove_AssemblyLoad(`$handler)
+}
+"@
+            $encodedScript = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($childScript))
+            $childPowerShell = if ($PSVersionTable.PSEdition -eq 'Desktop') {
+                (Get-Command powershell.exe -ErrorAction Stop).Source
+            }
+            elseif ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+                Join-Path $PSHOME 'pwsh.exe'
+            }
+            else {
+                Join-Path $PSHOME 'pwsh'
+            }
+            $childResult = @(& $childPowerShell -NoProfile -EncodedCommand $encodedScript 2>&1)
+            $childExitCode = $LASTEXITCODE
+
+            $childExitCode | Should -Be 0
+            $childResult | Should -Contain 'EXPECTED_INTERLEAVED_DEPENDENCY_CONFLICT'
+        }
     }
 }
 
