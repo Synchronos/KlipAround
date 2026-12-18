@@ -13,12 +13,15 @@ the version tag matches `HEAD`, run tests, push Git refs, or publish.
 
 - [ ] Choose a new version. Do not overwrite or rebuild an already-published
   version as a replacement release; publish a new version for changed bytes.
-- [ ] Update `ModuleVersion` and the tagged `ReleaseNotes` URL in the
-  [manifest](../KlipAround.psd1), the [release notes](../RELEASE-NOTES.md),
-  and version-specific expectations in the
+- [ ] Update `ModuleVersion`, `PSData.Prerelease` when applicable, and the
+  tagged `ReleaseNotes` URL in the [manifest](../KlipAround.psd1), the
+  [release notes](../RELEASE-NOTES.md), and version-specific expectations in the
   [package tests](../Build/New-KlipAroundPackage.Tests.ps1).
   The URL should point to the GitHub page for `RELEASE-NOTES.md` at the
   release tag; see [ADR 0020](decisions/0020-use-tagged-release-notes-page.md).
+  The package builder uses both fields to form the SemVer package version.
+  The offline bootstrap uses the numeric module version for its discoverable
+  directory and reports the full prerelease version separately.
 - [ ] Review public help, [README](../README.md), architecture, protocol, and
   compatibility claims for the release's changes. Record unverified native
   clipboard or RDP scenarios rather than implying they passed.
@@ -38,7 +41,12 @@ specific future release:
 ```powershell
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Get-Location).Path
-$version = (Test-ModuleManifest -Path .\KlipAround.psd1 -ErrorAction Stop).Version.ToString()
+$manifest = Test-ModuleManifest -Path .\KlipAround.psd1 -ErrorAction Stop
+$version = $manifest.Version.ToString()
+$prerelease = [string]$manifest.PrivateData.PSData.Prerelease
+if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+    $version = "$version-$prerelease"
+}
 $sourceCommit = git rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot determine HEAD.' }
 $changes = @(git status --porcelain --untracked-files=all)

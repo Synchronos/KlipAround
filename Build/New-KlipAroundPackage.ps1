@@ -7,9 +7,14 @@ $ErrorActionPreference = 'Stop'
 $moduleRoot = Split-Path $PSScriptRoot -Parent
 $manifestPath = Join-Path $moduleRoot 'KlipAround.psd1'
 $manifest = Test-ModuleManifest -Path $manifestPath -ErrorAction Stop
+$packageVersion = ([version]$manifest.Version).ToString()
+$prerelease = [string]$manifest.PrivateData.PSData.Prerelease
+if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+    $packageVersion = "$packageVersion-$prerelease"
+}
 $nuspecTemplatePath = Join-Path $PSScriptRoot 'KlipAround.nuspec.template'
 $outputDirectoryPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
-$packagePath = Join-Path $outputDirectoryPath ("KlipAround.{0}.nupkg" -f $manifest.Version)
+$packagePath = Join-Path $outputDirectoryPath ("KlipAround.{0}.nupkg" -f $packageVersion)
 if (Test-Path -LiteralPath $packagePath) {
     throw "Package '$packagePath' already exists. Choose another output directory or remove the existing package."
 }
@@ -32,7 +37,7 @@ $escapeXml = {
 
 $nuspecTokenMap = @{
     '__ID__'                = (& $escapeXml ([string]$manifest.Name))
-    '__VERSION__'           = (& $escapeXml ([string]$manifest.Version))
+    '__VERSION__'           = (& $escapeXml $packageVersion)
     '__AUTHORS__'           = (& $escapeXml ([string]$manifest.Author))
     '__PROJECT_URL__'       = (& $escapeXml ([string]$manifest.ProjectUri))
     '__DESCRIPTION__'       = (& $escapeXml ([string]$manifest.Description))
@@ -40,7 +45,7 @@ $nuspecTokenMap = @{
     '__COPYRIGHT__'         = (& $escapeXml ([string]$manifest.Copyright))
     '__TAGS__'              = (& $escapeXml ((@($manifest.Tags) | ForEach-Object { [string]$_ }) -join ' '))
     '__REPOSITORY_URL__'    = 'https://github.com/Synchronos/KlipAround.git'
-    '__REPOSITORY_BRANCH__' = (& $escapeXml ("refs/tags/$($manifest.Version)"))
+    '__REPOSITORY_BRANCH__' = (& $escapeXml ("refs/tags/$packageVersion"))
     '__REPOSITORY_COMMIT__' = (& $escapeXml $sourceCommit)
     '__README__'            = 'README.md'
 }

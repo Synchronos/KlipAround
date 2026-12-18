@@ -260,10 +260,20 @@ version or path. It is not production approval. Remaining T017 work includes
 upstream third-party notice review and any required offline redistribution,
 actual Windows package-manager and online distribution validation, in-host
 validation of the other supported PowerShell 7 runtime families, and
-unresolved dependency/interleaving conflicts. The branch package uses the
-existing 1.0.4 version and must not be published as that release. A separate
-operator decision remains required under T019. No native clipboard test was
-needed for these dependency checks.
+unresolved dependency/interleaving conflicts.
+
+**Beta version follow-up (2026-12-17):** The manifest now declares numeric
+`ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package
+SemVer `1.0.5-beta`. The package builder and offline bootstrap preserve that
+prerelease identity; bootstrap uses the numeric version directory so PowerShell
+can discover the module. Packaging tests passed 2/2 on Windows PowerShell 7;
+the focused bootstrap test passed 7/7 on Windows PowerShell 5.1 and Windows
+PowerShell 7. Ubuntu PowerShell 7 passed 32 focused asset-selection and
+bootstrap tests, with 233 filtered. All processes exited 0. No prerelease
+package was published. The beta is for evaluation only, not production
+approval; previous 1.0.4 references above identify the verified compatibility
+baseline. A separate operator decision remains required under T019. No native
+clipboard test was needed for these dependency checks.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
 text, repetitive, random, and already-compressed data in an isolated prototype.

@@ -9,6 +9,14 @@ Describe 'KlipAround release package' {
         $output = Join-Path $TestDrive 'package'
         $package = & $script:buildScript -OutputDirectory $output
         $package | Should -Not -BeNullOrEmpty
+        $packageVersion = ([version]$script:manifest.Version).ToString()
+        $prerelease = [string]$script:manifest.PrivateData.PSData.Prerelease
+        $script:manifest.Version.ToString() | Should -Be '1.0.5'
+        $prerelease | Should -BeExactly 'beta'
+        if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+            $packageVersion = "$packageVersion-$prerelease"
+        }
+        $package.Name | Should -Be "KlipAround.$packageVersion.nupkg"
         $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
         try {
             $required = @('KlipAround.psd1', 'KlipAround.psm1', 'README.md', 'RELEASE-NOTES.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
@@ -57,6 +65,7 @@ Describe 'KlipAround release package' {
             $nuspec.package.metadata.readme | Should -Be 'README.md'
             $nuspec.package.metadata.releaseNotes | Should -Be $script:manifest.ReleaseNotes
             $metadata = $nuspec.package.metadata
+            $metadata.version | Should -Be $packageVersion
             $metadata.license.type | Should -Be 'expression'
             $metadata.license.InnerText | Should -Be 'MIT'
             $metadata.SelectSingleNode("*[local-name()='licenseUrl']") | Should -BeNullOrEmpty

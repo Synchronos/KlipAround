@@ -1756,8 +1756,26 @@ Describe 'Offline bootstrap installer' {
         $installed.Scope | Should -Be $script:bootstrapScope
         $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
         $sourceManifest = Import-PowerShellDataFile -LiteralPath (Join-Path $sourceRoot 'KlipAround.psd1')
-        $installed.Version | Should -Be ([version]$sourceManifest.ModuleVersion).ToString()
-        $installed.Path | Should -Be (Join-Path (Join-Path $script:moduleBase 'KlipAround') $installed.Version)
+        $expectedVersion = ([version]$sourceManifest.ModuleVersion).ToString()
+        $prerelease = [string]$sourceManifest.PrivateData.PSData.Prerelease
+        if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+            $expectedVersion = "$expectedVersion-$prerelease"
+        }
+        $installed.Version | Should -Be $expectedVersion
+        $moduleDirectoryVersion = ([version]$sourceManifest.ModuleVersion).ToString()
+        $expectedModulePath = Join-Path (Join-Path $script:moduleBase 'KlipAround') $moduleDirectoryVersion
+        $installed.Path | Should -Be $expectedModulePath
+        $previousModulePath = $env:PSModulePath
+        try {
+            $env:PSModulePath = $script:moduleBase + [IO.Path]::PathSeparator + $previousModulePath
+            $discoveredModule = Get-Module -ListAvailable -Name KlipAround |
+                Where-Object { $_.Path -eq (Join-Path $expectedModulePath 'KlipAround.psd1') } |
+                Select-Object -First 1
+            $discoveredModule | Should -Not -BeNullOrEmpty
+        }
+        finally {
+            $env:PSModulePath = $previousModulePath
+        }
 
         $relativeFiles = @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
         foreach ($directory in @('Private', 'Public')) {

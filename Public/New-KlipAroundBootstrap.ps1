@@ -61,6 +61,11 @@ function New-KlipAroundBootstrap {
     $manifestPath = Join-Path $moduleRoot 'KlipAround.psd1'
     $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath -ErrorAction Stop
     $moduleVersion = ([version]$manifest.ModuleVersion).ToString()
+    $moduleDirectoryVersion = $moduleVersion
+    $prerelease = [string]$manifest.PrivateData.PSData.Prerelease
+    if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+        $moduleVersion = "$moduleVersion-$prerelease"
+    }
     $files = New-Object 'System.Collections.Generic.List[object]'
     foreach ($name in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE')) {
         [void]$files.Add([pscustomobject]@{ Path = (Join-Path $moduleRoot $name); Entry = $name })
@@ -148,6 +153,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $version = '__KLIPAROUND_VERSION__'
+$moduleDirectoryVersion = '__KLIPAROUND_MODULE_DIRECTORY_VERSION__'
 $expectedHash = '__KLIPAROUND_HASH__'
 $payload = '
 __KLIPAROUND_PAYLOAD__
@@ -195,7 +201,7 @@ else {
 }
 
 $moduleFolder = Join-Path $moduleBase 'KlipAround'
-$target = Join-Path $moduleFolder $version
+$target = Join-Path $moduleFolder $moduleDirectoryVersion
 if (Test-Path -LiteralPath (Join-Path $moduleFolder 'KlipAround.psd1')) {
     throw "An unversioned KlipAround installation exists in '$moduleFolder'. Move or remove it before installing."
 }
@@ -261,7 +267,12 @@ try {
         throw 'The KlipAround payload is missing its module manifest, root module, or license.'
     }
     $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath
-    if (([version]$manifest.ModuleVersion).ToString() -ne $version -or $manifest.RootModule -ne 'KlipAround.psm1') {
+    $manifestVersion = ([version]$manifest.ModuleVersion).ToString()
+    $prerelease = [string]$manifest.PrivateData.PSData.Prerelease
+    if (-not [string]::IsNullOrWhiteSpace($prerelease)) {
+        $manifestVersion = "$manifestVersion-$prerelease"
+    }
+    if ($manifestVersion -ne $version -or $manifest.RootModule -ne 'KlipAround.psm1') {
         throw 'The KlipAround payload does not match the bootstrap module version.'
     }
 
@@ -319,7 +330,7 @@ finally {
     }
 }
 '@
-    $bootstrap = $template.Replace('__KLIPAROUND_VERSION__', $moduleVersion).Replace('__KLIPAROUND_HASH__', $hash).Replace('__KLIPAROUND_PAYLOAD__', $payload)
+    $bootstrap = $template.Replace('__KLIPAROUND_VERSION__', $moduleVersion).Replace('__KLIPAROUND_MODULE_DIRECTORY_VERSION__', $moduleDirectoryVersion).Replace('__KLIPAROUND_HASH__', $hash).Replace('__KLIPAROUND_PAYLOAD__', $payload)
     $outputDirectory = [IO.Path]::GetDirectoryName($outputPath)
     $temporaryPath = Join-Path $outputDirectory ('.kliparound-bootstrap-' + [guid]::NewGuid().ToString('N') + '.tmp')
     try {

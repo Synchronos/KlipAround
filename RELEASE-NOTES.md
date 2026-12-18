@@ -1,6 +1,6 @@
 # KlipAround release notes
 
-## Unreleased (compression development branch only)
+## 1.0.5-beta (beta prerelease; compression development branch only)
 
 - Added provisional Zstandard negotiation and per-block compression, with raw
   fallback when no codec is selected or a compressed block is not smaller.
@@ -10,10 +10,10 @@
 - Bundled branch-only codec runtime assets and notices in package and offline
   bootstrap payloads. Simulated tests exercised raw fallback with a verified
   1.0.4 peer in both directions, with and without authentication.
-- This work is not part of version 1.0.4 and is not approved for production.
-  The managed decoder's internal allocation bound, dependency evaluation, and
-  production design decision remain open. Simulated results do not establish
-  native clipboard or Remote Desktop behavior.
+- This beta prerelease is for evaluation, not production use. The managed
+  decoder's internal allocation bound, dependency evaluation, and production
+  design decision remain open. Simulated results do not establish native
+  clipboard or Remote Desktop behavior.
 
 ## 1.0.4
 
