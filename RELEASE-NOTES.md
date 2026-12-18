@@ -17,8 +17,10 @@
 - Applied the Linux clipboard timeout while waiting for the `xclip` input
   pipe to close, and stop the stalled child when that timeout expires.
 - This beta prerelease is for evaluation, not production use. The managed
-  decoder's internal allocation bound, dependency evaluation, and production
-  design decision remain open. Codec loading shares the PowerShell process:
+  decoder API does not expose an enforced total allocation budget, and no
+  process-memory cap is claimed. The branch enforces per-block and frame
+  limits; dependency evaluation and the production design decision remain
+  open. Codec loading shares the PowerShell process:
   detected conflicts fail explicitly, but the codec is not isolated from
   arbitrary modules or load orders. Start a fresh process or use
   `-NoCompression` after a conflict. The shared-process loading limitation is

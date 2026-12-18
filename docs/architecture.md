@@ -424,7 +424,10 @@ Strict decoding tests led to rejection of
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
 this branch work, and [ADR 0024](decisions/0024-provisional-compression-architecture.md)
 records its architecture for review. Neither is production approval. The
-decoder's internal memory bound and dependency evaluation remain open.
+revised REQ-005 requires finite input, output, frame, and window limits plus
+documentation of available decoder resource controls and residual risks; it
+does not require a complete internal-allocation or process-memory bound.
+Dependency evaluation and the production decision remain open.
 
 ### Observability and testing
 
@@ -528,7 +531,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
-| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame window, length and checksum and retains whole-file verification. Its decoder-internal allocation bound is unproved; T019 must address that risk before production. See [Q7](#q7-compression-proposal) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame, window, length, and checksum and retains whole-file verification. The managed API does not expose an enforced total decoder-allocation budget, and no process-memory cap is claimed. T019 must document available controls and residual risks and make the production decision under revised REQ-005. See [Q7](#q7-compression-proposal) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 

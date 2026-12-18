@@ -142,8 +142,11 @@ existing destination.
 
 The receiver limits compressed input and declared output to the negotiated
 block size, at most 1 MiB, and limits the Zstandard frame window to 1 MiB.
-These limits do not establish a bound on memory used inside the managed
-decoder. Compression remains provisional and is not approved for production.
+The branch uses ZstdSharp.Port 0.9.1 through its managed byte-array API; this
+API does not expose an enforced total decoder-allocation budget. The limits do
+not cap all decoder-internal or PowerShell process memory. Clipboard ingestion
+and transfer buffers are separate from these per-block limits. Compression
+remains provisional and is not approved for production.
 The codec loads in PowerShell's shared process. KlipAround rejects the
 conflicting assembly paths covered by its checks, but does not isolate the
 codec from other modules or guarantee safety for every load order. If a

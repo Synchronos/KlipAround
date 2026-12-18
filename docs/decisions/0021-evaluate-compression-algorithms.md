@@ -77,10 +77,21 @@ See the [plan's evidence and open items](../implementation-plans/compression/pla
 ### Confirmation
 
 Before any production selection, demonstrate strict complete single-frame
-decoding and input, output, and internal window/allocation bounds for hostile
-headers on the supported runtimes. Validate actual packaging, dependency
-loading, integrity checks, and raw interoperability; compare matched
-serialized sizes and simulated end-to-end transfers. Record failures, skips,
-dependency security and maintenance review, and remaining gaps. Native
-clipboard or RDP measurements require separate explicit approval and isolation.
-Update the plan and protocol design and obtain approval before implementation.
+decoding and input, output, and frame-window limits for hostile headers on
+the supported runtimes. Validate actual packaging, dependency loading,
+integrity checks, and raw interoperability; compare matched serialized sizes
+and simulated end-to-end transfers. Record failures, skips, dependency
+security and maintenance review, and remaining gaps. Native clipboard or RDP
+measurements require separate explicit approval and isolation. Update the
+plan and protocol design and obtain approval before implementation.
+
+### Confirmation scope update (2026-12-18)
+
+The approved REQ-005 revision supersedes the earlier requirement to prove a
+complete bound on all decoder-internal allocations. Production evidence must
+show the receiver-enforced compressed-input, decompressed-output, bounded
+destination, frame, dictionary, and window controls; document the selected
+decoder version, any library-supported resource controls, and residual risks.
+Do not claim a hard limit on total process memory or unrelated clipboard and
+transfer buffers. The remaining production gates for dependency, packaging,
+loading, integrity, compatibility, and performance evidence still apply.

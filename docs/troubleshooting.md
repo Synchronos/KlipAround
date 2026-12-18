@@ -100,10 +100,14 @@ branch offers Zstandard by default. If a compressed transfer fails:
   that any block was compressed. Separate benchmark runs use different random
   input. Benchmarks overwrite the clipboard and require operator approval.
 
-The branch limits input, declared output, and frame window sizes, but the
-managed decoder's internal allocation bound remains unproved. See the
-[compression plan](implementation-plans/compression/plan.md) for the open
-production and distribution gates.
+The branch limits compressed input and declared output to the negotiated
+block maximum, rejects unsupported dictionaries and invalid frames, and
+limits the frame window to 1 MiB. The selected managed decoder API does not
+expose an enforced total decoder-allocation budget, and these checks do not
+cap all PowerShell process memory. See the
+[compression plan](implementation-plans/compression/plan.md) for the
+documented resource controls, residual risks, and open production and
+distribution gates.
 
 ### Conservative transfer settings
 

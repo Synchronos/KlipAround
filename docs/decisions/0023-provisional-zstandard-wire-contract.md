@@ -39,10 +39,11 @@ not been run with `-NoCompression`. The sender omits its offer with
 the payload fields.
 
 This contract is provisional and branch-only. It does not approve the
-dependency for release, prove the decoder's complete resource bounds, or
-establish compatibility with released peers. T017/T019 remain production
-gates before merge to `main` or deployment. Revise this ADR if pre-deployment
-review changes the contract.
+dependency for release, establish production compliance with revised REQ-005,
+or establish compatibility with released peers. It does not claim a hard
+bound on total decoder or process memory. T017/T019 remain production gates
+before merge to `main` or deployment. Revise this ADR if pre-deployment review
+changes the contract.
 
 ### Consequences
 

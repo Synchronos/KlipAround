@@ -49,7 +49,7 @@ authorizes branch development, not production release.
 - **REQ-002**: The sender chooses compression independently per block only when its complete serialized representation is smaller; otherwise it uses the existing raw format.
 - **REQ-003**: The receiver accepts mixed negotiated compressed and raw blocks, restores original bytes in sequence, and preserves retries and file boundaries.
 - **REQ-004**: Lengths and block/file checksums describe original bytes; an unverified file is never promoted over an existing destination.
-- **REQ-005**: The receiver bounds compressed input, decompressed output, and internal decoder resources, and rejects malformed, truncated, trailing, concatenated, oversized, unnegotiated, or length/checksum-mismatched compressed data.
+- **REQ-005**: The receiver limits compressed input and declared decompressed output to the negotiated block maximum, and decodes only into a bounded destination. It rejects unsupported dictionaries, malformed, truncated, non-standard, trailing, or concatenated frames, frame windows above the configured 1 MiB limit, unnegotiated compression, and length/checksum mismatches. Document the selected decoder version, any library-supported resource controls, and residual risks. This does not claim a hard limit on total process memory or unrelated clipboard and transfer buffers.
 - **REQ-006**: `-NoCompression` suppresses the sender's offer or the receiver's selection; either endpoint forces a raw session.
 - **REQ-007**: `Test-KlipAroundPerformance -NoCompression` applies the setting to both internal endpoints and identifies the mode in results.
 - **REQ-008**: Existing v2 peers interoperate through raw fallback in both sender/receiver directions, including authentication where supported.
@@ -86,11 +86,11 @@ tasks or the production approval gate as complete.
 Zstandard candidate in isolation on all three supported runtime environments.
 Establish complete single-frame detection, reject skippable or additional
 frames, malformed or truncated input, corruption, and trailing bytes, and
-verify exact output length and original-byte checksums. Establish finite
-compressed-input, output, and internal decoder/window bounds, including
-hostile headers and maximum-size blocks. Record the library version, APIs,
-limits, actual results and failures; output buffer limits alone are not proof
-of bounded internal memory.
+verify exact output length and original-byte checksums. Enforce compressed
+input, output, and frame-window limits, including hostile headers and
+maximum-size blocks. Record the library version, API, configured resource
+controls, actual results, and residual risks. Do not claim a hard bound on
+all decoder-internal or process memory.
 
 **Operator decision (2026-12-11):** Accept the remaining T016 evaluation
 limitations and close the feasibility task with an exception: complete
@@ -100,6 +100,15 @@ process-memory cap. This decision does not waive REQ-005 for production or
 approve a dependency, design, or implementation. T019 must explicitly
 address the residual risk and how the production design will satisfy
 REQ-005.
+
+**Operator decision (2026-12-18):** Revise REQ-005 to require enforceable
+compressed-input, decompressed-output, bounded-destination, frame, window,
+dictionary, and integrity checks, and documentation of the selected decoder,
+available library resource controls, and residual risks. A complete bound on
+all decoder-internal allocations, JIT/stack use, or total process memory is
+not required. This supersedes the earlier requirement to prove internal
+decoder allocation bounds; it does not waive the explicit input, output,
+frame, or window limits or claim a process-memory cap.
 
 - [ ] T001 [REQ-005, REQ-010] [Plan:1.1] [Withdrawn] The GZip-specific validation approach and no-dependency constraint were rejected in ADR 0018. Originally: in `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record the actual API behavior and viable validation approach.
 - [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
@@ -384,7 +393,8 @@ or revised plan for production. T019 remains unchecked. ADR 0022 permits
 implementation on the non-production branch before this gate. Deferred
 evidence must not be reported as passing.
 
-- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Present the candidate evidence and proposed design, record the explicit production decision and approval of the revised plan and protocol design; otherwise keep this task unchecked and block merge to main and deployment.
+- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Review completed project evidence and record an explicit production decision for the compression design, dependency, protocol, compatibility, and distribution approach. State the resource-safety claim and assumptions: decoder/API and pinned asset, supported runtimes, input/output/window limits, frame and dictionary policy, and known residual risks.
+  Do not infer a hard decoder-internal or process-wide memory bound from wrapper limits or observed peaks. A full third-party source/JIT/stack audit is optional external evaluation, not required project work. Approve production only if revised REQ-005 and the other applicable requirements are substantiated. Otherwise record no-go/defer or select a design whose required controls can be substantiated. Any further change to REQ-005 requires its own explicit revision and approval. A no-go completes only the decision-recording task and does not permit merge to main or deployment.
 
 **Operator decision (2026-12-16):** Move the unresolved internal-resource
 bound for the managed decoder from T005 to T019. T019 owns defining the
@@ -397,7 +407,27 @@ present the risk and alternatives for an explicit production decision.
 This transfers ownership only: it does not waive or revise REQ-005, establish
 a bound, approve a design, or unblock merge or deployment.
 
+- **T019 scope update (2026-12-18):** T019 is a project-level production
+  decision, not a full audit of the third-party library. It reviews available
+  project evidence and determines whether that evidence substantiates REQ-005
+  for the selected decoder and stated runtime, frame, size, and concurrency
+  assumptions. Record available library resource controls and residual risks;
+  do not claim a process-wide memory cap. A full source/JIT/stack audit is
+  optional external evaluation, not required project work. If current
+  evidence does not substantiate revised REQ-005, the production decision
+  must be no-go/defer or select a design whose required controls can be
+  substantiated. A no-go completes only the decision-recording task; it does
+  not satisfy production approval or permit merge to main or deployment.
+  This update supersedes the earlier direction for T019 to prove complete
+  library-internal allocation and stack bounds; the existing findings remain
+  evidence for documenting residual risks. It does not change the revised
+  REQ-005.
+
 **Preliminary decision brief (2026-12-11; not approved):**
+
+This brief is historical. Its requirement to resolve initialization and
+generated-stack bounds before a production choice was superseded by the
+2026-12-18 REQ-005 revision above.
 
 - **Candidate:** Continue evaluating `ZstdSharp.Port` 0.9.1; ship raw-only
   behavior if the remaining gates cannot be met. The 146 strict cases and
@@ -494,14 +524,15 @@ limits and deployment options on all supported environments, subject to the
 operator's explicit T016 exception and the T017/T019 deferral decisions above.
 Those decisions do not establish passing evidence or override ADR 0021's
 production gate, whose development timing ADR 0022 changes. The T016
-exception does not establish an internal
-resource bound or change REQ-005 for production. T002 records
+exception remains historical; revised REQ-005 does not require complete
+internal-allocation, JIT/stack, or process-memory proof. T002 records
 source and package identity, and T020 records all four simulated
 prototype/legacy pairings on the supported matrix.
-T019 records explicit approval of the production
-choice and revised design. Other failed, skipped, unavailable, or
-inconclusive required checks remain blockers and must not be represented as
-passing.
+T019 records an explicit production decision and, for a go decision, approval
+of the production choice and revised design. A no-go completes only the
+decision-recording task and leaves merge and deployment blocked. Other failed,
+skipped, unavailable, or inconclusive required checks remain blockers and
+must not be represented as passing.
 
 ### Phase 2: Foundational block codec
 
@@ -560,9 +591,10 @@ directory in `PSModulePath`; Ubuntu ran through WSL. In PowerShell 7,
 the contributor-documented errors-only analyzer reported 0 errors and the
 packaging tests passed 2/2 (exit 0). These filtered, simulated checks do not
 establish native clipboard behavior or replace T015's full validation.
-The managed decoder's unresolved internal-resource bound remains with T019;
-these results do not establish that bound or satisfy REQ-005 in full, approve
-a production design, or unblock merge or deployment.
+These results verify the listed decoder input/output, frame, integrity, and
+rejection cases. They do not establish a hard bound on all decoder-internal
+or process memory, which revised REQ-005 does not require. They do not approve
+a production design or unblock merge or deployment.
 
 **2.2 — Dependency distribution** (REQ-013, REQ-014). Develop a proposed
 packaging and loading strategy for supported online and offline installation
@@ -672,7 +704,8 @@ gated by T017/T019.
 
 **Status:** Provisional integration, focused simulated tests, and T005's
 rejection and cleanup verification are complete. The T017/T019 production
-gates remain open; T019 owns the decoder-internal resource risk.
+gates remain open; T019 owns documenting the configured resource controls,
+residual risks, and production decision.
 
 **Dependencies:** T004 and T021 before codec integration;
 T002 before legacy-pair tests; T006 before T007; T007 and T004 before T008;
@@ -726,8 +759,9 @@ frame and SREJ, authenticated ACK loss and tampering, both endpoint overrides,
 empty and block-boundary files, overwrite and destination preservation, cleanup,
 and matching file hashes. Four verified 1.0.4 peer pairings cover both
 directions with and without authentication. The package hash and loaded module
-paths are checked. These results do not prove native clipboard or RDP behavior,
-nor resolve the decoder-internal resource risk assigned to T019.
+paths are checked. These results do not prove native clipboard or RDP behavior
+or a hard process-memory bound; neither is established by these simulated
+transfers.
 
 With Pester 6.2.0, `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, and
 `KLIPAROUND_REQUIRE_LEGACY_PACKAGE=1`, the focused selection below passed 23
@@ -1062,9 +1096,10 @@ runtimes, counts, and limitations.
 
 The Phase 1 gate requires a verified 1.0.4 package: establish source and
 published-package identity, verify which modules each endpoint loaded, and
-record transfer results separately. Strict decoding and resource bounds,
-dependency evaluation, packaging/loading, and prototype simulation must pass
-on the supported runtime matrix before the explicit production decision.
+record transfer results separately. Strict decoding and configured
+input/output/frame/window limits, dependency evaluation, packaging/loading,
+and prototype simulation must pass on the supported runtime matrix before
+the explicit production decision. Do not claim a hard process-memory cap.
 The benchmark currently creates random
 bytes: use a separate matched-input harness for compressible and
 already-compressed data unless the user approves an expanded benchmark
@@ -2117,8 +2152,9 @@ not full-suite evidence.
   ADR 0022 permits non-production branch work ahead of ADR 0021's original
   implementation sequence, without changing its production gate. At the deferred
   checkpoint, verify the unresolved runtime, dependency, packaging, loading,
-  installation, resource-bound and design evidence rather than treating it as
-  already passed.
+  installation, configured input/output/frame/window limits, documented
+  decoder controls and residual risks, and production design rather than
+  treating them as already passed.
 - [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
   is rejected. [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md)
   approves Zstandard for further testing only. The original GZip task T001
@@ -2128,9 +2164,11 @@ not full-suite evidence.
   address packaging, offline installation, security, maintenance, and the
   documented, accepted loading limitations in that design.
 - The operator accepted T016's unproved initialization and generated-stack
-  bounds for the feasibility evaluation. T019 must address this residual
-  risk and REQ-005 for production; the acceptance is not evidence that a
-  complete internal or process-memory bound has been proven.
+  bounds for the feasibility evaluation. Revised REQ-005 does not require a
+  complete internal or process-memory bound. T019 must document the selected
+  decoder's available resource controls and residual risks and decide whether
+  the production design meets the revised requirement; do not claim a bound
+  that the evidence does not establish.
 - **Managed codec API change (2026-12-15):** The module now calls
   `ZstdSharp.Compressor` and `ZstdSharp.Decompressor` through their managed
   byte-array APIs instead of invoking `ZstdSharp.Unsafe.Methods` and marshalling

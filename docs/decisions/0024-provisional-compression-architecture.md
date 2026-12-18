@@ -48,18 +48,22 @@ supersede the rejected GZip decision or grant production approval.
 * A session can carry compressed and raw blocks; a peer with no selection uses
   raw blocks. Simulated tests exercised a verified 1.0.4 peer in both
   directions, with and without authentication.
-* The managed decoder's internal allocations are not bounded by the current
-  evidence. Clipboard ingestion and transfer buffering are also distinct
-  from the frame, input, and output limits.
+* The managed decoder API does not expose an enforced total allocation budget.
+  The branch applies per-block and frame limits but does not claim a hard
+  bound on all decoder or process memory. Clipboard ingestion and transfer
+  buffering are distinct from those limits; document them as residual risks
+  under revised REQ-005.
 * T017 remains open for dependency, online/offline distribution, and
-  assembly-loading evaluation. T019 owns the internal-resource risk and the
-  explicit production decision. Merge to main and deployment remain blocked.
+  assembly-loading evaluation. T019 owns documenting the available resource
+  controls and residual risks and recording the explicit production decision.
+  Merge to main and deployment remain blocked.
 
 ## Confirmation
 
 Branch tests cover codec rejection, simulated transfers, package creation,
 and offline bootstrap behavior. They do not prove native clipboard or RDP
-behavior, every loading conflict, or a whole-process memory bound. See the
+behavior, every loading conflict, or a whole-process memory bound; no such
+memory bound is claimed under revised REQ-005. See the
 [compression plan](../implementation-plans/compression/plan.md) for the
 recorded commands, results, and remaining gaps. A production decision must be
 recorded separately after the outstanding evaluation.

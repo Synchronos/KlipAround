@@ -31,9 +31,12 @@ LONG DESCRIPTION
     A compression error is not a reason to silently send a raw block.
 
     The receiver checks the original bytes and verifies the whole file before
-    replacing an existing destination. It limits compressed input, declared
-    output, and frame window sizes, but the managed decoder's internal memory
-    bound has not been established. Compression remains provisional and is not
+    replacing an existing destination. It limits compressed input and
+    declared output to the negotiated block maximum, rejects unsupported
+    dictionaries and frames, and limits the frame window to 1 MiB. The branch
+    uses ZstdSharp.Port 0.9.1; its managed API does not expose an enforced
+    total decoder-allocation budget. These checks do not cap all decoder or
+    PowerShell process memory. Compression remains provisional and is not
     approved for production.
 
     The codec loads in PowerShell's shared process. KlipAround rejects the

@@ -256,19 +256,24 @@ The branch uses provisionally bundled ZstdSharp.Port 0.9.1 assets and managed
 compressor/decompressor APIs. Its compression level is 3, an implementation
 choice rather than a negotiated wire field. Simulated matched-input
 measurements did not establish that level 3 is faster than levels 1 or 6.
-The managed decoder's internal allocations have not been bounded; input,
-output, and window checks are not a process-memory guarantee. T019 owns this
-remaining risk and the production decision. See
+The branch uses ZstdSharp.Port 0.9.1 through its managed byte-array API,
+which does not expose an enforced total decoder-allocation budget. The
+receiver's input, output, frame, and window checks are the configured
+per-block controls; they do not cap all decoder-internal allocations or
+total process memory. Document these residual risks without claiming a
+process-memory guarantee. T019 records the production decision and checks
+the revised REQ-005 controls. See
 [ADR 0024](decisions/0024-provisional-compression-architecture.md) and the
 [compression plan](implementation-plans/compression/plan.md) for evidence
 and open loading and distribution limitations.
 
-Compression is an optimization, not a security feature. Decompression must be
-bounded even for authenticated sessions, since authentication does not remove
-resource-exhaustion risks. If compression is not negotiated or a block does
-not become smaller, raw v2 behavior is preserved. If compression or
-decompression itself fails, report/reject that failure rather than disguising
-it as a successful raw transfer.
+Compression is an optimization, not a security feature. Enforce the documented
+input, output, frame, and window limits even for authenticated sessions;
+authentication does not remove resource-exhaustion risks. These limits do not
+promise a hard bound on all decoder or process memory. If compression is not
+negotiated or a block does not become smaller, raw v2 behavior is preserved.
+If compression or decompression itself fails, report/reject that failure
+rather than disguising it as a successful raw transfer.
 
 ## Transfer states
 
