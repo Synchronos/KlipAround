@@ -254,29 +254,28 @@ projects and does not map them to this package's asset. No source-to-binary
 mapping, per-package applicability statement, or legal determination was
 found. Therefore the technical review cannot establish either that the named
 third-party conditions apply to this DLL or that they can safely be omitted.
-The exact package notice remains linked in the root notice, but is not
-currently included in the offline payload.
+The exact package notice remains linked in the root notice and is now
+included in both package and offline-bootstrap source payloads following the
+operator's precautionary choice below.
 
 The other four bundled Microsoft packages' cached package roots contain no
 separate license or notice files; their package metadata identifies MIT
 licensing. This inventory does not rule out applicable notices elsewhere.
-The branch notice links the Tasks.Extensions file but does not include it
-offline. Before shipping, obtain a maintainer or legal review of the
-applicable terms and decide what must accompany both distribution paths.
-Including the unmodified upstream notice offline is a conservative option,
-not proof that all obligations have been satisfied. T017 remains open; this
-is evidence for review, not a legal opinion or production approval. The
-operator must choose whether to include the full upstream notice in both
-payloads while applicability remains unresolved, or wait for maintainer/legal
-determination before changing the distribution.
+Before shipping, obtain a maintainer or legal review of the applicable terms
+and confirm what must accompany both distribution paths.
+**Operator decision (2026-12-17):** Include the exact upstream notice in both
+package and offline-bootstrap payloads as a precaution while applicability
+remains unresolved. This does not establish that each notice applies, replace
+maintainer/legal review, or approve production distribution. T017 remains
+open.
 
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
-maintainer/legal determination of notice applicability and any required
-offline-payload changes, actual Windows package-manager and online distribution
-validation, in-host validation of the other supported PowerShell 7 runtime
-families, and unresolved dependency/interleaving conflicts.
+maintainer/legal determination of notice applicability, actual Windows
+package-manager and online distribution validation, in-host validation of the
+other supported PowerShell 7 runtime families, and unresolved
+dependency/interleaving conflicts.
 
 **Beta version follow-up (2026-12-17):** The manifest now declares numeric
 `ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package
@@ -290,6 +289,18 @@ package was published. The beta is for evaluation only, not production
 approval; previous 1.0.4 references above identify the verified compatibility
 baseline. A separate operator decision remains required under T019. No native
 clipboard test was needed for these dependency checks.
+
+**Tasks.Extensions notice payload follow-up (2026-12-17):** Added the exact
+upstream notice text to the module package and offline bootstrap, normalizing
+line endings and trailing whitespace only, and updated the bootstrap's strict
+archive allowlist to admit only that exact added filename. The normalized
+notice hash is `1683e24e8a787114e9f56f73d26e66a49c893e9d85aaa35a48bc6e57f0bf7790`.
+Focused bootstrap tests passed 32/32 (233 filtered) on Windows PowerShell
+5.1.26100.10248, Windows PowerShell 7.7.1, and Ubuntu PowerShell 7.7.0; each
+process exited 0. Package tests passed 2/2 on Windows PowerShell 7.7.1.
+PSScriptAnalyzer reported zero errors, and `git diff --check` passed.
+Applicability remains unresolved; these checks establish payload behavior,
+not a legal determination or production approval.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
 text, repetitive, random, and already-compressed data in an isolated prototype.

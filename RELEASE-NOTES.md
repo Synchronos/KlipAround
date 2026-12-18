@@ -8,8 +8,10 @@
   benchmark endpoints. Benchmark results label the requested mode, not
   observed compression.
 - Bundled branch-only codec runtime assets and notices in package and offline
-  bootstrap payloads. Simulated tests exercised raw fallback with a verified
-  1.0.4 peer in both directions, with and without authentication.
+  bootstrap payloads, including the upstream Tasks.Extensions notice as a
+  precaution while its applicability review remains open. Simulated tests
+  exercised raw fallback with a verified 1.0.4 peer in both directions, with
+  and without authentication.
 - This beta prerelease is for evaluation, not production use. The managed
   decoder's internal allocation bound, dependency evaluation, and production
   design decision remain open. Simulated results do not establish native

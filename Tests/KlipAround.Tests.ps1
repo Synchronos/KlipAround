@@ -1777,7 +1777,7 @@ Describe 'Offline bootstrap installer' {
             $env:PSModulePath = $previousModulePath
         }
 
-        $relativeFiles = @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
+        $relativeFiles = @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt', 'en-US/about_KlipAround.help.txt')
         foreach ($directory in @('Private', 'Public')) {
             $relativeFiles += @(Get-ChildItem -LiteralPath (Join-Path $sourceRoot $directory) -Filter '*.ps1' -File | ForEach-Object { "$directory/$($_.Name)" })
         }

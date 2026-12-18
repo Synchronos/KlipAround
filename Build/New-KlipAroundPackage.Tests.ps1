@@ -19,7 +19,7 @@ Describe 'KlipAround release package' {
         $package.Name | Should -Be "KlipAround.$packageVersion.nupkg"
         $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
         try {
-            $required = @('KlipAround.psd1', 'KlipAround.psm1', 'README.md', 'RELEASE-NOTES.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'en-US/about_KlipAround.help.txt')
+            $required = @('KlipAround.psd1', 'KlipAround.psm1', 'README.md', 'RELEASE-NOTES.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt', 'en-US/about_KlipAround.help.txt')
             foreach ($directory in @('Private', 'Public', 'Tests')) {
                 $required += @(Get-ChildItem -LiteralPath (Join-Path $script:projectRoot $directory) -Filter '*.ps1' -File | ForEach-Object {
                     "$directory/$($_.Name)"

@@ -67,7 +67,7 @@ function New-KlipAroundBootstrap {
         $moduleVersion = "$moduleVersion-$prerelease"
     }
     $files = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($name in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE')) {
+    foreach ($name in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt')) {
         [void]$files.Add([pscustomobject]@{ Path = (Join-Path $moduleRoot $name); Entry = $name })
     }
     [void]$files.Add([pscustomobject]@{
@@ -229,7 +229,7 @@ try {
         $archive = [IO.Compression.ZipArchive]::new($memory, [IO.Compression.ZipArchiveMode]::Read)
         try {
             foreach ($entry in $archive.Entries) {
-                if ($entry.FullName -notmatch '^(KlipAround\.psd1|KlipAround\.psm1|LICENSE|THIRD-PARTY-NOTICES\.md|(?:Private|Public)/[^/\\]+\.ps1|lib/(?:net462|netcoreapp3\.1|net[5-9]\.0)/[A-Za-z0-9._-]+\.dll|en-US/about_KlipAround\.help\.txt)$') {
+                if ($entry.FullName -notmatch '^(KlipAround\.psd1|KlipAround\.psm1|LICENSE|THIRD-PARTY-NOTICES\.md|THIRD-PARTY-NOTICES\.System\.Threading\.Tasks\.Extensions\.txt|(?:Private|Public)/[^/\\]+\.ps1|lib/(?:net462|netcoreapp3\.1|net[5-9]\.0)/[A-Za-z0-9._-]+\.dll|en-US/about_KlipAround\.help\.txt)$') {
                     throw "Unexpected file in KlipAround payload: '$($entry.FullName)'."
                 }
                 $parts = $entry.FullName.Split('/')

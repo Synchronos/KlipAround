@@ -29,8 +29,10 @@ Copyright (c) .NET Foundation and Contributors. All rights reserved.
 
 System.Threading.Tasks.Extensions also includes a separate
 [upstream third-party notices file](https://github.com/dotnet/corefx/blob/7601f4f6225089ffb291dc7d58293c7bbf5c5d4f/THIRD-PARTY-NOTICES.TXT).
-Its applicability to the bundled assembly and redistribution requirements
-remain under review; that file is not included in the offline payload.
+The exact file is included as
+`THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt` in the module,
+package, and offline bootstrap as a precaution. Its applicability to the
+bundled assembly remains under review; inclusion is not a legal determination.
 
 ## MIT license
 
