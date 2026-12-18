@@ -73,6 +73,9 @@ in both directions. That manual check also replaces clipboard contents.
 | Cleanup warning mentions a partial file | A handle, permission, or filesystem failure prevented cleanup. | Stop both commands and confirm the exact named file belongs to this failed attempt before removing it. Do not bulk-delete `*.part` files or other sessions' partials. |
 | Sender finished but receiver remains running briefly | The receiver waits after `FIN` to re-acknowledge a retried completion message. | Allow the completion grace period. Do not assume the pause means more file data is being transferred. |
 
+When a Linux clipboard write encounters a broken pipe and `xclip` exits with an
+error, KlipAround reports the `xclip` exit code and diagnostic instead.
+
 ### Provisional compression branch
 
 Compression is not part of 1.0.4 and is not approved for production. The

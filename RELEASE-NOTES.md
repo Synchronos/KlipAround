@@ -12,6 +12,8 @@
   consistent with the maintainer's current applicability assessment.
   Simulated tests exercised raw fallback with a verified 1.0.4 peer in both
   directions, with and without authentication.
+- Fixed Linux clipboard writes masking an `xclip` failure with a broken-pipe
+  error when the X11 display is inaccessible.
 - This beta prerelease is for evaluation, not production use. The managed
   decoder's internal allocation bound, dependency evaluation, and production
   design decision remain open. Codec loading shares the PowerShell process:

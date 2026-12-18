@@ -1928,8 +1928,8 @@ In PowerShell 7, `Invoke-ScriptAnalyzer -Path . -Recurse -Settings
 .\PSScriptAnalyzerSettings.psd1 -Severity Error -ErrorAction Stop` reported
 zero errors. The contributor-documented Pester configuration for
 `.\Build\New-KlipAroundPackage.Tests.ps1` reported 2 passed, 0 failed,
-0 skipped, exit 0. Linux native validation remains limited by the
-inaccessible-display failure recorded above. At that time, Windows native
+0 skipped, exit 0. At that time, Linux native validation was limited by the
+inaccessible-display failure recorded above; see the later fix below. Windows native
 two-process/RDP validation and compression benchmark comparisons were
 unverified; see the later RDP test below.
 
@@ -1983,6 +1983,48 @@ attempt stopped before testing because the previous Xvfb run had left an
 empty socket directory. The final runs above used a corrected filter and
 checked for an existing socket instead. The dedicated container was stopped
 and removed; the reusable image remains.
+
+**Linux clipboard error fix (2026-12-18 UTC):** The adapter now defers
+standard-input I/O errors until after checking the child exit status and
+stderr; a successful child does not suppress the input error. The original
+adapter failed a new fake-child regression because a broken pipe masked
+exit 42 and stderr. An initial fix using the deepest exception type also
+failed because the Linux exception chain contains an `IOException` wrapping
+a socket exception; checking the chain corrected it. The five focused
+fake-child cases passed on Linux, including nonzero and zero child exits,
+stalled reads and writes, and closed input followed by a stalled child
+(0 failed, 0 skipped, 265 not run; exit 0).
+
+With operator approval, a disposable WSLC container had networking disabled,
+no configured mounts, no inherited display, X11 socket, or WSLg mount, and
+used a private Xvfb display with TCP disabled. The session-only
+`wslc exec kliparound-linux-fix-check sh /work/run-native.sh` invocation
+passed the inaccessible-display case, native clipboard round trip, and native
+boundary-file transfer. The filtered run reported 24 passed, 0 failed,
+4 skipped, and 242 not run, exit 0; the four legacy cases were skipped
+because the package was not copied into the container. Other selected
+transfer cases were simulated. Separate inaccessible-display writes
+reported `xclip failed` in 20 of 20 attempts at each of 1, 256, and 4,194,304
+bytes. The test container was removed.
+
+The targeted clipboard selections on Windows PowerShell 7 and 5.1 passed
+15 and 14 tests respectively, with 12 and 13 skipped and 243 not run each;
+Linux-specific tests were among the skips. PowerShell 7 errors-only analysis
+reported zero errors and packaging passed 2 of 2. A close-only I/O failure
+was not independently forced, and synchronous input close has no independent
+timeout. This filtered evidence does not establish a full runtime matrix or
+Windows native two-process behavior.
+
+After the fix, full module-suite runs with native clipboard opt-in disabled
+completed on both Windows runtimes. PowerShell 7 passed 255 tests and skipped
+15; Windows PowerShell 5.1 passed 256 and skipped 14. Both had zero failures
+and zero filtered tests and exited 0. Skips include platform-specific and
+opt-in cases; these results do not replace the native tests above.
+An initial Linux full-suite attempt was stopped after bootstrap cases failed
+because the disposable copy omitted the license and notice files. The retry
+included those files and the about help. With native clipboard opt-in disabled,
+PowerShell 7.5.0 in a network-disabled disposable container passed 257 tests,
+skipped 13, failed 0, and filtered 0; it exited 0. The container was removed.
 
 **Windows-to-container RDP transfers (2026-12-18 UTC):** With explicit
 operator approval to overwrite the Windows host clipboard without restoration,
@@ -2081,7 +2123,7 @@ not full-suite evidence.
   the operator's request, the unfiltered suite passed (225 passed, 0 failed,
   10 skipped, 0 not run) in 373.34 seconds, including the existing slow
   transfer matrix. Native clipboard opt-in was disabled. The full unfiltered
-  suite has not been run on the other supported runtimes.
+  suite had not been run on the other supported runtimes at that point.
 - **Accepted evaluation loading limitation (2026-12-17):** Retain
   module-relative in-process loading with explicit errors for conflicts
   detected by the pre-load and post-load checks. An incompatible assembly
@@ -2104,9 +2146,9 @@ not full-suite evidence.
   freedom from clipboard interference. The opt-in Linux probe and transfer
   cases must still follow the contributor guide's disposable private-X11
   requirements, without a forwarded host clipboard or RDP connection.
-- The approved isolated Linux native baseline has a failing
-  inaccessible-display case. A separate local Windows native two-process
-  transfer remains unverified.
+- The previously failing inaccessible-display case passed after the Linux
+  clipboard fix above; the close-only and synchronous-close limits remain.
+  A separate local Windows native two-process transfer remains unverified.
   The RDP test above covers one Windows/Linux
   configuration only; other RDP configurations remain unverified. Except for
   the RDP host decision above, the plan requires isolated endpoints.

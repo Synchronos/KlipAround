@@ -2938,20 +2938,74 @@ Describe 'Linux clipboard errors' {
             }
         }
 
-        It 'times out and stops stalled xclip <Operation> operations' -TestCases @(
-            @{ Operation = 'Read' }
-            @{ Operation = 'Write' }
-        ) {
-            param($Operation)
+        It 'reports the child failure before a broken input pipe' {
             if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
                 Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
                 return
             }
 
-            $fakeDirectory = Join-Path $TestDrive "fake-xclip-$Operation"
+            $fakeDirectory = Join-Path $TestDrive 'fake-xclip-failure'
             [void](New-Item -ItemType Directory -Path $fakeDirectory)
             $fakeXclip = Join-Path $fakeDirectory 'xclip'
-            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`necho `$`$ > `"`$KLIPAROUND_TEST_XCLIP_PID`"`nexec sleep 30`n")
+            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`nprintf '%s\n' 'synthetic xclip failure' >&2`nexit 42`n")
+            & chmod +x $fakeXclip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not make the xclip test executable.' }
+            $originalPath = $env:PATH
+            $originalDisplay = $env:DISPLAY
+            try {
+                $env:PATH = "${fakeDirectory}:$originalPath"
+                $env:DISPLAY = ':test'
+                { Invoke-KlipAroundXclip -Operation Write -Text ('x' * 4194304) -TimeoutMilliseconds 5000 } |
+                    Should -Throw '*xclip failed (exit 42): synthetic xclip failure*'
+            }
+            finally {
+                $env:PATH = $originalPath
+                $env:DISPLAY = $originalDisplay
+            }
+        }
+
+        It 'surfaces an input pipe failure even when the child succeeds' {
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
+                return
+            }
+
+            $fakeDirectory = Join-Path $TestDrive 'fake-xclip-early-success'
+            [void](New-Item -ItemType Directory -Path $fakeDirectory)
+            $fakeXclip = Join-Path $fakeDirectory 'xclip'
+            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`nexit 0`n")
+            & chmod +x $fakeXclip
+            if ($LASTEXITCODE -ne 0) { throw 'Could not make the xclip test executable.' }
+            $originalPath = $env:PATH
+            $originalDisplay = $env:DISPLAY
+            try {
+                $env:PATH = "${fakeDirectory}:$originalPath"
+                $env:DISPLAY = ':test'
+                { Invoke-KlipAroundXclip -Operation Write -Text ('x' * 4194304) -TimeoutMilliseconds 5000 } |
+                    Should -Throw '*Broken pipe*'
+            }
+            finally {
+                $env:PATH = $originalPath
+                $env:DISPLAY = $originalDisplay
+            }
+        }
+
+        It 'times out and stops stalled xclip <Operation> operations with CloseInput=<CloseInput>' -TestCases @(
+            @{ Operation = 'Read'; CloseInput = $false }
+            @{ Operation = 'Write'; CloseInput = $false }
+            @{ Operation = 'Write'; CloseInput = $true }
+        ) {
+            param($Operation, $CloseInput)
+            if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsLinux) {
+                Set-ItResult -Skipped -Because 'The xclip subprocess runs on Linux.'
+                return
+            }
+
+            $fakeDirectory = Join-Path $TestDrive "fake-xclip-$Operation-$CloseInput"
+            [void](New-Item -ItemType Directory -Path $fakeDirectory)
+            $fakeXclip = Join-Path $fakeDirectory 'xclip'
+            $closeInputCommand = if ($CloseInput) { "exec 0<&-`n" } else { '' }
+            [IO.File]::WriteAllText($fakeXclip, "#!/bin/sh`n${closeInputCommand}echo `$`$ > `"`$KLIPAROUND_TEST_XCLIP_PID`"`nexec sleep 30`n")
             & chmod +x $fakeXclip
             if ($LASTEXITCODE -ne 0) { throw 'Could not make the xclip test executable.' }
             $originalPath = $env:PATH

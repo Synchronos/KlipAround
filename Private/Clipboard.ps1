@@ -291,6 +291,14 @@ function Invoke-KlipAroundXclip {
     $remainingMilliseconds = {
         return [int][Math]::Max(0, $TimeoutMilliseconds - $timer.ElapsedMilliseconds)
     }
+    $isInputIOException = {
+        param([System.Exception]$Exception)
+        while ($null -ne $Exception) {
+            if ($Exception -is [System.IO.IOException]) { return $true }
+            $Exception = $Exception.InnerException
+        }
+        return $false
+    }
     $timeoutMessage = "xclip $Operation timed out after $TimeoutMilliseconds milliseconds."
     try {
         try {
@@ -306,14 +314,30 @@ function Invoke-KlipAroundXclip {
         }
         $stdout = if ($Operation -eq 'Read') { $process.StandardOutput.ReadToEndAsync() } else { $null }
         $stderr = $process.StandardError.ReadToEndAsync()
+        # A failed child can close its input before its diagnostic is available.
+        $inputError = $null
         if ($Operation -eq 'Write') {
             $process.StandardInput.AutoFlush = $true
-            $write = $process.StandardInput.WriteAsync($Text)
-            if (-not $write.Wait((& $remainingMilliseconds))) {
+            try {
+                $write = $process.StandardInput.WriteAsync($Text)
+                $writeCompleted = $write.Wait((& $remainingMilliseconds))
+            }
+            catch {
+                if (-not (& $isInputIOException $_.Exception)) { throw }
+                $inputError = $_
+                $writeCompleted = $true
+            }
+            if (-not $writeCompleted) {
                 throw [System.InvalidOperationException]::new($timeoutMessage)
             }
         }
-        $process.StandardInput.Close()
+        try {
+            $process.StandardInput.Close()
+        }
+        catch {
+            if (-not (& $isInputIOException $_.Exception)) { throw }
+            if (-not $inputError) { $inputError = $_ }
+        }
         if (-not $process.WaitForExit((& $remainingMilliseconds))) {
             throw [System.InvalidOperationException]::new($timeoutMessage)
         }
@@ -328,6 +352,7 @@ function Invoke-KlipAroundXclip {
             }
             throw [System.InvalidOperationException]::new("xclip failed (exit $($process.ExitCode)): $errorOutput")
         }
+        if ($inputError) { throw $inputError }
         if ($Operation -eq 'Read') {
             if (-not $stdout.Wait((& $remainingMilliseconds))) {
                 throw [System.InvalidOperationException]::new($timeoutMessage)
