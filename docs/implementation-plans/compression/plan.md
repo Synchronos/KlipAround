@@ -2,9 +2,9 @@
 
 ## Purpose
 
-**Status:** Remaining T017 and T019 evaluation is deferred to pre-deployment.
-Development on the compression branch is authorized; production approval
-remains open. ADR 0018's GZip proposal is rejected.
+**Status:** T017 evaluation has resumed; remaining T019 evaluation is deferred
+to pre-deployment. Development on the compression branch is authorized;
+production approval remains open. ADR 0018's GZip proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) approves
 Zstandard for evaluation, not for a production wire format.
 [ADR 0022](../../decisions/0022-develop-zstandard-on-feature-branch.md)
@@ -76,8 +76,9 @@ endpoint, then return for a production decision.
 **Status:** Raw interoperability and simulated candidate comparisons have
 been exercised on the runtime matrix. The operator accepted the documented
 evaluation limitations and deferred further T017 and T019 evaluation to
-pre-deployment. The tasks remain open; ADR 0022 permits branch development
-without treating those tasks or the production approval gate as complete.
+pre-deployment, then requested that T017 resume on 2026-12-16. Both tasks
+remain open; ADR 0022 permits branch development without treating those
+tasks or the production approval gate as complete.
 
 **Dependencies:** None.
 
@@ -141,6 +142,86 @@ bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
 - [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on the supported runtime matrix; record unresolved conflicts and a proposed distribution approach for decision.
+
+**T017 continuation (2026-12-16):** The operator requested resumption of
+T017. The following evaluates checkout commit `4983646`; it does not approve
+shipping or change T019's production gate.
+
+* Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
+  `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
+  `System.Numerics.Vectors` 4.6.0; `System.Runtime.CompilerServices.Unsafe`
+  6.1.0; and `System.Threading.Tasks.Extensions` 4.5.4. The Zstandard
+  package SHA-256 was
+  `41620B6EF74E5E474CB73799081636324C668AB58FD126986A769A3B5E1479F6`.
+  This compares bytes with the cached packages, not source reproducibility.
+* `dotnet nuget verify --all --verbosity minimal` returned exit 0 for each
+  of those six cached packages. Zstandard carried a repository signature;
+  the Microsoft packages carried author and repository signatures. Signature
+  verification alone does not establish publisher identity or safety.
+  Separate paginated GitHub Advisory API `nuget`/`affects` queries for the
+  six exact versions returned no active matches. A known vulnerable
+  Newtonsoft.Json 12.0.1 query returned two IDs as a query sanity check.
+  The upstream repository was not archived; its latest release was 0.9.1,
+  published 2026-11-24, and the declared source commit existed. These are
+  point-in-time signals, not a maintenance guarantee or proof of no CVEs.
+* The package metadata identifies the five Microsoft packages as Microsoft
+  copyrighted and MIT-licensed; Tasks.Extensions 4.5.4 contains a license
+  and a separate third-party notices file. The branch's bundled notice names
+  ZstdSharp only and does not include those Microsoft notices. Review the
+  applicable attribution and third-party notice requirements and correct
+  the distribution before shipping; this observation is not a legal opinion.
+* The actual branch package built in session storage without publication.
+  All 13 extracted DLLs matched the checkout hashes and its notice file was
+  present. Fresh processes imported the extracted module and verified a
+  codec round-trip and loaded assembly path/version on Windows PowerShell
+  5.1.26100.10248 (`net462`), Windows PowerShell 7.7.1 (`net9.0`), and
+  Ubuntu PowerShell 7.7.0 (`net9.0`); each exited 0. Initial probe versions
+  failed on each runtime because the session-only probe first compared the
+  module entry point to the manifest and then failed to pass its path
+  argument; correcting the probe produced the results above. These failures
+  were in the probe, not evidence that the package loaded successfully.
+* On Ubuntu, `Install-PSResource -Name KlipAround -Version 1.0.4
+  -Repository T017Actual -Scope CurrentUser -TrustRepository` installed that
+  actual branch package from a local feed into a fresh session-only HOME.
+  Its repository configuration and installed module were verified under
+  that HOME; the installed codec round-trip and assembly-path check passed
+  (exit 0). An initial Windows-side setup attempt failed because it tried to
+  assign PowerShell's read-only `$HOME`; it made no installation. This
+  local-feed test is not an online or Windows package-manager installation.
+* A fresh-process probe preloaded ZstdSharp 0.9.0 and checked the actual
+  extracted module's loader. Each of the three tested runtimes explicitly
+  rejected the conflict (exit 0 for the expected-rejection probe). The
+  targeted selector, existing conflict, and actual offline-bootstrap tests
+  below passed 32, failed 0, skipped 0, and filtered 233 on each runtime;
+  each process exited 0. The bootstrap test uses Pester's isolated paths and
+  checks the installed codec in a fresh process. These checks do not prove
+  safety for arbitrary dependency conflicts or concurrent loads.
+
+The targeted tests used a fresh process for each runtime, added
+`C:\Program Files\PowerShell\Modules` to the process-local module path on
+Windows PowerShell 5.1, and ran:
+
+```powershell
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+Test-ModuleManifest -Path .\KlipAround.psd1 -ErrorAction Stop | Out-Null
+Import-Module .\KlipAround.psd1 -Force -ErrorAction Stop
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+$config.Filter.FullName = @('*KlipAround Zstandard asset selection*', '*Offline bootstrap installer*')
+Invoke-Pester -Configuration $config
+```
+
+The current branch proposal is to bundle runtime-specific managed assets in
+both package and bootstrap and reject an already-loaded codec from a different
+version or path. It is not production approval. Remaining T017 work includes
+license/notice remediation and review, actual Windows package-manager and
+online distribution validation, in-host validation of the other supported
+PowerShell 7 runtime families, and unresolved dependency/interleaving
+conflicts. The branch package uses the existing 1.0.4 version and must not be
+published as that release. A separate operator decision remains required
+under T019. No native clipboard test was needed for these dependency checks.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
 text, repetitive, random, and already-compressed data in an isolated prototype.
@@ -221,9 +302,10 @@ a bound, approve a design, or unblock merge or deployment.
   other PowerShell 7 families still need in-host validation and compatible
   asset selection, without silently narrowing support.
 
-T017 and T019 remain open with further evaluation deferred as recorded above.
-This brief is preparation, not the T019 decision, and dependency shipping
-is not authorized. Branch implementation is permitted by ADR 0022.
+T017 and T019 remain open. T017 evaluation later resumed as recorded above;
+T019 remains deferred. This brief is preparation, not the T019 decision, and
+dependency shipping is not authorized. Branch implementation is permitted by
+ADR 0022.
 
 **PowerShell 7 runtime compatibility assessment (2026-12-11):** Microsoft's
 [support lifecycle table](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle)
@@ -280,8 +362,8 @@ rather than presenting upstream support as current.
 
 **Acceptance criteria:** T016–T018 record required cases, actual outcomes,
 limits and deployment options on all supported environments, subject to the
-operator's explicit T016 exception above and the T017/T019 deferrals. Those
-deferrals do not establish passing evidence or override ADR 0021's
+operator's explicit T016 exception and the T017/T019 deferral decisions above.
+Those decisions do not establish passing evidence or override ADR 0021's
 production gate, whose development timing ADR 0022 changes. The T016
 exception does not establish an internal
 resource bound or change REQ-005 for production. T002 records
