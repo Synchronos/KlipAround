@@ -32,6 +32,18 @@ Describe 'KlipAround release package' {
                 }
                 $actual | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:projectRoot $name) -Algorithm SHA256).Hash
             }
+            $notices = Get-Content -LiteralPath (Join-Path $script:projectRoot 'THIRD-PARTY-NOTICES.md') -Raw
+            foreach ($dependency in @(
+                    'System.Buffers',
+                    'System.Memory',
+                    'System.Numerics.Vectors',
+                    'System.Runtime.CompilerServices.Unsafe',
+                    'System.Threading.Tasks.Extensions'
+                )) {
+                $notices | Should -Match ([regex]::Escape($dependency))
+            }
+            $notices | Should -Match 'Copyright \(c\) Microsoft Corporation'
+            $notices | Should -Match 'Copyright \(c\) \.NET Foundation and Contributors'
             @($archive.Entries | Where-Object FullName -Match '^smoke/').Count | Should -Be 0
 
             $reader = [IO.StreamReader]::new($archive.GetEntry('KlipAround.nuspec').Open())

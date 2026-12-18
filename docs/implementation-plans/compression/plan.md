@@ -213,15 +213,34 @@ $config.Filter.FullName = @('*KlipAround Zstandard asset selection*', '*Offline 
 Invoke-Pester -Configuration $config
 ```
 
+**Microsoft attribution follow-up (2026-12-17):** The bundled notice now
+lists the five Microsoft packages and their package-metadata copyright,
+identifies the .NET Foundation and Contributors from the Tasks.Extensions
+license, and includes the shared MIT terms. The package regression test
+checks these attributions; existing package and bootstrap tests compare the
+distributed notice with the source file. The Tasks.Extensions package's
+separate third-party notice is linked to its recorded upstream source
+revision, but is not included in the offline payload. The upstream and cached
+package notice texts matched after line-ending normalization; an initial
+byte-for-byte comparison failed because the line endings differ. Review of
+that notice's applicability and redistribution requirements remains open.
+
+On Windows PowerShell 7, errors-only PSScriptAnalyzer reported 0 errors and
+the packaging tests passed 2, failed 0, skipped 0 (exit 0). The targeted
+selector and offline-bootstrap command above passed 32, failed 0, skipped 0,
+with 233 filtered on Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
+PowerShell 7; each process exited 0. No clipboard access was enabled.
+
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
-license/notice remediation and review, actual Windows package-manager and
-online distribution validation, in-host validation of the other supported
-PowerShell 7 runtime families, and unresolved dependency/interleaving
-conflicts. The branch package uses the existing 1.0.4 version and must not be
-published as that release. A separate operator decision remains required
-under T019. No native clipboard test was needed for these dependency checks.
+upstream third-party notice review and any required offline redistribution,
+actual Windows package-manager and online distribution validation, in-host
+validation of the other supported PowerShell 7 runtime families, and
+unresolved dependency/interleaving conflicts. The branch package uses the
+existing 1.0.4 version and must not be published as that release. A separate
+operator decision remains required under T019. No native clipboard test was
+needed for these dependency checks.
 
 **1.4 — Candidate comparisons** (REQ-012, REQ-013). Use matched deterministic
 text, repetitive, random, and already-compressed data in an isolated prototype.

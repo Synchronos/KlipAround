@@ -7,10 +7,37 @@ The compression branch bundles runtime assemblies from
 Oleg Stepanischev. The package identifies its license as MIT and its source
 revision as `a241a74ab821c7d28fca8a04ec8e3aa0d397bad5`.
 
+Copyright (c) 2021 Oleg Stepanischev
+
+## Microsoft .NET components
+
+The compression branch also bundles these Microsoft packages:
+
+* System.Buffers 4.6.0
+* System.Memory 4.6.0
+* System.Numerics.Vectors 4.6.0
+* System.Runtime.CompilerServices.Unsafe 6.1.0
+* System.Threading.Tasks.Extensions 4.5.4
+
+The package metadata identifies Microsoft Corporation as the copyright holder.
+The license included with System.Threading.Tasks.Extensions 4.5.4 also
+identifies .NET Foundation and Contributors as copyright holders.
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+Copyright (c) .NET Foundation and Contributors. All rights reserved.
+
+System.Threading.Tasks.Extensions also includes a separate
+[upstream third-party notices file](https://github.com/dotnet/corefx/blob/7601f4f6225089ffb291dc7d58293c7bbf5c5d4f/THIRD-PARTY-NOTICES.TXT).
+Its applicability to the bundled assembly and redistribution requirements
+remain under review; that file is not included in the offline payload.
+
+## MIT license
+
+The following license terms apply to the components listed above.
+
 ```text
 MIT License
-
-Copyright (c) 2021 Oleg Stepanischev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
