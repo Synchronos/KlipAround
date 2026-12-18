@@ -14,8 +14,12 @@
   directions, with and without authentication.
 - This beta prerelease is for evaluation, not production use. The managed
   decoder's internal allocation bound, dependency evaluation, and production
-  design decision remain open. Simulated results do not establish native
-  clipboard or Remote Desktop behavior.
+  design decision remain open. Codec loading shares the PowerShell process:
+  detected conflicts fail explicitly, but the codec is not isolated from
+  arbitrary modules or load orders. Start a fresh process or use
+  `-NoCompression` after a conflict. The shared-process loading limitation is
+  accepted for T019, but this beta is not approved for production. Simulated
+  results do not establish native clipboard or Remote Desktop behavior.
 
 ## 1.0.4
 

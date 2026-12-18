@@ -144,6 +144,11 @@ The receiver limits compressed input and declared output to the negotiated
 block size, at most 1 MiB, and limits the Zstandard frame window to 1 MiB.
 These limits do not establish a bound on memory used inside the managed
 decoder. Compression remains provisional and is not approved for production.
+The codec loads in PowerShell's shared process. KlipAround rejects the
+conflicting assembly paths covered by its checks, but does not isolate the
+codec from other modules or guarantee safety for every load order. If a
+conflict prevents compression from loading, start a fresh PowerShell process
+and retry, or use `-NoCompression` to request a raw-only session.
 
 Simulated transfers with version 1.0.4 tested raw fallback in both directions,
 with and without authentication. These tests do not establish native clipboard
@@ -171,8 +176,10 @@ license, bundled Zstandard runtime files and notices, and tests, but not
 smoke-test artifacts. The offline bootstrap also includes the runtime files
 and notices; it does not download them during installation. When copying the
 module folder, keep its `lib` folder intact. Missing or conflicting runtime
-files can prevent compressed transfers. The build does not publish the package
-or overwrite an existing one. Use `-OutputDirectory` to choose another location.
+files can prevent compressed transfers. If a loaded-assembly conflict is
+reported, use a fresh PowerShell process or request a raw-only session with
+`-NoCompression`. The build does not publish the package or overwrite an
+existing one. Use `-OutputDirectory` to choose another location.
 
 ### Offline bootstrap
 

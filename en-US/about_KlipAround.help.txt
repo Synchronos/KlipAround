@@ -36,6 +36,12 @@ LONG DESCRIPTION
     bound has not been established. Compression remains provisional and is not
     approved for production.
 
+    The codec loads in PowerShell's shared process. KlipAround rejects the
+    conflicting assembly paths covered by its checks, but does not isolate
+    the codec from other modules or guarantee safety for every load order. If
+    a conflict prevents compression from loading, start a fresh PowerShell
+    process and retry, or use -NoCompression to request a raw-only session.
+
 EXAMPLES
     Example 1: Test clipboard access in the current session
 
@@ -82,6 +88,10 @@ NOTES
     * Use the same -AuthKey on both ends or omit it on both; mixed use is rejected.
     * The branch package and offline bootstrap include the Zstandard runtime
       files. Keep the module's lib folder intact when copying the module.
+    * Compression shares PowerShell's assembly-loading environment. If a
+      conflict is reported, use a fresh process or request raw-only transfer
+      with -NoCompression; the checks do not guarantee isolation from all
+      other modules or load orders.
     * Simulated transfers with version 1.0.4 tested raw fallback in both
       directions, with and without authentication. This is not native clipboard
       or Remote Desktop validation.

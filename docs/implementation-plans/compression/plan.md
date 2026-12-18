@@ -274,10 +274,19 @@ validation and dependency/loading work.
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. It is not production approval. Remaining T017 work includes
-actual Windows package-manager and online distribution validation, in-host
-validation of the other supported PowerShell 7 runtime families, and
-broader assembly-isolation and concurrent-load safety beyond the controlled
-cases below.
+actual Windows package-manager and online distribution validation and in-host
+validation of the other supported PowerShell 7 runtime families.
+
+**Operator decision (2026-12-17):** For this evaluation branch, accept the
+in-process shared-host loading model with explicit rejection of conflicts
+detected by the existing pre-load and post-load checks. Do not add a custom
+load context or helper process for this evaluation. This accepts a bounded
+limitation, not general conflict safety: the codec is not isolated from other
+modules, and arbitrary load orders or concurrent assembly loads are not
+proven safe. The operator accepts this limitation for T019; stronger
+isolation is not required on this point. This does not complete T019 or
+approve production release, and it does not close T017 or waive its remaining
+runtime and distribution checks.
 
 **Dependency conflict follow-up (2026-12-17):** A fresh Windows PowerShell
 5.1 process preloaded `System.Memory.dll` from a different path, then loaded
@@ -313,8 +322,9 @@ reported zero errors and `git diff --check` passed.
 
 These are targeted conflict checks, not proof against arbitrary assembly
 interleavings or isolation from incompatible assemblies in the shared process.
-T017 remains open for the runtime and distribution checks above and for
-broader loading-safety evidence.
+The operator accepts that broader isolation gap for this evaluation branch;
+the checks do not establish arbitrary load-order or concurrency safety. T017
+remains open for the runtime and distribution checks above.
 
 **Beta version follow-up (2026-12-17):** The manifest now declares numeric
 `ModuleVersion` 1.0.5 with `PSData.Prerelease` set to `beta`, yielding package
