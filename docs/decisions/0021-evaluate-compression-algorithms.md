@@ -112,3 +112,7 @@ supported on Linux and best effort on Windows after comprehensive Linux
 validation. See [ADR 0011](0011-validate-supported-platforms-in-ci.md#subsequent-linux-75-support-update-2026-12-19-utc)
 and the [compatibility record](../compatibility.md). This does not extend
 the partial production approval recorded above.
+
+The later sequential validation also promoted PowerShell 7.1 through 7.4
+on Linux, retaining Windows best effort. ADR 0011 and the compatibility record
+contain that subsequent decision; it does not broaden this production approval.

@@ -219,11 +219,11 @@ build verifies the archive hash before replacing the image runtime. Record
 the exact image digest, archive URL/hash, and resulting `$PSVersionTable`
 with test evidence.
 Pester defaults to the CI version, 6.2.0. If that version cannot initialize
-on an older best-effort runtime, use `--build-arg PESTER_VERSION=5.7.1` and
-record the deviation; such results are not equivalent to CI validation and do
-not extend the compatibility guarantee. The unified recipe has been
-validated for PowerShell 7.1, 7.2, 7.3, 7.5, 7.6, and 7.7; package availability for other runtime and
-Ubuntu combinations has not been verified.
+on an older runtime, use `--build-arg PESTER_VERSION=5.7.1` and record the
+deviation; such results are not equivalent to CI validation. Support decisions
+must cite actual results and skips, not infer CI compatibility. The unified
+recipe has been validated for PowerShell 7.1 through 7.7; package availability
+for other runtime and Ubuntu combinations has not been verified.
 
 Check that the cached tools start without pulling an image or using a network:
 

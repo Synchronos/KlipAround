@@ -86,3 +86,10 @@ tooling; the same evidence boundaries and open gates apply.
 PowerShell 7.3 subsequently passed all three tiers and is also supported on
 Linux, with Windows best effort. It used Pester 5.7.1; the same evidence
 boundaries, tooling deviation, and open gates apply.
+
+PowerShell 7.4 subsequently passed all three tiers with CI's Pester 6.2.0 and
+is also supported on Linux, with Windows best effort. This completes the
+sequential expansion: PowerShell 7.1 through 7.7 are supported on Linux,
+while 7.1 through 7.6 remain best effort on Windows. The workflow does not
+pin individual runtime-family jobs; the support decision does not close
+distribution/loading or overall production gates.

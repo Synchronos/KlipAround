@@ -31,6 +31,11 @@
 - PowerShell 7.3 is also supported on Linux after both full suites and all
   four RDP transfers passed with Pester 5.7.1. Windows remains best effort;
   the same evidence limits and open production gates apply.
+- PowerShell 7.4 is also supported on Linux after both full suites and all
+  four RDP transfers passed with CI's Pester 6.2.0. This completes sequential
+  validation of the remaining Linux families: 7.1 through 7.7 are supported
+  on Linux; 7.1 through 7.6 remain best effort on Windows. Raw-only 7.0 support
+  and the open production gates are unchanged.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.
