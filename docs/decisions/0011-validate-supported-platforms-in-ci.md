@@ -82,3 +82,7 @@ the compression feature's overall production decision remain open.
 PowerShell 7.2 subsequently passed all three tiers and is also supported on
 Linux, with Windows best effort. It used Pester 5.7.1, not equivalent CI
 tooling; the same evidence boundaries and open gates apply.
+
+PowerShell 7.3 subsequently passed all three tiers and is also supported on
+Linux, with Windows best effort. It used Pester 5.7.1; the same evidence
+boundaries, tooling deviation, and open gates apply.

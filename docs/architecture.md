@@ -58,8 +58,8 @@ as stakeholder-approved priorities or measured service-level objectives. See
   applications or users can overwrite its contents.
 * The clipboard's text capacity and update timing vary by environment.
 * Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on Windows,
-  and PowerShell 7.1, 7.2, 7.5, 7.6, and 7.7 on Linux.
-  PowerShell 7.1, 7.2, 7.5, and 7.6 on Windows
+  and PowerShell 7.1, 7.2, 7.3, 7.5, 7.6, and 7.7 on Linux.
+  PowerShell 7.1, 7.2, 7.3, 7.5, and 7.6 on Windows
   are best effort. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the
   module warns and automatically negotiates raw blocks
   because Zstandard compression is unavailable there. Other PowerShell 7
@@ -355,7 +355,7 @@ run in that process.
 | Endpoint | Runtime mapping |
 | --- | --- |
 | Windows | Supported: Windows PowerShell 5.1 and PowerShell 7.7, with access to the desktop clipboard. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers with a warning; other PowerShell 7 versions are best effort. The adapter uses PowerShell clipboard commands and a Windows Forms change listener when available, with polling as fallback. |
-| Linux | Supported: PowerShell 7.1, 7.2, 7.5, 7.6, and 7.7 with `xclip` and access to an X11 or XWayland clipboard. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers with a warning; other PowerShell 7 versions are best effort. The adapter invokes `xclip` as a subprocess and polls for changes. |
+| Linux | Supported: PowerShell 7.1, 7.2, 7.3, 7.5, 7.6, and 7.7 with `xclip` and access to an X11 or XWayland clipboard. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers with a warning; other PowerShell 7 versions are best effort. The adapter invokes `xclip` as a subprocess and polls for changes. |
 
 ### 7.2 Distribution and installation
 
@@ -447,7 +447,7 @@ debug output. Pester tests exercise protocol helpers, simulated transfers,
 failure handling, installation, and packaging. GitHub Actions runs Windows
 PowerShell 5.1 and the runner-installed PowerShell 7 on Windows and Linux;
 results must record the actual PowerShell version. PowerShell 7.0 is raw-only;
-7.1, 7.2, 7.5, and 7.6 are supported on Linux but best effort on Windows. Other
+7.1, 7.2, 7.3, 7.5, and 7.6 are supported on Linux but best effort on Windows. Other
 PowerShell 7 configurations are best effort. Real Linux clipboard tests
 are opt-in because they overwrite clipboard contents. The
 [contributor guide](../CONTRIBUTING.md) gives the existing check commands;
