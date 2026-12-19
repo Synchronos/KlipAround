@@ -66,3 +66,15 @@ Windows. CI still uses the hosted runner's installed PowerShell and does not
 pin a Linux 7.5 job. See the [compatibility record](../compatibility.md) for
 the evidence and its limits. This support update does not extend the
 compression feature's partial production approvals.
+
+### Sequential Linux support expansion (2026-12-19 UTC)
+
+The operator authorized full simulated, private-Xvfb, and Linux-to-Linux RDP
+testing one runtime at a time, with Linux support conditional on passing all
+three tiers. PowerShell 7.1 passed and is now supported on Linux; it remains
+best effort on Windows. These checks used Pester 5.7.1 because CI's Pester
+version did not initialize on this older runtime. This is not a pinned CI
+job or equivalent CI evidence. See the
+[compatibility record](../compatibility.md#sequential-linux-validation-2026-12-19-utc)
+for exact results, retries, and limits. Distribution/loading validation and
+the compression feature's overall production decision remain open.

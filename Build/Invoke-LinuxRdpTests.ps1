@@ -121,8 +121,8 @@ try {
             Receive-Job $clientJob -ErrorAction Stop
             throw 'FreeRDP exited before the session was ready.'
         }
-        $lines = @(& wslc exec $server sh -c 'grep "Session started successfully for user kliptest on display" /var/log/xrdp-sesman.log | tail -n 1')
-        if ($LASTEXITCODE -eq 0 -and $lines.Count -eq 1 -and $lines[0] -match 'display (\d+)$') {
+        $lines = @(& wslc exec $server ps -C Xorg -o args=)
+        if ($LASTEXITCODE -eq 0 -and $lines.Count -eq 1 -and $lines[0] -match '^\S*/Xorg :(\d+)(?:\s|$)') {
             $display = ':' + $Matches[1]
         }
     } while (-not $display -and (Get-Date) -lt $deadline)

@@ -222,7 +222,7 @@ Pester defaults to the CI version, 6.2.0. If that version cannot initialize
 on an older best-effort runtime, use `--build-arg PESTER_VERSION=5.7.1` and
 record the deviation; such results are not equivalent to CI validation and do
 not extend the compatibility guarantee. The unified recipe has been
-validated for PowerShell 7.5, 7.6, and 7.7; package availability for other runtime and
+validated for PowerShell 7.1, 7.5, 7.6, and 7.7; package availability for other runtime and
 Ubuntu combinations has not been verified.
 
 Check that the cached tools start without pulling an image or using a network:
@@ -312,7 +312,8 @@ pwsh -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound-linux-p
 
 The switch records the operator's approval; it does not replace obtaining it.
 The runner checks for unexpected network peers and host mounts, creates fresh
-keys and a temporary password, pins the server certificate, and removes its
+keys and a temporary password, pins the server certificate, discovers the
+actual Xorg display without relying on xrdp log wording, and removes its
 containers and network afterward. It does not expose a host clipboard or
 published RDP port. Run only where other users cannot attach to the test
 network or access the containers during the run; point-in-time checks alone
