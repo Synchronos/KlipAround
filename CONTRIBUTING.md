@@ -10,8 +10,10 @@ context, not current instructions. AI assistants should also read
 
 ## Development setup
 
-Use Windows PowerShell 5.1 or PowerShell 7 on Windows, or PowerShell 7 on Linux.
-Keep runtime changes compatible with Windows PowerShell 5.1.
+Use Windows PowerShell 5.1 or PowerShell 7.7 on Windows, or PowerShell 7.7 on
+Linux. Other PowerShell 7 versions are best effort and are not part of the
+compatibility guarantee. Keep runtime changes compatible with Windows
+PowerShell 5.1.
 
 The [CI workflow](.github/workflows/ci.yml) is the authoritative dependency and
 validation configuration:
@@ -25,7 +27,10 @@ validation configuration:
 | Linux `xclip` and X11 or XWayland | Actual Linux clipboard use, not the simulated transfer suite. |
 
 Install missing test/build dependencies using the commands and versions in CI.
-Windows PowerShell and PowerShell 7 can have different module search paths:
+The tested PowerShell 7 runtimes are 7.7.1 on Windows and 7.7.0 on Linux.
+The CI workflow uses the PowerShell version installed on each hosted runner;
+record the actual version with test results. Windows PowerShell and PowerShell
+7 can have different module search paths:
 inspect `$env:PSModulePath` if a dependency installed for one is unavailable
 in the other. Do not change system execution policy just to run tests.
 
@@ -198,6 +203,18 @@ The base image is pinned by digest and the Pester version follows CI. System
 packages come from the configured Ubuntu repositories and can change, so a
 rebuild is not guaranteed to be byte-identical. The image persists locally
 until removed; it does not contain a KlipAround checkout or test results.
+For runtime-matrix checks, pass a digest-pinned PowerShell image with
+`--build-arg POWERSHELL_IMAGE=<image@sha256:digest>`. For a PowerShell release
+without a container image, the recipe can use its official Linux x64 archive
+by passing both `POWERSHELL_ARCHIVE_URL` and `POWERSHELL_ARCHIVE_SHA256`; the
+build verifies the archive hash before replacing the image runtime. Record
+the exact image digest, archive URL/hash, and resulting `$PSVersionTable`
+with test evidence.
+Pester defaults to the CI version, 6.2.0. If that version cannot initialize
+on an older best-effort runtime, use `--build-arg PESTER_VERSION=5.7.1` and
+record the deviation; such results are not equivalent to CI validation and do
+not extend the compatibility guarantee.
+
 Check that the cached tools start without pulling an image or using a network:
 
 ```powershell

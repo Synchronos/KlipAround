@@ -2,20 +2,23 @@
 
 ## Purpose
 
-**Status:** T017 evaluation has resumed; remaining T019 evaluation is deferred
-to pre-deployment. Development on the compression branch is authorized;
-production approval remains open. ADR 0018's GZip proposal is rejected.
-[ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) approves
-Zstandard for evaluation, not for a production wire format.
+**Status:** The supported PowerShell 7 family is 7.7 on Windows and Linux;
+other PowerShell 7 families are best effort. The operator has recorded
+evidence-backed partial T019 approvals, but the overall production decision
+remains open. T017 remains open for Windows package-manager and online
+installation validation. Development on the compression branch is authorized;
+production release is not. ADR 0018's GZip proposal is rejected.
+[ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
+the Zstandard selection and its later partial production approval.
 [ADR 0022](../../decisions/0022-develop-zstandard-on-feature-branch.md)
 permits branch implementation before its production gate. An explicit
 production decision and design/plan approval remain required before merge
 to main or deployment.
 
-Evaluate Zstandard as a candidate for negotiated, independent compressed
-blocks with raw fallback. The branch implements `-NoCompression` on the
-sender, receiver, and benchmark alongside integrity checks, retries, and
-authentication. No production replacement design is approved.
+The branch implements negotiated, independent Zstandard-compressed blocks
+with raw fallback. The wire contract and bounded-decoder controls have
+partial approval for the tested runtime matrix; the complete feature and its
+distribution are not approved for production.
 
 ## Scope
 
@@ -31,13 +34,13 @@ replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
 sequencing, existing authentication policy, supported Windows PowerShell 5.1
-and PowerShell 7 Windows/Linux runtimes, and bounded resources. Compare
-serialized sizes and timings without assuming a speed improvement. A NuGet
-dependency may be evaluated but is not approved for shipping.
+and PowerShell 7.7 on Windows and Linux, and bounded resources. Other
+PowerShell 7 families are best effort. Compare serialized sizes and timings
+without assuming a speed improvement.
 [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 records the rejected GZip proposal. Follow
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md),
-the [branch protocol](../../protocol-v2.md#proposed-optional-compression-extension),
+the [branch protocol](../../protocol-v2.md#optional-compression-extension),
 [architecture](../../architecture.md), and
 [contributor guidance](../../../CONTRIBUTING.md). This
 [pilot-format plan](../README.md) records current scope and gates. ADR 0022
@@ -57,7 +60,7 @@ authorizes branch development, not production release.
 - **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to the rejected GZip approach; supported-runtime and dependency requirements are now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime dependency.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
-- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7 on Windows and Linux, including reliable dependency loading and the supported online and offline installation paths.
+- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, including reliable dependency loading and the supported online and offline installation paths. Other PowerShell 7 families are best effort and are not part of the compatibility guarantee.
 - **REQ-014**: Before any dependency is approved for shipping, evaluate its provenance, known advisories, maintenance, licensing, transitive dependencies, packaging, and runtime-loading risks; document remaining risks and obtain an explicit decision.
 
 ## Change plan
@@ -111,7 +114,7 @@ decoder allocation bounds; it does not waive the explicit input, output,
 frame, or window limits or claim a process-memory cap.
 
 - [ ] T001 [REQ-005, REQ-010] [Plan:1.1] [Withdrawn] The GZip-specific validation approach and no-dependency constraint were rejected in ADR 0018. Originally: in `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record the actual API behavior and viable validation approach.
-- [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
+- [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
 
 **1.2 — Interoperability baseline** (REQ-008).
 Use the retained `artifacts/KlipAround.1.0.4.nupkg` if available, verify its
@@ -150,7 +153,7 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on the supported runtime matrix; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux; record unresolved conflicts and a proposed distribution approach for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -282,9 +285,10 @@ validation and dependency/loading work.
 
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
-version or path. It is not production approval. Remaining T017 work includes
-actual Windows package-manager and online distribution validation and in-host
-validation of the other supported PowerShell 7 runtime families.
+version or path. Remaining T017 work includes actual Windows package-manager
+and online distribution validation for the supported runtime matrix.
+Validation of other PowerShell 7 families is optional best-effort evidence,
+not a requirement for the current support commitment.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
 in-process shared-host loading model with explicit rejection of conflicts
@@ -380,11 +384,14 @@ post-implementation legacy tests in T009 and T015.
 - [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
 
 **1.6 — Production decision** (REQ-005, REQ-008, REQ-013, REQ-014). After
-T016–T018 and T020, present the evidence and gaps for an
-explicit decision on production algorithm, dependency, loading and offline
-distribution, wire format, compatibility and the revised plan. Update the
-protocol/architecture design and obtain production approval before merge
-to main or deployment; do not infer approval from successful tests.
+T016–T018, T020, and T017 are complete, present their recorded evidence and
+gaps for an explicit decision on the production algorithm, dependency,
+loading and distribution, wire format, compatibility, and revised plan.
+T019 is the decision gate, not an evidence-generation task. T014 records the
+approved design in the protocol, architecture, and decision documentation;
+T015 performs final release-quality validation after the production decision.
+Obtain production approval before merge to main or deployment; do not infer
+approval from successful tests.
 
 **Operator decision (2026-12-11):** Accept the current T019 evaluation
 limitations and defer further evaluation to pre-deployment as well. This
@@ -422,6 +429,56 @@ a bound, approve a design, or unblock merge or deployment.
   library-internal allocation and stack bounds; the existing findings remain
   evidence for documenting residual risks. It does not change the revised
   REQ-005.
+
+- **T019 evidence boundary (2026-12-18):** T019 synthesizes and judges
+  evidence; it does not run new decoder, runtime-loading, package-manager,
+  online/offline installation, benchmark, compatibility, or full-suite tests.
+  Decoder evidence belongs to T016 and implementation tests T005; dependency,
+  distribution, and supported-runtime installation evidence belongs to T017;
+  benchmark evidence belongs to T018; prototype and implemented compatibility
+  evidence belongs to T020 and T009; final release-quality checks belong to
+  T015. T017 is a prerequisite to a production decision because REQ-013 and
+  REQ-014 include supported distribution and runtime requirements. T015 is a
+  post-decision release check and does not replace T017. T014 documents the
+  approved outcome. If evidence is missing or inconclusive, return the gap to
+  its owning task (or add a separate evidence task); leave T019 open rather
+  than treating the gap as accepted or passed.
+
+**Operator partial approvals (2026-12-18; not a full production GO):**
+
+* **Algorithm and dependency candidate:** Approve Zstandard and the pinned
+  ZstdSharp.Port 0.9.1 as the selected production candidate for Windows
+  PowerShell 5.1 and PowerShell 7.7 on Windows and Linux. This approves the
+  candidate selection only; it does not authorize publishing or release.
+  Supporting evidence includes matching hashes for the 13 bundled DLLs
+  against six cached NuGet packages, successful NuGet signature verification,
+  no active advisory matches for those exact versions, and the maintainer's
+  documented notice assessment and bundled notices. These are point-in-time
+  checks, not proof of safety, publisher identity, or future maintenance.
+* **Wire contract and interoperability:** Approve the negotiated Zstandard
+  contract and raw fallback, including simulated 1.0.4 interoperability in
+  both directions with and without authentication on the recorded matrix.
+  This does not claim general native clipboard or RDP compatibility.
+* **Decoder controls and integrity:** Approve the tested REQ-005 behavior:
+  bounded compressed input and declared output, bounded destination, frame,
+  dictionary and window checks, and original-byte integrity verification.
+  No total decoder-allocation or process-memory bound is claimed.
+* **Selection and performance:** Approve compression only when the complete
+  serialized block is smaller than the raw representation. No general speed
+  improvement or optimal compression level is established; level 3 remains
+  provisional rather than a performance-approved choice.
+* **Packaging and loading:** Approve the runtime-specific assets and notices
+  for the tested package and offline-bootstrap paths, and accept the observed
+  shared-process conflict handling for tested cases. Do not infer safety for
+  arbitrary assembly load orders or concurrent loads. Windows
+  package-manager and online installation paths remain unapproved pending
+  T017.
+* **Scope and remaining gate:** The supported matrix is Windows PowerShell
+  5.1 and PowerShell 7.7 on Windows and Linux; other PowerShell 7 families
+  remain best effort. These partial approvals do not close T019, approve the
+  complete feature for production, or authorize merge, deployment, or
+  publication. T017 distribution validation and T015 final release checks
+  remain open.
 
 **Preliminary decision brief (2026-12-11; not approved):**
 
@@ -485,6 +542,24 @@ called 7.7 a preview, but the official GitHub release is newer.
 | 7.6 | .NET 10 | net9.0 | Standalone net8 and net9 asset round trips passed on .NET 10.0.16 |
 | 7.7 | .NET 11 | net9.0 | Standalone net8 and net9 asset round trips passed on .NET 11.0.1; net8 prototype tested in Windows 7.7.1 and Ubuntu 7.7.0 |
 
+**Operator support decision (2026-12-18):** The supported PowerShell 7
+family is 7.7 on Windows and Linux, alongside Windows PowerShell 5.1 on
+Windows. Recorded patch-level evidence is PowerShell 7.7.1 on Windows and
+7.7.0 on Linux. PowerShell 7.0–7.6 are best effort and are not part of the
+compatibility guarantee.
+
+**Linux container feasibility (2026-12-18):** The local WSL container wrapper
+was available; Docker and Podman CLIs were not. An existing Linux
+PowerShell 7.5.0 image ran the network-disabled module suite with 257 passed,
+13 skipped, and 0 failed. The private-Xvfb native clipboard selection passed
+28 tests with 0 skips and 0 failures in its disposable Linux configuration.
+Microsoft Container Registry tag inspection found Linux PowerShell images
+for families 7.0–7.5. This confirms containers can add version-specific
+Linux evidence, but does not establish Windows behavior or promote those
+families to supported status. The 7.0–7.5 families were past upstream
+end-of-support as of this assessment; container testing does not restore
+servicing. Do not treat skipped tests as passes.
+
 These are release-family mappings, not claims about every patch or host.
 Windows PowerShell 5.1 is separate; its tested net48 prototype ran on .NET
 Framework 4.8. The session prototype selects its net8 wrapper and codec
@@ -509,12 +584,12 @@ on the installed .NET hosts indicated above, with assembly version 0.9.1.0.
 These are small standalone round trips, not PowerShell integration, strict
 conformance, or installation tests; no older runtimes were installed. Asset
 presence does not verify a compatible wrapper. Evaluate runtime-appropriate
-assets and their dependencies on the applicable
-Windows and Linux PowerShell families, including strict decoding,
+assets and their dependencies on any best-effort Windows and Linux PowerShell
+families when additional evidence is useful, including strict decoding,
 loading/conflict behavior and installation paths. Rebuild or retarget the
 prototype wrapper as needed; do not assume the net8 wrapper works with an
-older codec asset. Preserve the current support statement unless a
-separate support-policy change is explicitly approved. Microsoft's
+older codec asset. Promoting a best-effort family requires a separate explicit
+support-policy decision. Microsoft's
 lifecycle table lists 7.0–7.5 as past end of support by 2026-12-11; if
 they remain in scope, use isolated environments and record that risk
 rather than presenting upstream support as current.
@@ -525,14 +600,18 @@ operator's explicit T016 exception and the T017/T019 deferral decisions above.
 Those decisions do not establish passing evidence or override ADR 0021's
 production gate, whose development timing ADR 0022 changes. The T016
 exception remains historical; revised REQ-005 does not require complete
-internal-allocation, JIT/stack, or process-memory proof. T002 records
-source and package identity, and T020 records all four simulated
-prototype/legacy pairings on the supported matrix.
-T019 records an explicit production decision and, for a go decision, approval
-of the production choice and revised design. A no-go completes only the
-decision-recording task and leaves merge and deployment blocked. Other failed,
-skipped, unavailable, or inconclusive required checks remain blockers and
-must not be represented as passing.
+internal-allocation, JIT/stack, or process-memory proof. T002 records source
+and package identity, and T020 records all four simulated prototype/legacy
+pairings on the supported matrix.
+
+T017 must complete its required dependency, distribution, and runtime checks
+before T019 can make a production decision. T019 reviews the results from its
+evidence-owning tasks and records an explicit production decision; for a go
+decision, it records approval of the production choice and revised design.
+Missing or inconclusive required evidence remains a blocker, not an implicit
+risk acceptance. T014 documents the approved decision, and T015 validates the
+final release candidate. A no-go completes only the decision-recording task
+and leaves merge and deployment blocked.
 
 ### Phase 2: Foundational block codec
 
@@ -936,9 +1015,10 @@ gap.
 
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
-**Status:** T013 public help and README updates are complete for the
-provisional branch behavior. T014's branch documentation is reconciled, but
-its production decision record remains blocked by T019. T015 remains open.
+**Status:** T013 public help and README updates are complete. Current module
+documentation now records the partial T019 approvals, supported runtime
+matrix, and remaining distribution and transport gaps. T014 remains open for
+final validation and the overall T019 decision; T015 remains open.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -1002,14 +1082,31 @@ skipped 0 (exit 0). No executable examples were changed or run, and no
 native clipboard operations were performed. These checks do not close T015
 or establish production readiness.
 
+**T014 documentation update verification (2026-12-18):** The runtime policy,
+partial approvals, container evidence, and remaining distribution and
+transport limits were reconciled across module help, README, compatibility,
+protocol, architecture, troubleshooting, release notes, and ADRs. On
+PowerShell 7.7.1, manifest import and rendered `Get-Help -Full` checks passed
+for `Send-KlipAround`, `Receive-KlipAround`, `Test-KlipAroundPerformance`,
+and `about_KlipAround`. PSScriptAnalyzer reported 0 errors; package tests
+passed 2/2 with no skips. The plan traceability generator completed without
+errors; its warnings correctly noted that no constitution or external quality
+gate was supplied or run. A local-link and Markdown-anchor check passed for
+13 changed Markdown files; external URLs were not checked. `git diff --check`
+passed. No diagrams or executable examples changed, and the module suite was
+not rerun because this update changed documentation only. These checks do not
+close T014, T015, T017, or T019; the overall production decision remains open.
+
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,
-Windows PowerShell 7, and Linux PowerShell 7; capture exact runtime versions,
-commands, pass/fail/skip counts, exit codes, and evidence scope. Run the
-contributor-documented analyzer and package checks. Preserve the native
-clipboard/RDP gap unless separately authorized and actually validated. Check
-local links, examples, and `git diff --check`. Do not claim completion for
-unavailable runtime or compatibility evidence.
+PowerShell 7.7 on Windows, and PowerShell 7.7 on Linux; capture exact runtime
+versions, commands, pass/fail/skip counts, exit codes, and evidence scope.
+Other PowerShell 7 families are best effort. Run the contributor-documented
+analyzer and package checks. Preserve the remaining Windows-native clipboard
+gap and the limited scope of the Linux and RDP evidence unless separately
+authorized and actually validated. Check local links, examples, and
+`git diff --check`. Do not claim completion for unavailable runtime or
+compatibility evidence.
 
 - [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run focused and full checks described in `CONTRIBUTING.md` and `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved dependency loading and online/offline packaging; review benchmark evidence and record results, skips, and limitations in this plan.
 
@@ -2144,6 +2241,88 @@ PowerShell 7's contributor-documented PSScriptAnalyzer errors-only check
 reported zero errors, and the package test file passed 2 of 2 tests. The
 focused compression block-size run passed 11 tests with 256 not run; it is
 not full-suite evidence.
+
+### Linux PowerShell runtime matrix (2026-12-18)
+
+The reusable [native clipboard container recipe](../../../Build/NativeClipboard.Containerfile)
+and [contributor procedure](../../../CONTRIBUTING.md#reusable-wslc-test-image)
+were used to build per-runtime disposable Linux environments. The recipe pins
+the base image by digest, accepts a verified official PowerShell archive for
+7.6 and 7.7, and allows Pester 5.7.1 where the CI Pester version would not
+initialize. Ubuntu repository packages are not version-pinned by the recipe;
+the listed package versions are observed inputs, so rebuilding later is not
+guaranteed to reproduce byte-identical images.
+
+| Runtime | PowerShell image/archive input | Pester | Observed clipboard tools |
+| --- | --- | --- | --- |
+| 7.0.0 | `mcr.microsoft.com/powershell:7.0.0-ubuntu-18.04@sha256:7437dcab35ce73e1a4e5a4793fa67bb527a3da7b09ce9248eb01e70c747c2ff3` | 5.7.1 | xclip 0.12; Xvfb 1.19.6 |
+| 7.1.0 | `mcr.microsoft.com/powershell:7.1.0-ubuntu-20.04@sha256:4bc3e8a70dc30d0e599c84fafe2c8dd1d172a889092ae15159b4984d3f002dc1` | 5.7.1 | xclip 0.13; Xvfb 1.20.13 |
+| 7.2.7 | `mcr.microsoft.com/powershell:7.2-ubuntu-22.04@sha256:eea5f6742bee136a11c91cb7ebd86dd994f3535ea72e2744be3ab15590b0500b` | 5.7.1 | xclip 0.13; Xvfb 21.1.4 |
+| 7.3.9 | `mcr.microsoft.com/powershell:7.3-ubuntu-22.04@sha256:59c5176ca82751f01f8939d9c2a41cc06bcf0fd38b9d0a2eab48318756ca6a55` | 5.7.1 | xclip 0.13; Xvfb 21.1.4 |
+| 7.4.6 | `mcr.microsoft.com/powershell:7.4-ubuntu-22.04@sha256:62300a213a9293916333df2b014cd3a8f22fb0b0b65f2bb446aaf436bcf8c868` | 6.2.0 | xclip 0.13; Xvfb 21.1.4 |
+| 7.5.0 | `mcr.microsoft.com/powershell:7.5-ubuntu-24.04@sha256:042240d57ec9e47e511033b92625a8d95875ee5860af3015992c248b58a8be81` | 6.2.0 | xclip 0.13; Xvfb 21.1.12 |
+| 7.6.0 | Base image: the pinned 7.5.0 image above. Official archive: `https://github.com/PowerShell/PowerShell/releases/download/v7.6.0/powershell-7.6.0-linux-x64.tar.gz`; SHA-256 `04517472cf57d7f9cbd93897da9bed467c73ca6063c29d7655ebc20aa1d6023f`. | 6.2.0 | xclip 0.13; Xvfb 21.1.12 |
+| 7.7.0 | Base image: the pinned 7.5.0 image above. Official archive: `https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-linux-x64.tar.gz`; SHA-256 `c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb`. | 6.2.0 | xclip 0.13; Xvfb 21.1.12 |
+
+For registry-based versions, the documented build command is used with
+`--build-arg POWERSHELL_IMAGE=<digest-pinned-image>` and the corresponding
+runtime tag. For 7.6.0 and 7.7.0, use the 7.5.0 image digest together with
+`--build-arg POWERSHELL_ARCHIVE_URL=<official-url>` and
+`--build-arg POWERSHELL_ARCHIVE_SHA256=<listed-hash>`. Add
+`--build-arg PESTER_VERSION=5.7.1` for 7.0.0–7.3.9. The Containerfile
+validates archive hashes before replacing PowerShell. Native runs used
+network-disabled disposable containers, no host mounts, no inherited display
+or WSLg access, and private Xvfb; the RDP display was not used for these tests.
+
+With native opt-in disabled, the focused simulated selector reported:
+
+| Runtime | Passed | Failed | Skipped | Not run | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 7.0.0 | 53 | 29 | 4 | 190 | Failed; codec diagnostics reported that `System.Runtime.CompilerServices.Unsafe` 6.0.0.0 could not be loaded. |
+| 7.1.0–7.6.0 (each runtime) | 82 | 0 | 4 | 190 | Passed. |
+
+PowerShell 7.7.0's full simulated suite passed 255, failed 0, skipped 21,
+and did not run 0. Four legacy interoperability cases were unavailable
+because the package was not copied into that container. Pester 6.2.0 did not
+initialize on 7.0.0–7.3.9, so those best-effort checks used Pester 5.7.1 and
+are not CI-equivalent.
+
+On each runtime from 7.0.0 through 7.7.0, the isolated native probe and
+round-trip selector passed 2 tests with 0 failures and 0 skips. These tests
+did not include a native file transfer. A broader 7.0 transfer-group attempt
+reported 8 passed and 20 failed and was not treated as passing evidence. The
+corresponding 7.1 attempt remained active for more than five minutes before
+being stopped; it produced no completed result. No corresponding broad
+transfer-group result was collected for 7.2–7.7. The separate earlier 7.5.0
+private-Xvfb selection passed 28 tests, including native transfer, as recorded
+above. Windows full-suite and native-probe results and the Windows 7.7.1 to
+Linux 7.5.0 RDP pair are recorded in the compatibility matrix and the
+Windows-to-container RDP evidence above.
+
+**PowerShell 7.0 codec failure diagnosis (2026-12-18):** A focused
+Pester 5.7.1 run filtered to `KlipAround Zstandard block codec` selected 10
+tests: 1 passed, 9 failed, 0 skipped, and 266 not run. All nine failures
+reported a `FileLoadException` for
+`System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0`, at
+`Get-KlipAroundZstandardApiTypes` while loading the Zstandard API. The copied
+`lib/netcoreapp3.1` asset exists and has assembly identity 6.0.0.0, so the
+failure is not caused by an omitted file. The runtime reports .NET Core 3.1.2
+and ships `System.Runtime.CompilerServices.Unsafe` 4.0.6.0. Direct
+`Assembly.LoadFrom` of the bundled 6.0.0.0 asset failed with
+`FileLoadException` (`0x80131621`). Preloading the runtime's 4.0.6.0 assembly
+allowed `ZstdSharp.dll` 0.9.1 to load, but creating its compressor still
+failed because the Zstandard static initializer requires Unsafe 6.0.0.0.
+This confirms a runtime dependency incompatibility rather than a missing
+package asset. No codec or loader change was made: PowerShell 7.0 is a
+best-effort runtime, and supporting it would require evaluating a different
+or rebuilt codec dependency, then repeating package, codec, and transfer
+validation. The 20 failures from the broader transfer-group attempt remain
+unattributed individually because that run did not preserve adequate details.
+
+These results do not close T015, T017, or T019. In particular, 7.0.0 has a
+focused failure, 7.1.0–7.6.0 did not receive full-suite runs, native Linux
+file-transfer coverage remains limited to the separate 7.5.0 run, and online
+installation remains untested.
 
 ## Decisions, deviations, and open items
 

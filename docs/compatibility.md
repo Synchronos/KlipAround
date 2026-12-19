@@ -2,18 +2,70 @@
 
 This record distinguishes intended support, automated coverage, and actual
 transport verification. It is not a certification of every terminal or remote
-desktop product. The baseline below is KlipAround 1.0.1.
+desktop product. The 1.0.1 release evidence below is historical; the current
+runtime policy is Windows PowerShell 5.1 and PowerShell 7.7 on Windows and
+Linux. Other PowerShell 7 versions are best effort.
 
 ## Supported configurations
 
 | Environment | Intended support and prerequisites | Evidence boundary |
 | --- | --- | --- |
-| Windows PowerShell 5.1 on Windows | Access to the desktop text clipboard. Listener with polling fallback. | Module CI on Windows Server 2022 and bundled tests against the published package. |
-| PowerShell 7 on Windows | Access to the desktop text clipboard. Listener with polling fallback. | Module, package, and analyzer CI on Windows Server 2022; bundled published-package tests. |
-| PowerShell 7 on Linux | `xclip` on PATH and an accessible X11 or XWayland display. | Module, package, and analyzer CI on Ubuntu 24.04; normal CI uses simulated transfers, not a configured native X11 display. |
+| Windows PowerShell 5.1 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on Windows PowerShell 5.1.26100.10248. |
+| PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on PowerShell 7.7.1. |
+| PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed the recorded full suite and isolated native clipboard probe/round-trip. Native file-transfer evidence is recorded separately below. |
+| Other PowerShell 7 versions | Best effort; not part of the compatibility guarantee. | Linux focused results for 7.0–7.6 are shown below. These checks do not promote those versions or establish Windows behavior. |
 | Native Wayland-only | Unsupported without an X11-compatible clipboard path. | No native Wayland adapter. |
 | Headless session without a desktop clipboard | Unsupported. | Terminal copy/paste UI is not a substitute for OS clipboard access by the process. |
 | macOS | No support commitment. | Not in the documented runtime platform set or CI matrix. |
+
+## Runtime test matrix
+
+The compression-branch results below distinguish full suites from focused
+selectors. Skips and tests not run are not passes. Linux native probes used
+disposable, network-disabled containers with no host mounts or inherited
+display/WSLg access and a private Xvfb display. Windows native probes used the
+operator-approved host clipboard and did not restore its previous contents.
+
+| Runtime or endpoint pair | Support | Simulated tests | Native clipboard / transport tests | Test environment and isolation | Strict 1.0.4 interoperability |
+| --- | --- | --- | --- | --- | --- |
+| Windows PowerShell 5.1.26100.10248 | Supported | Full suite: 257 passed, 0 failed, 19 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| PowerShell 7.7.1 on Windows | Supported | Full suite: 256 passed, 0 failed, 20 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| PowerShell 7.0.0 on Linux | Best effort | Focused selector: 53 passed, 29 failed, 4 skipped, 190 not run; exit 1. Codec diagnostics reported that `System.Runtime.CompilerServices.Unsafe` 6.0.0.0 could not be loaded. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No passing strict result recorded. |
+| PowerShell 7.1.0 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
+| PowerShell 7.2.7 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
+| PowerShell 7.3.9 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
+| PowerShell 7.4.6 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
+| PowerShell 7.5.0 on Linux | Best effort | Full suite: 263 passed, 0 failed, 13 skipped; exit 0 (2026-12-18). Current focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb native selection: 28 passed, 0 failed, 0 skipped (2026-12-18); current probe/round-trip selector: 2 passed, 0 failed, 0 skipped. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | The broader 28-test selection included legacy cases; it was not a strict compatibility-runner result. |
+| PowerShell 7.6.0 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
+| PowerShell 7.7.0 on Linux | Supported | Full simulated suite: 255 passed, 0 failed, 21 skipped, 0 not run; exit 0 (2026-12-18). Four legacy cases were unavailable because the package was not copied into the container. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established in this run. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| Windows PowerShell 7.7.1 ↔ Linux PowerShell 7.5.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no authentication; 2026-12-18 UTC). | Disposable Linux xrdp endpoint, no configured host mounts; one Windows-client-to-xrdp setup. Windows host clipboard overwrite was approved and not restored. | Not run as a strict 1.0.4 interoperability test. |
+
+PowerShell 7.0–7.3 used Pester 5.7.1 because Pester 6.2.0 did not initialize
+successfully on those runtimes. This is a best-effort tooling deviation from
+CI's Pester version, not equivalent CI evidence. The focused selector on
+7.0.0 exposed a compression-assembly load failure; its broader transfer-group
+run also failed (8 passed, 20 failed) and is not passing evidence. A broader
+transfer-group batch was stopped after the 7.1 run remained active for more
+than five minutes; it produced no additional completed results. The native
+probe selector above does not include file transfers.
+
+Follow-up diagnosis (2026-12-18): a Pester 5.7.1 run filtered to the
+PowerShell 7.0 Zstandard block-codec tests selected 10 tests; 1 passed and 9
+failed on the same `FileLoadException` while loading
+`System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0`. The module copy
+contains that assembly identity, so this is not a missing-file failure.
+PowerShell 7.0 runs on .NET Core 3.1.2 and includes framework
+`System.Runtime.CompilerServices.Unsafe` 4.0.6.0. Loading the framework
+assembly did not satisfy ZstdSharp 0.9.1's request for version 6.0.0.0.
+PowerShell 7.0 remains best effort; no compatibility change was made.
+
+The Linux runtime image inputs, archive hashes, test commands, and additional
+T015 evidence are recorded in the active
+[compression implementation plan](implementation-plans/compression/plan.md).
+
+The RDP row covers one local Windows-client-to-xrdp configuration, not a
+benchmark or general RDP certification. The detailed fixture and operator
+procedure are recorded in the active compression plan.
 
 Both endpoints must use protocol v2; v1 is incompatible. Transfers cannot
 resume after a command exits. See [protocol semantics](protocol-v2.md) and
@@ -25,17 +77,19 @@ resume after a command exits. See [protocol semantics](protocol-v2.md) and
 | --- | --- | --- |
 | Simulated two-party transfer | Automated coverage | Tests exercise boundary-sized files, both checksums, pipeline/path inputs, replacement, and dropped acknowledgments. Native clipboard calls are replaced for these cases. |
 | Windows change listener | Automated coverage | A Windows-only test starts and disposes an operational listener. This does not establish a native end-to-end file transfer. |
-| Native Linux clipboard probe and transfer | Opt-in coverage, not verified by the recorded runs | Tests require `KLIPAROUND_TEST_REAL_CLIPBOARD=1` and a private test X11 display in a disposable environment, with no host display or clipboard forwarding. They overwrite and do not restore clipboard contents. The flag is not proof of consent or isolation. |
+| Native Linux clipboard probe and transfer | Verified in one isolated configuration | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped). A separate PowerShell 7.5.0 private-Xvfb selection passed 28 tests, including native transfer. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
+| Native Windows clipboard probe | Verified in two same-session configurations | Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each wrote and read back 4,096 bytes. This does not establish a two-process file transfer or clipboard sharing between sessions. |
 | Windows native two-process file transfer | Unverified by the recorded release validation | Requires dedicated execution against the actual desktop clipboard. |
-| Clipboard-enabled RDP between endpoints | Unverified by the recorded release validation | A local probe or simulated test does not establish remote two-way redirection. |
+| Clipboard-enabled RDP between endpoints | Verified in one configuration | One Windows-client-to-xrdp setup completed four unauthenticated cases total: raw and compressed blocks in each direction. Independent hashes matched. This was not a benchmark and does not establish general RDP compatibility. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
-| Network-isolated bootstrap installation | Partially covered | Tests install/import the embedded payload without fetching module files; the recorded host was not established to be network-isolated. |
+| Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. This does not establish the online installation path or Windows package-manager behavior; both remain open under T017. |
 
 Obtain explicit operator approval before any native clipboard test. The Linux
 test gate does not enforce approval or isolate the display. See the
 [contributor instructions](../CONTRIBUTING.md#simulated-versus-native-testing)
-for the isolation and cleanup procedure. Native Windows clipboard and
-clipboard-enabled RDP validation remain separate, unverified scenarios.
+for the isolation and cleanup procedure. Windows native two-process clipboard
+transfer remains unverified. RDP evidence covers one configuration only and
+does not establish general compatibility.
 
 ## Recorded 1.0.1 release validation
 
