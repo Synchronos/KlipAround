@@ -57,3 +57,12 @@ The operator designated PowerShell 7.6 on Linux supported; 7.6 on Windows
 remains best effort. CI still uses the hosted runner's installed PowerShell
 and does not pin a Linux 7.6 job. The isolated Linux 7.6 evidence and its
 limits are recorded in the [compatibility record](../compatibility.md).
+
+### Subsequent Linux 7.5 support update (2026-12-19 UTC)
+
+After full simulated, private-Xvfb, and Linux-to-Linux RDP validation, the
+operator designated PowerShell 7.5 supported on Linux and best effort on
+Windows. CI still uses the hosted runner's installed PowerShell and does not
+pin a Linux 7.5 job. See the [compatibility record](../compatibility.md) for
+the evidence and its limits. This support update does not extend the
+compression feature's partial production approvals.

@@ -35,8 +35,8 @@ contributor guide.
 ## Requirements
 
 * Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on Windows,
-  and PowerShell 7.6 and 7.7 on Linux. PowerShell 7.6 on Windows is best
-  effort. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers.
+  and PowerShell 7.5, 7.6, and 7.7 on Linux. PowerShell 7.5 and 7.6 on Windows
+  are best effort. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers.
   Zstandard compression is unavailable there, so KlipAround
   negotiates raw blocks and warns unless `-NoCompression` was requested.
   Other PowerShell 7 versions are best effort and are not part of the

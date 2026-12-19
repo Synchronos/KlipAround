@@ -16,6 +16,10 @@
   PowerShell 7.6 on Windows remains best effort. The Linux 7.6.0 checks
   included simulated transfers and one private-Xvfb native transfer. This
   support decision does not extend the earlier partial production approvals.
+- PowerShell 7.5 is also supported on Linux; it remains best effort on Windows.
+  The Linux 7.5.0 validation passed full simulated and private-Xvfb suites,
+  including native file transfer, and raw/compressed RDP transfers in both
+  directions. This does not establish Windows behavior or general RDP support.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.

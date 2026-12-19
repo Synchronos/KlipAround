@@ -86,3 +86,9 @@ installation path or Windows package-manager behavior. A Linux PowerShell
 does not promote 7.5 or establish Windows support. T017 and the overall T019
 production decision remain open; this addendum is not release or publishing
 authorization.
+
+**Subsequent support update:** The operator later designated PowerShell 7.5
+supported on Linux and best effort on Windows after comprehensive Linux
+validation. See [ADR 0011](0011-validate-supported-platforms-in-ci.md#subsequent-linux-75-support-update-2026-12-19-utc)
+and the [compatibility record](../compatibility.md). This does not extend
+the partial production approval recorded above.

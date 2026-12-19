@@ -106,3 +106,9 @@ does not authorize publishing or release. T017's Windows package-manager and
 online installation checks remain open, as do the overall T019 decision and
 final validation. PowerShell 7.5.0 Linux container results remain
 best-effort evidence and do not promote other PowerShell 7 families.
+
+**Subsequent support update:** The operator later designated PowerShell 7.5
+supported on Linux and best effort on Windows after comprehensive Linux
+validation. See [ADR 0011](0011-validate-supported-platforms-in-ci.md#subsequent-linux-75-support-update-2026-12-19-utc)
+and the [compatibility record](../compatibility.md). This does not extend
+the partial production approval recorded above.
