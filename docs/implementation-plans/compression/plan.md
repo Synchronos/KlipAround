@@ -2394,6 +2394,53 @@ passed in fresh Windows PowerShell 5.1 and PowerShell 7 processes. On
 PowerShell 7, the combined safety, RDP fixture, and package tests passed
 14 of 14; PSScriptAnalyzer reported zero errors.
 
+**Linux PowerShell 7.7 harness validation (2026-12-19 UTC):** The unified
+recipe built `kliparound-linux-pwsh77:local` from the pinned Ubuntu 24.04 base
+and the 7.7.0 archive/hash in the matrix below. The resulting image was
+`sha256:a2f80c558928a7906d0d30a9cf6d8a284ae13f5f4fe52738b58ef48d9985ee9b`.
+The image contains the module and fixture from source commit
+`12bccd2622f93b50c8e15747496d653ff3a5f054`. It reported PowerShell 7.7.0,
+.NET 11.0.0, Ubuntu 24.04.1, Pester 6.2.0, xclip 0.13-3,
+Xvfb 2:21.1.12-1ubuntu1.9, xrdp 0.9.24-4ubuntu0.1,
+xorgxrdp 1:0.9.19-1, and FreeRDP 2.11.5+dfsg1-1build2.
+Manifest validation/import passed; the account was locked and baked server
+keys were absent.
+
+The following commands ran from the repository root. The optional 1.0.4
+package was included and its SHA-256 matched
+`B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+The simulated and native suites used separate network-disabled containers;
+native probes and synthetic transfers had explicit operator approval and used
+private Xvfb without host clipboard or RDP forwarding.
+
+```powershell
+wslc build --file .\Build\LinuxTest.Containerfile --build-arg POWERSHELL_ARCHIVE_URL=https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/powershell-7.7.0-linux-x64.tar.gz --build-arg POWERSHELL_ARCHIVE_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb --tag kliparound-linux-pwsh77:local .
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh77:local -LegacyPackagePath .\artifacts\KlipAround.1.0.4.nupkg
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh77:local -LegacyPackagePath .\artifacts\KlipAround.1.0.4.nupkg -NativeClipboard -ApproveClipboardUse
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound-linux-pwsh77:local -ApproveClipboardUse
+```
+
+Build exit: 0. Simulated suite: 268 passed, 0 failed, 13 skipped, 0 not run;
+exit 0. Private-Xvfb suite: 271 passed, 0 failed, 10 skipped, 0 not run;
+exit 0, including the native file-transfer case. RDP runner exit: 0;
+all four raw/compressed transfers passed in both directions, all eight
+endpoint exits were zero, hashes matched, and each recorded six blocks.
+Raw runs contained only raw blocks; compressed runs included Zstandard.
+The RDP test used two containers on an internal network, no published ports,
+and a fresh pinned server certificate. All disposable containers and the RDP
+network were removed. This is not general RDP certification, Windows native
+validation, or a fresh strict legacy-runner result.
+
+Initial module-suite attempts exited 1 before tests: the harness bound
+`mkdir -p` as a PowerShell parameter; after correcting argument forwarding,
+WSLC rejected copying to a nonexistent destination filename. Copying into the
+existing directory and renaming separately fixed both issues in `eb6072d`.
+The regression/safety tests passed 6 of 6 on Windows PowerShell 5.1 and
+PowerShell 7; package tests passed 2 of 2 on PowerShell 7 and the
+contributor-documented analyzer gate reported zero errors. The successful
+module-suite retries emitted PowerShell 7.7 warnings that `NoTypeInformation`
+is obsolete; these did not fail tests and were not changed in this task.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The former native clipboard container recipe (subsequently replaced by the

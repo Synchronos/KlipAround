@@ -17,7 +17,7 @@ negotiates raw blocks. Other PowerShell 7 versions are best effort.
 | PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on PowerShell 7.7.1. |
 | PowerShell 7.6 on Windows | Best effort; not part of the compatibility guarantee. | No Windows 7.6 result is recorded. Linux results do not establish Windows behavior. |
 | PowerShell 7.6 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.6.0 passed the recorded full simulated suite, strict legacy checks, and an isolated private-Xvfb native transfer case. |
-| PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed the recorded full suite and isolated native clipboard probe/round-trip. Native file-transfer evidence is recorded separately below. |
+| PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed full simulated and private-Xvfb suites, including native file transfer, plus raw/compressed Linux-to-Linux RDP transfers. |
 | PowerShell 7.0/.NET Core 3.1 | Raw-only transfers supported; compression unavailable. The module warns and automatically negotiates raw blocks. | Simulated transfers and legacy-peer cases passed on Windows and Linux PowerShell 7.0.0. The Linux clipboard probe passed earlier; native file transfers remain unverified on both platforms. |
 | Other PowerShell 7 versions except 7.0 | Best effort; not part of the compatibility guarantee. | Linux 7.5 full-suite and focused results for 7.1–7.5 are shown below. These checks do not promote those versions or establish Windows behavior. |
 | Native Wayland-only | Unsupported without an X11-compatible clipboard path. | No native Wayland adapter. |
@@ -44,9 +44,10 @@ operator-approved host clipboard and did not restore its previous contents.
 | PowerShell 7.4.6 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.5.0 on Linux | Best effort | Full suite: 263 passed, 0 failed, 13 skipped; exit 0 (2026-12-18). Current focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb native selection: 28 passed, 0 failed, 0 skipped (2026-12-18); current probe/round-trip selector: 2 passed, 0 failed, 0 skipped. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | The broader 28-test selection included legacy cases; it was not a strict compatibility-runner result. |
 | PowerShell 7.6.0 on Linux | Supported | Full simulated suite: 268 passed, 0 failed, 13 skipped; exit 0 (2026-12-19 UTC). Earlier focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb probe: 2 passed; multi-file selection: 26 passed, including one native file-transfer case; no failures or skips (2026-12-19 UTC). | Network-disabled disposable container without host mounts; private Xvfb for native tests. | Strict runner: 25 passed, 0 failed, 1 native case skipped, 255 not run; exit 0 (2026-12-19 UTC). |
-| PowerShell 7.7.0 on Linux | Supported | Full simulated suite: 255 passed, 0 failed, 21 skipped, 0 not run; exit 0 (2026-12-18). Four legacy cases were unavailable because the package was not copied into the container. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established in this run. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| PowerShell 7.7.0 on Linux | Supported | Full simulated suite: 268 passed, 0 failed, 13 skipped, 0 not run; exit 0 (2026-12-19 UTC). | Full private-Xvfb suite: 271 passed, 0 failed, 10 skipped, 0 not run; exit 0, including native probes and file transfer (2026-12-19 UTC). | Ubuntu 24.04.1, .NET 11.0.0, Pester 6.2.0; separate network-disabled disposable containers without host mounts or inherited display/WSLg access. | Verified 1.0.4 package included in both full suites. Earlier strict runner: 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). No fresh strict-runner result. |
 | Windows PowerShell 7.7.1 ↔ Linux PowerShell 7.5.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no authentication; 2026-12-18 UTC). | Disposable Linux xrdp endpoint, no configured host mounts; one Windows-client-to-xrdp setup. Windows host clipboard overwrite was approved and not restored. | Not run as a strict 1.0.4 interoperability test. |
 | Linux PowerShell 7.6.0 ↔ Linux PowerShell 7.6.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no KlipAround authentication; 2026-12-19 UTC). | Two disposable containers on a dedicated internal network; FreeRDP on private Xvfb connected to an xrdp Xorg session. No host clipboard was used. | Not run as a strict 1.0.4 interoperability test. |
+| Linux PowerShell 7.7.0 ↔ Linux PowerShell 7.7.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; all eight endpoints exited 0 and SHA-256 matched (4,096-byte blocks, window 1, no KlipAround authentication; 2026-12-19 UTC). | Two disposable containers on an internal network; FreeRDP 2.11.5 on private Xvfb connected to xrdp 0.9.24/Xorg. Fresh pinned server certificate; no host clipboard or published ports. | Not run as a strict 1.0.4 interoperability test. |
 
 PowerShell 7.0–7.3 used Pester 5.7.1 because Pester 6.2.0 did not initialize
 successfully on those runtimes. This is a best-effort tooling deviation from
@@ -83,8 +84,8 @@ The Linux runtime image inputs, archive hashes, test commands, and additional
 T015 evidence are recorded in the active
 [compression implementation plan](implementation-plans/compression/plan.md).
 
-The RDP rows cover one Windows-client-to-xrdp configuration and one
-FreeRDP-to-xrdp container configuration, not benchmarks or general RDP
+The RDP rows cover one Windows-client-to-xrdp configuration and two
+FreeRDP-to-xrdp container configurations, not benchmarks or general RDP
 certification. The detailed evidence is recorded in the active compression
 plan.
 
@@ -98,10 +99,10 @@ resume after a command exits. See [protocol semantics](protocol-v2.md) and
 | --- | --- | --- |
 | Simulated two-party transfer | Automated coverage | Tests exercise boundary-sized files, both checksums, pipeline/path inputs, replacement, and dropped acknowledgments. Native clipboard calls are replaced for these cases. |
 | Windows change listener | Automated coverage | A Windows-only test starts and disposes an operational listener. This does not establish a native end-to-end file transfer. |
-| Native Linux clipboard probe and transfer | Verified in isolated configurations | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped); the PowerShell 7.0 clipboard-only result does not establish raw-transfer compatibility. Separate private-Xvfb selections included native transfer on PowerShell 7.5.0 and 7.6.0. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
+| Native Linux clipboard probe and transfer | Verified in isolated configurations | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped); the PowerShell 7.0 clipboard-only result does not establish raw-transfer compatibility. Separate private-Xvfb runs included native transfer on PowerShell 7.5.0, 7.6.0, and 7.7.0. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
 | Native Windows clipboard probe | Verified in two same-session configurations | Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each wrote and read back 4,096 bytes. This does not establish a two-process file transfer or clipboard sharing between sessions. |
 | Windows native two-process file transfer | Unverified by the recorded release validation | Requires dedicated execution against the actual desktop clipboard. |
-| Clipboard-enabled RDP between endpoints | Verified in two configurations | Windows-client-to-xrdp and Linux FreeRDP-to-xrdp setups each completed four cases: raw and compressed blocks in each direction. Hashes matched. Neither used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
+| Clipboard-enabled RDP between endpoints | Verified in three configurations | One Windows-client-to-xrdp setup and Linux FreeRDP-to-xrdp setups on PowerShell 7.6.0 and 7.7.0 each completed four cases: raw and compressed blocks in each direction. Hashes matched. None used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
 | Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. This does not establish the online installation path or Windows package-manager behavior; both remain open under T017. |
 
@@ -109,7 +110,7 @@ Obtain explicit operator approval before any native clipboard test. The Linux
 test gate does not enforce approval or isolate the display. See the
 [contributor instructions](../CONTRIBUTING.md#simulated-versus-native-testing)
 for the isolation and cleanup procedure. Windows native two-process clipboard
-transfer remains unverified. RDP evidence covers one configuration only and
+transfer remains unverified. RDP evidence covers only the listed configurations and
 does not establish general compatibility.
 
 ## Recorded 1.0.1 release validation
