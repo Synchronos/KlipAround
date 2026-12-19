@@ -2321,6 +2321,55 @@ above. Windows full-suite and native-probe results and the Windows 7.7.1 to
 Linux 7.5.0 RDP pair are recorded in the compatibility matrix and the
 Windows-to-container RDP evidence above.
 
+**Linux PowerShell 7.6 follow-up (2026-12-19 UTC):** A disposable Ubuntu
+24.04 container ran the committed checkout at `b207e935c5b6c68ae2f2be60aafb56526622165c`
+with PowerShell 7.6.0, .NET 10.0.5, and Pester 6.2.0. The image was built
+with the 7.6 inputs above; the archive hash check passed. It contained
+`xclip` 0.13-3 and Xvfb `2:21.1.12-1ubuntu1.9`. The running container had
+networking disabled, no configured host mounts or published ports, and no
+`DISPLAY`, `WAYLAND_DISPLAY`, or `WSL_DISTRO_NAME`. The checkout was copied
+from a Git archive, not mounted. Manifest validation and module import
+passed. The copied 1.0.4 package SHA-256 was
+`B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+
+With native clipboard opt-in disabled and the legacy package required, the
+unfiltered module suite passed 268, failed 0, skipped 13, and did not run 0;
+exit 0. In a separate process the strict legacy runner passed 25, failed 0,
+skipped the one native clipboard case, and did not run 255; exit 0. All four
+legacy sender/receiver cases, authenticated and unauthenticated, passed.
+The runner's coverage is limited to its instrumented runspace and excludes
+transfer child runspaces; this focused result is not full-suite coverage.
+
+The commands below were run from the copied checkout in separate fresh
+PowerShell processes. The container paths are examples within that disposable
+environment:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+$env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE = '1'
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = './Tests/KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+$config.Output.Verbosity = 'Normal'
+Invoke-Pester -Configuration $config
+```
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+./Build/Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility `
+    -FullNameFilter '*Multi-file transfer*' -OutputDirectory /work/legacy-results
+```
+
+These are simulated-transport results; the earlier isolated native probe
+remains separate evidence and no native file transfer was run in this
+follow-up. Package tests and the analyzer were not rerun in the container.
+Linux 7.6 remains best effort; the results do not establish Windows 7.6,
+general native clipboard support, or production approval. T017 and T019
+remain open.
+
 **PowerShell 7.0 raw-only follow-up (2026-12-19 UTC):** After the automatic
 fallback change, the `Multi-file transfer` selector ran with the verified
 1.0.4 package required and native clipboard opt-in disabled. On Linux
@@ -2497,10 +2546,11 @@ load `ZstdSharp.dll` into that context, then invoke its byte-array `Wrap` and
 `Unwrap` overloads by reflection with `ZstdSharp.Compressor(3)` and
 `ZstdSharp.Decompressor`.
 
-These results do not close T015, T017, or T019. In particular, 7.0.0 has a
-focused failure, 7.1.0–7.6.0 did not receive full-suite runs, native Linux
-file-transfer coverage remains limited to the separate 7.5.0 run, and online
-installation remains untested.
+At the time of this diagnosis, 7.0.0 had a focused failure and 7.1.0–7.6.0
+had not received full-suite runs; see the later 7.0 and 7.6 follow-ups above.
+These results do not close T015, T017, or T019. Native Linux file-transfer
+coverage remains limited to the separate 7.5.0 run, and online installation
+remains untested.
 
 ## Decisions, deviations, and open items
 
