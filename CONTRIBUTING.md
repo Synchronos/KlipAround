@@ -195,18 +195,22 @@ finally {
 #### Reusable WSLC test image
 
 On Windows with the Windows Subsystem for Linux Container CLI (`wslc`), the
-following builds the [container recipe](Build/NativeClipboard.Containerfile)
-as a reusable Linux image with PowerShell, Pester, Xvfb and `xclip`. Building
+following builds the [container recipe](Build/LinuxTest.Containerfile)
+as a reusable Linux image with PowerShell, Pester, Xvfb, `xclip`, xrdp, and
+FreeRDP. Building
 downloads the base image and packages. Run it from the repository root:
 
 ```powershell
-wslc build --file .\Build\NativeClipboard.Containerfile --tag kliparound-native-test:local .\Build
+wslc build --file .\Build\LinuxTest.Containerfile --tag kliparound-linux-test:local .
 ```
 
 The base image is pinned by digest and the Pester version follows CI. System
 packages come from the configured Ubuntu repositories and can change, so a
 rebuild is not guaranteed to be byte-identical. The image persists locally
-until removed; it does not contain a KlipAround checkout or test results.
+until removed. It contains the module, codec assets, and RDP endpoint fixture
+from the build checkout, but not the full checkout or test results. Rebuild
+after changing those inputs; keep the image local. The recipe-specific ignore
+file limits the build context to those inputs.
 For runtime-matrix checks, pass a digest-pinned PowerShell image with
 `--build-arg POWERSHELL_IMAGE=<image@sha256:digest>`. For a PowerShell release
 without a container image, the recipe can use its official Linux x64 archive
@@ -217,12 +221,14 @@ with test evidence.
 Pester defaults to the CI version, 6.2.0. If that version cannot initialize
 on an older best-effort runtime, use `--build-arg PESTER_VERSION=5.7.1` and
 record the deviation; such results are not equivalent to CI validation and do
-not extend the compatibility guarantee.
+not extend the compatibility guarantee. The unified recipe has been
+validated for PowerShell 7.6; package availability for other runtime and
+Ubuntu combinations has not been verified.
 
 Check that the cached tools start without pulling an image or using a network:
 
 ```powershell
-wslc run --rm --pull never --network none --entrypoint pwsh kliparound-native-test:local -NoLogo -NoProfile -Command 'Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop; Get-Command Xvfb,xclip -ErrorAction Stop'
+wslc run --rm --pull never --network none --entrypoint pwsh kliparound-linux-test:local -NoLogo -NoProfile -Command 'Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop; Get-Command Xvfb,xclip -ErrorAction Stop'
 ```
 
 For each native run, create a separate disposable container from this image
@@ -243,20 +249,13 @@ adapter or RDP.
 
 #### Dual-role RDP test image
 
-The [dual-role recipe](Build/RdpGolden.Containerfile) adds xrdp, xorgxrdp,
-FreeRDP, and X authentication tools to a native test image. It also copies
-the current module, codec assets, and RDP endpoint fixture into
-`/opt/kliparound`. Rebuild after changing those inputs. The recipe's
-Dockerfile-specific ignore file limits the build context to those inputs.
-System packages are not pinned, so rebuilds may differ. Keep the image local;
-it contains a copy of the checkout.
-
-For example, after building the PowerShell 7.6 native image using the
-[recorded runtime inputs](docs/implementation-plans/compression/plan.md#linux-powershell-runtime-matrix-2026-12-18),
-build the dual-role image from the repository root:
+The same [Linux test recipe](Build/LinuxTest.Containerfile) includes xrdp,
+xorgxrdp, FreeRDP, and X authentication tools. For example, build a separate
+PowerShell 7.6 image from the repository root using the
+[recorded runtime inputs](docs/implementation-plans/compression/plan.md#linux-powershell-runtime-matrix-2026-12-18):
 
 ```powershell
-wslc build --file .\Build\RdpGolden.Containerfile --build-arg NATIVE_IMAGE=kliparound-pwsh76-test:local --tag kliparound-rdp-golden-pwsh76:local .
+wslc build --file .\Build\LinuxTest.Containerfile --build-arg POWERSHELL_ARCHIVE_URL=https://github.com/PowerShell/PowerShell/releases/download/v7.6.0/powershell-7.6.0-linux-x64.tar.gz --build-arg POWERSHELL_ARCHIVE_SHA256=04517472cf57d7f9cbd93897da9bed467c73ca6063c29d7655ebc20aa1d6023f --tag kliparound-linux-pwsh76:local .
 ```
 
 The same image can be instantiated separately for the server and client.
@@ -284,21 +283,15 @@ restored. Pause competing clipboard activity and use only synthetic test data.
 This procedure covers one Windows RDP client and one Linux xrdp server; it
 does not establish general RDP compatibility.
 
-Build the reusable native image above, then build the local
-[RDP image](Build/RdpClipboard.Containerfile). The RDP image and its generated
-test-server key are for local testing only; do not publish or share the image.
-The base image is local, but installing xrdp packages requires downloads.
-Repository package versions may change between builds.
-
-```powershell
-wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build
-```
+Build the [Linux test image](Build/LinuxTest.Containerfile) as described
+above. It is for local testing only; do not publish or share it. Repository
+package versions may change between builds.
 
 From the repository root, create a new container. Do not reuse an existing
 container with this name. Stop if a command fails or the port is occupied:
 
 ```powershell
-wslc create --name kliparound-rdp-test --pull never --publish 127.0.0.1:33989:3389 --entrypoint sleep kliparound-rdp-test:local 3600
+wslc create --name kliparound-rdp-test --pull never --publish 127.0.0.1:33989:3389 --entrypoint sleep kliparound-linux-test:local 3600
 wslc inspect --type container kliparound-rdp-test
 ```
 
@@ -310,7 +303,7 @@ be verified, stop; do not start the RDP server.
 
 ```powershell
 wslc start kliparound-rdp-test
-wslc exec kliparound-rdp-test sh -c 'set -e; mkdir -p /run/xrdp /work/rdpflow/out; chown -R kliptest:kliptest /work/rdpflow; /usr/sbin/xrdp-sesman; /usr/sbin/xrdp'
+wslc exec kliparound-rdp-test sh -c 'set -e; openssl req -x509 -newkey rsa:2048 -nodes -keyout /etc/xrdp/key.pem -out /etc/xrdp/cert.pem -days 1 -subj /CN=localhost; chown root:ssl-cert /etc/xrdp/key.pem; chmod 640 /etc/xrdp/key.pem; xrdp-keygen xrdp auto; openssl x509 -in /etc/xrdp/cert.pem -noout -fingerprint -sha256; mkdir -p /run/xrdp /work/rdpflow/out; chown -R kliptest:kliptest /work/rdpflow; /usr/sbin/xrdp-sesman; /usr/sbin/xrdp'
 Test-NetConnection -ComputerName 127.0.0.1 -Port 33989
 ```
 
@@ -318,8 +311,9 @@ Confirm `TcpTestSucceeded` is true. Set a temporary password interactively
 using `wslc exec -it kliparound-rdp-test passwd kliptest`; do not place it in
 commands, files, logs, or messages. Open Remote Desktop Connection to
 `127.0.0.1:33989`, enable clipboard under Local Resources, and sign in as
-`kliptest` with Xorg. The temporary server may present an untrusted
-certificate; verify the destination before deciding whether to continue.
+`kliptest` with Xorg. The temporary server presents an untrusted
+certificate; compare its SHA-256 fingerprint with the one printed above
+before accepting it. Stop if the client cannot show a matching fingerprint.
 The display number may differ between sessions.
 
 Copy only the current module inputs and the test endpoint into the container.

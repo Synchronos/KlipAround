@@ -2257,7 +2257,8 @@ container was stopped and removed. The local xrdp test image remains, as
 does the previously built private-X11 test image.
 
 **RDP fixture reproducibility (2026-12-18 UTC):** Saved the
-[RDP image recipe](../../../Build/RdpClipboard.Containerfile), the
+RDP image recipe (subsequently replaced by the
+[unified recipe](../../../Build/LinuxTest.Containerfile)), the
 [endpoint fixture](../../../Build/RdpClipboardEndpoint.ps1), and the
 [operator procedure](../../../CONTRIBUTING.md#windows-to-container-rdp-transfer-test).
 The documented `wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build`
@@ -2333,10 +2334,38 @@ containers and dedicated network were removed after the run. This is one
 configuration, not a benchmark, strict legacy-interoperability test, or
 general RDP certification. T015, T017, and T019 remain open.
 
+**Unified Linux test image (2026-12-19 UTC):** Replaced the three image
+recipes with the [parameterized Linux test recipe](../../../Build/LinuxTest.Containerfile).
+Using the 7.6.0 archive and SHA-256 in the matrix below, the documented
+PowerShell 7.6 build completed as image
+`sha256:94321472e4a75d3861153a0c46fc19bd83290b3422293b2e0675135a7229cdb1`.
+The archive layer was cached from the previously verified build. Offline
+checks confirmed PowerShell 7.6.0, Pester 6.2.0, manifest import, required
+X11/RDP tools, a locked test account, and no baked server keys. A separate
+container generated fresh keys and started xrdp and sesman.
+
+With explicit approval, an isolated network-disabled container used private
+Xvfb with TCP disabled and ran the unfiltered module suite with native
+clipboard tests enabled: 263 passed, 0 failed, 18 skipped, and 0 not run.
+The 1.0.4 package was not copied into that container. An additional focused
+probe passed two tests, but an attempted third selector did not select the
+parameterized native transfer case and was not counted as transfer evidence.
+Two isolated Linux RDP containers using the image passed clipboard markers
+both ways and one client-to-server raw synthetic transfer, with both
+endpoints exiting 0, matching hashes, and six raw blocks. An initial
+transfer failed because `wslc exec -d` waited for the receiver; concurrent
+endpoint processes corrected it. This is not a full RDP matrix or Windows
+clipboard validation.
+
+On Windows PowerShell 7, endpoint fixture and package tests passed 7 of 7;
+PSScriptAnalyzer reported zero errors. Other runtime/base combinations were
+not rebuilt with the unified recipe.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
-The reusable [native clipboard container recipe](../../../Build/NativeClipboard.Containerfile)
-and [contributor procedure](../../../CONTRIBUTING.md#reusable-wslc-test-image)
+The former native clipboard container recipe (subsequently replaced by the
+[unified recipe](../../../Build/LinuxTest.Containerfile)) and
+[contributor procedure](../../../CONTRIBUTING.md#reusable-wslc-test-image)
 were used to build per-runtime disposable Linux environments. The recipe pins
 the base image by digest, accepts a verified official PowerShell archive for
 7.6 and 7.7, and allows Pester 5.7.1 where the CI Pester version would not
