@@ -113,14 +113,24 @@ Record planning-methodology observations separately in
 ## Generate a traceability snapshot
 
 The optional [snapshot generator](../../Build/plan_tools/generate_checkpoints.py)
-uses Python 3.10 or later and the pinned Markdown and YAML libraries in
-[requirements.txt](../../Build/plan_tools/requirements.txt). For example, from
-the repository root on Windows:
+uses Python 3.10 or later. Its direct dependencies are listed in
+[requirements.txt](../../Build/plan_tools/requirements.txt); the tracked
+[dependency snapshot](../../Build/requirements-lock.txt) also pins their
+transitive dependencies. Create the reusable, Git-ignored environment once
+from the repository root on Windows:
 
 ```powershell
-python -m venv .\TestResults\plan-tools-venv
-.\TestResults\plan-tools-venv\Scripts\python.exe -m pip install -r .\Build\plan_tools\requirements.txt
-.\TestResults\plan-tools-venv\Scripts\python.exe .\Build\plan_tools\generate_checkpoints.py `
+python -m venv .\Build\.venv
+.\Build\.venv\Scripts\python.exe -m pip install -r .\Build\requirements-lock.txt
+```
+
+Reinstall from the snapshot after it changes. When updating dependencies,
+install the direct requirements into a fresh environment and update the
+snapshot from `pip freeze` so it does not include unrelated packages.
+For example, to generate a snapshot on Windows:
+
+```powershell
+.\Build\.venv\Scripts\python.exe .\Build\plan_tools\generate_checkpoints.py `
     .\docs\implementation-plans\compression\plan.md `
     .\docs\implementation-plans\compression\snapshots\2026-12-04-review-01
 ```
@@ -132,7 +142,7 @@ UTC date and a distinguishing suffix for multiple runs.
 To run the generator's focused tests, use:
 
 ```powershell
-.\TestResults\plan-tools-venv\Scripts\python.exe -m unittest discover -s .\Build\plan_tools -p test_generate_checkpoints.py
+.\Build\.venv\Scripts\python.exe -m unittest discover -s .\Build\plan_tools -p test_generate_checkpoints.py
 ```
 
 The generator checks the ID and plan-item conventions above and rejects

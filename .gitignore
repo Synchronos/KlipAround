@@ -12,6 +12,7 @@
 *.snupkg
 
 # Temporary and local editor files
+/Build/.venv/
 *.log
 *.tmp
 *.swp
