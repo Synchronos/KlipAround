@@ -124,6 +124,17 @@ Determine the current branch using `git branch --show-current` before any commit
 - If HEAD is detached or the current branch cannot be determined, require explicit authorization before committing.
 - Authorization for one operation does not authorize another.
 
+### Commit cadence
+
+On non-main branches, commit each cohesive, validated unit of task-owned work before starting the next independent unit. Include its related tests and documentation, and follow the staging, validation, and authorization requirements below. Do not accumulate completed units for a single end-of-task commit merely for convenience.
+
+- At the start of work, inspect the branch and worktree and identify pre-existing changes; do not assume they belong to the current task.
+- After completing a unit, validate it, stage only its changes, review the staged diff, commit, and verify the commit and remaining worktree.
+- If a unit cannot be committed because validation, authorization, scope, or another requirement is unresolved, report the blocker and what remains uncommitted. Do not bypass the requirement or silently defer the commit.
+- Before handing off, account for every completed task-owned change: commit it when permitted, or explicitly report why it remains uncommitted. Preserve unrelated work.
+
+On `main`, or when detached or the branch is unknown, the authorization requirements above still apply; the cadence does not grant commit permission.
+
 ### Commit scope
 
 Each commit must represent one cohesive, independently understandable, reversible change.
