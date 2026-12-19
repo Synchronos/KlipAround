@@ -116,3 +116,19 @@ The [compression plan](compression/plan.md) remains authoritative for this
 workstream's requirements, decisions, and evidence. This observation does not
 change the repository's planning format or establish a ratified
 repository-wide constitution.
+
+## Follow-up — 2026-12-19 UTC
+
+- During compression work, completed changes accumulated without timely
+  commits despite repeated operator reminders. The assistant eventually
+  committed the Core 3.1 raw-only fallback separately, leaving earlier
+  workstream changes uncommitted. It then incorrectly stated that the
+  instructions lacked a commit cadence, although the session guidance already
+  specified one. Separating pre-existing changes was necessary, but was not a
+  reason to silently defer completed task-owned work.
+  **Addressed in repository guidance:** [AGENTS.md](../../AGENTS.md#commit-cadence)
+  now requires incremental commits of validated units on non-main branches,
+  explicit reporting of blockers and remaining task-owned changes, and
+  preservation of unrelated work. Existing authorization and validation
+  requirements still apply. The guidance is not an automated enforcement
+  mechanism and does not resolve the earlier uncommitted work by itself.
