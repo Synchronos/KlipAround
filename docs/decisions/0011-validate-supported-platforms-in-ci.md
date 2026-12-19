@@ -78,3 +78,7 @@ job or equivalent CI evidence. See the
 [compatibility record](../compatibility.md#sequential-linux-validation-2026-12-19-utc)
 for exact results, retries, and limits. Distribution/loading validation and
 the compression feature's overall production decision remain open.
+
+PowerShell 7.2 subsequently passed all three tiers and is also supported on
+Linux, with Windows best effort. It used Pester 5.7.1, not equivalent CI
+tooling; the same evidence boundaries and open gates apply.

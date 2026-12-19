@@ -19,7 +19,7 @@ package-manager and online installation checks remain incomplete.
 PowerShell 7.0 on .NET Core 3.1 does not support Zstandard compression; the
 receiver declines it and warns unless NoCompression is set. The transfer uses
 raw blocks. PowerShell 7.7 is supported on Windows and Linux; PowerShell 7.1,
-7.5, and 7.6 are supported on Linux but best effort on Windows. Other older
+7.2, 7.5, and 7.6 are supported on Linux but best effort on Windows. Other older
 PowerShell 7 versions are best effort.
 
 .PARAMETER DestinationPath

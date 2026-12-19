@@ -3,13 +3,13 @@
 ## Purpose
 
 **Status:** PowerShell 7.7 is supported on Windows and Linux, and PowerShell
-7.1, 7.5, and 7.6 are supported on Linux but best effort on Windows.
+7.1, 7.2, 7.5, and 7.6 are supported on Linux but best effort on Windows.
 PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
 The operator has recorded evidence-backed partial T019 approvals, but the
 overall production decision remains open. T017 remains open for Windows
-package-manager, online installation, and supported Linux 7.1, 7.5, and 7.6 distribution
+package-manager, online installation, and supported Linux 7.1, 7.2, 7.5, and 7.6 distribution
 and loading validation. Development on the compression branch is authorized;
 production release is not. ADR 0018's GZip
 proposal is rejected.
@@ -39,7 +39,7 @@ replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
 sequencing, existing authentication policy, supported Windows PowerShell 5.1
-and PowerShell 7.7 on Windows and Linux, PowerShell 7.1, 7.5, and 7.6 on Linux, raw-only
+and PowerShell 7.7 on Windows and Linux, PowerShell 7.1, 7.2, 7.5, and 7.6 on Linux, raw-only
 transfers on PowerShell 7.0 with .NET Core 3.1, and bounded resources. Other
 PowerShell 7 families are
 best effort. Compare serialized sizes and timings without assuming a speed
@@ -68,7 +68,7 @@ authorizes branch development, not production release.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
 - **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7
-  on Windows, and PowerShell 7.1, 7.5, 7.6, and 7.7 on Linux, including reliable
+  on Windows, and PowerShell 7.1, 7.2, 7.5, 7.6, and 7.7 on Linux, including reliable
   dependency loading and the supported online and offline installation paths.
   PowerShell 7.0 on .NET Core
   3.1 supports raw-only transfers; the module warns and negotiates raw blocks
@@ -166,7 +166,7 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows, and PowerShell 7.1, 7.5, 7.6, and 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows, and PowerShell 7.1, 7.2, 7.5, 7.6, and 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -300,8 +300,8 @@ The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. Remaining T017 work includes actual Windows package-manager
 and online distribution validation for the supported runtime matrix.
-The later Linux 7.1, 7.5, and 7.6 support decisions also require their distribution
-and loading coverage; these versions on Windows and 7.2–7.4 remain best effort.
+The later Linux 7.1, 7.2, 7.5, and 7.6 support decisions also require their distribution
+and loading coverage; these versions on Windows and 7.3–7.4 remain best effort.
 PowerShell 7.0 on .NET Core 3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
@@ -1137,7 +1137,7 @@ close T014, T015, T017, or T019; the overall production decision remains open.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,
-PowerShell 7.7 on Windows, PowerShell 7.1, 7.5, 7.6, and 7.7 on Linux, and raw-only
+PowerShell 7.7 on Windows, PowerShell 7.1, 7.2, 7.5, 7.6, and 7.7 on Linux, and raw-only
 PowerShell 7.0 on Windows and Linux; capture exact runtime
 versions, commands, pass/fail/skip counts, exit codes, and evidence scope.
 Other PowerShell 7 families are best effort. Run the contributor-documented
@@ -2519,6 +2519,21 @@ PSScriptAnalyzer check reported zero errors. Added local links/anchors,
 PowerShell parsing, manifest import, rendered command help, and
 `git diff --check` passed. No Windows native transfer or online distribution
 test was run for this update.
+
+**PowerShell 7.2 sequential validation (2026-12-19 UTC):** After committing
+the 7.1 unit as `e6f90ef`, the unified recipe built the pinned 7.2.7 image.
+The full simulated suite passed 268 tests (13 skipped); private-Xvfb passed
+271 (10 skipped). Both had zero failures, zero not run, and exit 0. All four
+RDP cases passed, with eight endpoint exits 0 and matching hashes. No retry
+or harness/module change was needed; disposable resources were removed.
+PowerShell 7.2 is now supported on Linux and best effort on Windows. Pester
+5.7.1 remains a tooling deviation. These checks do not close T017/T019 or
+establish Windows behavior. The compatibility record contains commands,
+image/runtime inputs, and the same isolation and skip boundaries as 7.1.
+This unit changes support documentation/help only; module suites were
+completed before the wording changes. Parsing, help/import, and diff checks
+passed; no new local links, anchors, or diagrams were added. Analyzer and
+packaging were not rerun for this documentation-only unit.
 
 The former native clipboard container recipe (subsequently replaced by the
 [unified recipe](../../../Build/LinuxTest.Containerfile)) and

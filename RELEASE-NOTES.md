@@ -25,6 +25,9 @@
   effort on Windows. The RDP harness now discovers the actual Xorg process
   rather than depending on version-specific xrdp log wording. These checks
   used Pester 5.7.1, not CI's Pester version; skipped tests are not passes.
+- PowerShell 7.2 is also supported on Linux after both full suites and all
+  four RDP transfers passed with Pester 5.7.1. Windows remains best effort;
+  this does not extend production approvals or establish general RDP support.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.
