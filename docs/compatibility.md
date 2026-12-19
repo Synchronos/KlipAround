@@ -46,6 +46,7 @@ operator-approved host clipboard and did not restore its previous contents.
 | PowerShell 7.6.0 on Linux | Supported | Full simulated suite: 268 passed, 0 failed, 13 skipped; exit 0 (2026-12-19 UTC). Earlier focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb probe: 2 passed; multi-file selection: 26 passed, including one native file-transfer case; no failures or skips (2026-12-19 UTC). | Network-disabled disposable container without host mounts; private Xvfb for native tests. | Strict runner: 25 passed, 0 failed, 1 native case skipped, 255 not run; exit 0 (2026-12-19 UTC). |
 | PowerShell 7.7.0 on Linux | Supported | Full simulated suite: 255 passed, 0 failed, 21 skipped, 0 not run; exit 0 (2026-12-18). Four legacy cases were unavailable because the package was not copied into the container. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established in this run. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
 | Windows PowerShell 7.7.1 ↔ Linux PowerShell 7.5.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no authentication; 2026-12-18 UTC). | Disposable Linux xrdp endpoint, no configured host mounts; one Windows-client-to-xrdp setup. Windows host clipboard overwrite was approved and not restored. | Not run as a strict 1.0.4 interoperability test. |
+| Linux PowerShell 7.6.0 ↔ Linux PowerShell 7.6.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no KlipAround authentication; 2026-12-19 UTC). | Two disposable containers on a dedicated internal network; FreeRDP on private Xvfb connected to an xrdp Xorg session. No host clipboard was used. | Not run as a strict 1.0.4 interoperability test. |
 
 PowerShell 7.0–7.3 used Pester 5.7.1 because Pester 6.2.0 did not initialize
 successfully on those runtimes. This is a best-effort tooling deviation from
@@ -82,9 +83,10 @@ The Linux runtime image inputs, archive hashes, test commands, and additional
 T015 evidence are recorded in the active
 [compression implementation plan](implementation-plans/compression/plan.md).
 
-The RDP row covers one local Windows-client-to-xrdp configuration, not a
-benchmark or general RDP certification. The detailed fixture and operator
-procedure are recorded in the active compression plan.
+The RDP rows cover one Windows-client-to-xrdp configuration and one
+FreeRDP-to-xrdp container configuration, not benchmarks or general RDP
+certification. The detailed evidence is recorded in the active compression
+plan.
 
 Both endpoints must use protocol v2; v1 is incompatible. Transfers cannot
 resume after a command exits. See [protocol semantics](protocol-v2.md) and
@@ -99,7 +101,7 @@ resume after a command exits. See [protocol semantics](protocol-v2.md) and
 | Native Linux clipboard probe and transfer | Verified in isolated configurations | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped); the PowerShell 7.0 clipboard-only result does not establish raw-transfer compatibility. Separate private-Xvfb selections included native transfer on PowerShell 7.5.0 and 7.6.0. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
 | Native Windows clipboard probe | Verified in two same-session configurations | Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each wrote and read back 4,096 bytes. This does not establish a two-process file transfer or clipboard sharing between sessions. |
 | Windows native two-process file transfer | Unverified by the recorded release validation | Requires dedicated execution against the actual desktop clipboard. |
-| Clipboard-enabled RDP between endpoints | Verified in one configuration | One Windows-client-to-xrdp setup completed four unauthenticated cases total: raw and compressed blocks in each direction. Independent hashes matched. This was not a benchmark and does not establish general RDP compatibility. |
+| Clipboard-enabled RDP between endpoints | Verified in two configurations | Windows-client-to-xrdp and Linux FreeRDP-to-xrdp setups each completed four cases: raw and compressed blocks in each direction. Hashes matched. Neither used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
 | Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. This does not establish the online installation path or Windows package-manager behavior; both remain open under T017. |
 

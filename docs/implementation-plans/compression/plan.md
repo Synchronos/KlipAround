@@ -2302,6 +2302,37 @@ skips on PowerShell 7 on Windows. No RDP login, redirected clipboard, or file
 transfer was tested. The image does not establish isolation of a future
 connected test, and no existing production gate is closed.
 
+**Linux-to-Linux RDP transfer (2026-12-19 UTC):** With explicit operator
+approval for native clipboard use and real transfers, two disposable
+containers used `kliparound-rdp-golden-pwsh76:local` (image ID recorded
+above). Both ran PowerShell 7.6.0 on .NET 10.0.5. A dedicated internal
+network contained only the two test containers at the pre- and post-test
+checks; neither had configured host mounts, published ports, inherited
+display variables, WSLg access, or a host X11 socket. The client used
+FreeRDP 2.11.5 on an Xvfb display with X authentication and TCP disabled.
+The server used xrdp 0.9.24 and its Xorg session with xorgxrdp 0.9.19.
+The client pinned the freshly generated server TLS certificate; the
+temporary RDP account password was passed through standard input. No host
+clipboard or host RDP forwarding was used. The opt-in Linux native tests were
+not run on the RDP display.
+
+Synthetic clipboard markers passed in both directions. The saved
+`Build/RdpClipboardEndpoint.ps1` fixture then transferred a 21,000-byte
+synthetic file in each direction, first in raw mode and then in compressed
+mode. All eight endpoint processes exited 0 and all four destination
+SHA-256 hashes matched. The two raw cases each recorded six raw blocks;
+the two compressed cases each recorded six Zstandard blocks. Each used a
+4,096-byte block size, window 1, and no KlipAround authentication.
+
+Setup, endpoint launches, and checks used session-only `wslc` commands;
+there is no saved end-to-end automation harness. One initial isolation
+assertion incorrectly counted an empty PowerShell property collection; the
+corrected checks passed. An Xvfb startup command remained attached and was
+stopped; the private display was then verified independently. The
+containers and dedicated network were removed after the run. This is one
+configuration, not a benchmark, strict legacy-interoperability test, or
+general RDP certification. T015, T017, and T019 remain open.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The reusable [native clipboard container recipe](../../../Build/NativeClipboard.Containerfile)
