@@ -2372,6 +2372,25 @@ package tests passed 2 of 2 and PSScriptAnalyzer reported zero errors.
 An initial Windows PowerShell test invocation could not find Pester on its
 module path; importing the already installed Pester manifest by path passed.
 
+**Linux-to-Linux RDP runner (2026-12-19 UTC):** With explicit approval for
+clipboard use and synthetic transfers, the
+[RDP runner](../../../Build/Invoke-LinuxRdpTests.ps1) used two disposable
+PowerShell 7.6 containers from the image above on an internal network.
+Clipboard markers passed in both directions. Raw and compressed transfers
+passed in both directions: all eight endpoint exits were zero, all hashes
+matched, and each transfer recorded six blocks. Raw transfers contained only
+raw blocks; each compressed transfer contained at least one Zstandard block.
+The runner pinned a fresh server certificate and removed both containers and
+the network. An initial runner invocation failed before connection because a
+PowerShell function interpreted `-in` as a parameter; the corrected run
+passed. This is one Linux-to-Linux configuration, not Windows or general RDP
+certification.
+
+The two RDP runner safety tests and five private-Xvfb runner safety tests
+passed in fresh Windows PowerShell 5.1 and PowerShell 7 processes. On
+PowerShell 7, the combined safety, RDP fixture, and package tests passed
+14 of 14; PSScriptAnalyzer reported zero errors.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The former native clipboard container recipe (subsequently replaced by the

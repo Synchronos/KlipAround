@@ -298,6 +298,26 @@ Do not run the opt-in Linux native tests on an RDP-connected display.
 The [compression plan](docs/implementation-plans/compression/plan.md)
 records the image setup checks and their limits.
 
+The [Linux RDP runner](Build/Invoke-LinuxRdpTests.ps1) creates two disposable
+containers on a private internal network and runs synthetic raw and compressed
+transfers in both directions. Rebuild the image when the module or fixture
+changes. Obtain explicit operator approval for clipboard use and real
+transfers before running:
+
+```powershell
+pwsh -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound-linux-pwsh76:local -ApproveClipboardUse
+```
+
+The switch records the operator's approval; it does not replace obtaining it.
+The runner checks for unexpected network peers and host mounts, creates fresh
+keys and a temporary password, pins the server certificate, and removes its
+containers and network afterward. It does not expose a host clipboard or
+published RDP port. Run only where other users cannot attach to the test
+network or access the containers during the run; point-in-time checks alone
+cannot guarantee that isolation. A cleanup error names the remaining test
+resources; inspect and remove only those resources. This is Linux-to-Linux
+evidence, not a Windows clipboard or general RDP compatibility test.
+
 #### Windows-to-container RDP transfer test
 
 This is separate from the Linux opt-in tests above: **do not run those tests
