@@ -11,9 +11,9 @@ LONG DESCRIPTION
     The supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on
     Windows, and PowerShell 7.7 on Linux. PowerShell 7.0 on .NET Core 3.1
     supports raw-only transfers. Zstandard compression is unavailable there,
-    so KlipAround warns and automatically negotiates raw blocks. Other
-    PowerShell 7 versions are best effort, not part of the compatibility
-    guarantee.
+    so KlipAround warns and automatically negotiates raw blocks when
+    compression is requested. Other PowerShell 7 versions are best effort,
+    not part of the compatibility guarantee.
 
     The module exports:
 
@@ -43,8 +43,10 @@ LONG DESCRIPTION
     dictionaries and frames, and limits the frame window to 1 MiB. The branch
     uses ZstdSharp.Port 0.9.1; its managed API does not expose an enforced
     total decoder-allocation budget. These checks do not cap all decoder or
-    PowerShell process memory. Compression remains provisional and is not
-    approved for production.
+    PowerShell process memory. The wire contract and bounded-decoder controls
+    have partial approval for the tested runtime matrix. The complete feature
+    and distribution are not approved for production while Windows
+    package-manager and online installation checks remain incomplete.
 
     The codec loads in PowerShell's shared process. KlipAround rejects the
     conflicting assembly paths covered by its checks, but does not isolate

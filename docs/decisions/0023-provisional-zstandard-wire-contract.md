@@ -57,3 +57,13 @@ changes the contract.
 
 See the [compression plan](../implementation-plans/compression/plan.md),
 [protocol-v2 reference](../protocol-v2.md), and [ADR 0021](0021-evaluate-compression-algorithms.md).
+
+### Subsequent partial production approval (2026-12-18)
+
+The operator approved the wire contract and raw fallback behavior for the
+tested support matrix: Windows PowerShell 5.1 and PowerShell 7.7 on Windows
+and Linux. Recorded T020/T009 tests establish simulated 1.0.4 interoperability
+in both directions, with and without authentication. This approval does not
+establish general native clipboard or RDP compatibility, approve the complete
+feature for release, or close T017's Windows package-manager and online
+installation checks. T019 remains open for its overall production decision.

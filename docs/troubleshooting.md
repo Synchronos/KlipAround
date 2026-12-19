@@ -2,7 +2,11 @@
 
 Use this guide with the [command help](../README.md#get-help-topics) and
 [compatibility record](compatibility.md). It describes KlipAround 1.0.4,
-with separately marked guidance for provisional compression-branch behavior.
+with separately marked guidance for compression-branch behavior. PowerShell
+7.7 is supported on Windows and Linux. PowerShell 7.0 on .NET Core 3.1
+supports raw-only transfers; when compression is requested, KlipAround warns
+and automatically negotiates raw blocks because Zstandard compression is
+unavailable there. Other PowerShell 7 versions are best effort.
 
 ## Before diagnosing a transfer
 
@@ -80,7 +84,9 @@ operating-system close cannot itself be forcibly cancelled.
 
 ### Provisional compression branch
 
-Compression is not part of 1.0.4 and is not approved for production. The
+Compression is not part of 1.0.4. The wire contract and bounded-decoder
+controls have partial approval for the tested runtime matrix, but the full
+compression feature and distribution are not approved for production. The
 branch offers Zstandard by default. If a compressed transfer fails:
 
 * Check the first error on both endpoints. A missing runtime asset or a

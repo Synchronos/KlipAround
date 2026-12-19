@@ -67,3 +67,22 @@ memory bound is claimed under revised REQ-005. See the
 [compression plan](../implementation-plans/compression/plan.md) for the
 recorded commands, results, and remaining gaps. A production decision must be
 recorded separately after the outstanding evaluation.
+
+### Subsequent partial production approval (2026-12-18)
+
+The operator approved the bounded-decoder controls and the tested raw fallback
+and 1.0.4 interoperability behavior for Windows PowerShell 5.1 and PowerShell
+7.7 on Windows and Linux. The approval is limited to the recorded evidence:
+the implementation enforces the documented input, output, frame, dictionary,
+and window checks, but does not claim a total decoder-allocation or
+process-memory bound. The selected compression level is not established as
+the fastest or best general choice; compressing only when the complete
+serialized block is smaller is the approved selection policy.
+
+The runtime-specific codec assets and notices are approved for the tested
+package and offline-bootstrap paths. This does not approve the online
+installation path or Windows package-manager behavior. A Linux PowerShell
+7.5.0 container run can add evidence for that exact Linux configuration, but
+does not promote 7.5 or establish Windows support. T017 and the overall T019
+production decision remain open; this addendum is not release or publishing
+authorization.

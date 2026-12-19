@@ -37,8 +37,9 @@ contributor guide.
 * Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on Windows,
   and PowerShell 7.7 on Linux. PowerShell 7.0 on .NET Core 3.1 supports
   raw-only transfers. Zstandard compression is unavailable there, so KlipAround
-  warns and automatically negotiates raw blocks. Other PowerShell 7 versions
-  are best effort and are not part of the compatibility guarantee.
+  negotiates raw blocks and warns unless `-NoCompression` was requested.
+  Other PowerShell 7 versions are best effort and are not part of the
+  compatibility guarantee.
 * Run KlipAround on both computers or sessions. They must share a text
   clipboard, for example through Remote Desktop clipboard redirection.
 * On Linux, install `xclip` and use an accessible X11 or XWayland display.
@@ -129,7 +130,7 @@ If data or acknowledgments are missing:
 - After `FIN`, the receiver briefly waits to acknowledge retried completion messages.
 - If a command exits before the transfer finishes, you must restart the transfer.
 
-### Provisional compression
+### Compression branch
 
 On the compression development branch, the sender offers Zstandard by default.
 If the receiver does not select it, the session uses raw blocks. If it does,
@@ -149,8 +150,11 @@ block size, at most 1 MiB, and limits the Zstandard frame window to 1 MiB.
 The branch uses ZstdSharp.Port 0.9.1 through its managed byte-array API; this
 API does not expose an enforced total decoder-allocation budget. The limits do
 not cap all decoder-internal or PowerShell process memory. Clipboard ingestion
-and transfer buffers are separate from these per-block limits. Compression
-remains provisional and is not approved for production.
+and transfer buffers are separate from these per-block limits. The protocol
+and bounded-decoder controls have partial approval for
+the tested runtime matrix, but the complete compression feature and its
+distribution are not approved for production while the Windows
+package-manager and online installation checks remain open.
 The codec loads in PowerShell's shared process. KlipAround rejects the
 conflicting assembly paths covered by its checks, but does not isolate the
 codec from other modules or guarantee safety for every load order. If a
@@ -159,7 +163,10 @@ and retry, or use `-NoCompression` to request a raw-only session.
 
 Simulated transfers with version 1.0.4 tested raw fallback in both directions,
 with and without authentication. These tests do not establish native clipboard
-or Remote Desktop compatibility or performance.
+or Remote Desktop compatibility or performance. Separate, limited evidence
+for one isolated Linux clipboard configuration and one RDP configuration is
+recorded in [compatibility and validation](docs/compatibility.md); neither is
+a general compatibility guarantee.
 
 ## Installation
 

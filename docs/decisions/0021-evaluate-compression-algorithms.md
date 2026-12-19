@@ -95,3 +95,14 @@ decoder version, any library-supported resource controls, and residual risks.
 Do not claim a hard limit on total process memory or unrelated clipboard and
 transfer buffers. The remaining production gates for dependency, packaging,
 loading, integrity, compatibility, and performance evidence still apply.
+
+### Subsequent partial production approval (2026-12-18)
+
+The operator approved Zstandard and ZstdSharp.Port 0.9.1 as the selected
+production candidate for the tested support matrix: Windows PowerShell 5.1
+and PowerShell 7.7 on Windows and Linux. This supersedes the earlier
+"further evaluation only" status for algorithm and dependency selection; it
+does not authorize publishing or release. T017's Windows package-manager and
+online installation checks remain open, as do the overall T019 decision and
+final validation. PowerShell 7.5.0 Linux container results remain
+best-effort evidence and do not promote other PowerShell 7 families.

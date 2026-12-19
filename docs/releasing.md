@@ -1,7 +1,7 @@
 # Release checklist
 
 This is a manual maintainer procedure, not an automated publishing pipeline.
-Run PowerShell examples from the repository root in the same **PowerShell 7**
+Run PowerShell examples from the repository root in the same **PowerShell 7.7**
 session unless noted. Publishing requires explicit maintainer authorization
 and Gallery credentials. Nothing in this document authorizes a release.
 

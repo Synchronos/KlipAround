@@ -8,8 +8,12 @@ claim that every possible input is schema-validated. The implementation is in
 in the [arc42](architecture.md) and [ADRs](decisions/README.md).
 
 The baseline below describes 1.0.4. The separately identified compression
-extension is implemented provisionally on the development branch, not in
-1.0.4 and not approved for production. The earlier GZip proposal was rejected.
+extension is implemented on the development branch, not in 1.0.4. Its wire
+contract and bounded-decoder controls have partial approval for the tested
+runtime matrix; the complete feature and distribution are not approved for
+production while validation of the Windows package-manager and online
+installation paths and the overall production review remain incomplete. The
+earlier GZip proposal was rejected.
 
 ## Transport and compatibility
 
@@ -150,14 +154,18 @@ windows from 1 through 64 blocks. A burst includes Base64 expansion plus JSON
 and framing overhead; these parameter limits are not clipboard capacity
 guarantees.
 
-## Proposed optional compression extension
+<a id="proposed-optional-compression-extension"></a>
 
-**Branch-only provisional implementation:** The GZip-specific design in
+## Optional compression extension
+
+**Branch-only implementation; partial approval only:** The GZip-specific design in
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-accepts Zstandard for further testing, and [ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md)
-records a provisional branch-only wire contract. T017 and T019 still gate
-merge and deployment; this is not a production compatibility claim.
+records the selected Zstandard candidate and its partial approval. The wire
+contract and bounded-decoder controls are approved for the tested runtime
+matrix; the complete feature and distribution are not approved for production.
+The Windows package-manager and online installation checks and the overall
+production decision remain open.
 
 This optional protocol-v2 extension is not present in released KlipAround
 1.0.4. The development branch implements negotiation, a block codec, and
@@ -252,7 +260,7 @@ is not smaller after serialization.
 
 ### Algorithm choice and limits
 
-The branch uses provisionally bundled ZstdSharp.Port 0.9.1 assets and managed
+The branch uses bundled ZstdSharp.Port 0.9.1 assets and managed
 compressor/decompressor APIs. Its compression level is 3, an implementation
 choice rather than a negotiated wire field. Simulated matched-input
 measurements did not establish that level 3 is faster than levels 1 or 6.
@@ -261,8 +269,8 @@ which does not expose an enforced total decoder-allocation budget. The
 receiver's input, output, frame, and window checks are the configured
 per-block controls; they do not cap all decoder-internal allocations or
 total process memory. Document these residual risks without claiming a
-process-memory guarantee. T019 records the production decision and checks
-the revised REQ-005 controls. See
+process-memory guarantee. The operator has partially approved the tested
+controls, but the overall production decision remains open. See
 [ADR 0024](decisions/0024-provisional-compression-architecture.md) and the
 [compression plan](implementation-plans/compression/plan.md) for evidence
 and open loading and distribution limitations.

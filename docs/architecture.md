@@ -1,11 +1,14 @@
 # KlipAround architecture
 
 This document describes the KlipAround 1.0.4 architecture and, where explicitly
-marked, the provisional compression-branch implementation using the
+marked, the compression-branch implementation using the
 [arc42](https://arc42.org/) structure. It is based on the source, tests,
 [README](../README.md), and [architectural decision records](decisions/README.md).
-The branch design is not approved for production. Where the project has no
-documented target or guarantee, none is assumed.
+The wire contract and bounded-decoder controls have partial approval for the
+tested runtime matrix. The complete branch design and distribution are not
+approved for production while distribution validation and the overall
+production decision remain open.
+Where the project has no documented target or guarantee, none is assumed.
 
 The context, container, component, and deployment diagrams use
 [C4](https://c4model.com/) abstractions in Mermaid, not a separate model or
@@ -54,10 +57,14 @@ as stakeholder-approved priorities or measured service-level objectives. See
 * The clipboard is a shared, text-based, effectively half-duplex channel; other
   applications or users can overwrite its contents.
 * The clipboard's text capacity and update timing vary by environment.
-* The runtime module targets Windows PowerShell 5.1 and PowerShell 7; Linux
-  support requires PowerShell 7, `xclip`, and an accessible X11 or XWayland
-  display. Native Wayland-only and headless sessions without that clipboard
-  are unsupported.
+* Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on Windows,
+  and PowerShell 7.7 on Linux. PowerShell 7.0 on .NET Core 3.1 supports
+  raw-only transfers; the module warns and automatically negotiates raw blocks
+  because Zstandard compression is unavailable there. Other PowerShell 7
+  versions are best effort. Linux support requires `xclip` and an accessible
+  X11 or XWayland display.
+  Native Wayland-only and headless sessions without that clipboard are
+  unsupported.
 * Building a Gallery package requires Git and PowerShell with
   Microsoft.PowerShell.PSResourceGet 1.1.0 or later. These are build-time
   dependencies, not prerequisites for running the installed module.
@@ -115,15 +122,17 @@ and installation are shown separately in [section 7](#7-deployment-view).
 
 The GZip compression proposal in [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-approves Zstandard for further testing only. Compression is not implemented
-in KlipAround 1.0.4 or part of the deployed architecture described here.
+records the initial Zstandard evaluation decision; a later operator decision
+partially approves the Zstandard wire contract and bounded-decoder controls.
+Compression is not part of released KlipAround 1.0.4 or the deployed
+architecture described here.
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
 non-production development on the compression branch before that decision's
 production gate is complete; it does not change this deployed baseline.
 [ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md) records
-the provisional wire contract, and
-[ADR 0024](decisions/0024-provisional-compression-architecture.md) records the
-branch architecture for review without approving it for production.
+the partially approved wire contract, and
+[ADR 0024](decisions/0024-provisional-compression-architecture.md) records
+the branch architecture and its remaining distribution gate.
 
 ## 5. Building block view
 
@@ -220,7 +229,7 @@ they are not authentication credentials.
 See the [protocol reference](protocol-v2.md) for field definitions, sequencing,
 retry timing, compatibility behavior, and error semantics.
 
-The [branch compression contract](protocol-v2.md#proposed-optional-compression-extension)
+The [branch compression contract](protocol-v2.md#optional-compression-extension)
 adds optional session negotiation and per-block Zstandard encoding. The
 earlier GZip design was rejected; the branch contract is not an approved
 production replacement.
@@ -343,8 +352,8 @@ run in that process.
 
 | Endpoint | Runtime mapping |
 | --- | --- |
-| Windows | Windows PowerShell 5.1 or PowerShell 7 with access to the desktop clipboard. The adapter uses PowerShell clipboard commands and a Windows Forms change listener when available, with polling as fallback. |
-| Linux | PowerShell 7 with `xclip` and access to an X11 or XWayland clipboard. The adapter invokes `xclip` as a subprocess and polls for changes. |
+| Windows | Supported: Windows PowerShell 5.1 and PowerShell 7.7, with access to the desktop clipboard. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers with a warning; other PowerShell 7 versions are best effort. The adapter uses PowerShell clipboard commands and a Windows Forms change listener when available, with polling as fallback. |
+| Linux | Supported: PowerShell 7.7 with `xclip` and access to an X11 or XWayland clipboard. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers with a warning; other PowerShell 7 versions are best effort. The adapter invokes `xclip` as a subprocess and polls for changes. |
 
 ### 7.2 Distribution and installation
 
@@ -422,19 +431,21 @@ codec loads bundled, runtime-specific managed assemblies when needed.
 Strict decoding tests led to rejection of
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md).
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
-this branch work, and [ADR 0024](decisions/0024-provisional-compression-architecture.md)
-records its architecture for review. Neither is production approval. The
-revised REQ-005 requires finite input, output, frame, and window limits plus
+this branch work. The operator has partially approved the tested wire and
+bounded-decoder design; full production approval remains open. The revised
+REQ-005 requires finite input, output, frame, and window limits plus
 documentation of available decoder resource controls and residual risks; it
 does not require a complete internal-allocation or process-memory bound.
-Dependency evaluation and the production decision remain open.
+Windows package-manager and online distribution validation remain incomplete.
 
 ### Observability and testing
 
 Commands expose progress, verbose messages, errors, and optional raw-envelope
 debug output. Pester tests exercise protocol helpers, simulated transfers,
 failure handling, installation, and packaging. GitHub Actions runs Windows
-PowerShell 5.1 and PowerShell 7 on Windows and Linux; real Linux clipboard tests
+PowerShell 5.1 and the runner-installed PowerShell 7 on Windows and Linux;
+results must record the actual PowerShell version. PowerShell 7.0 is raw-only;
+versions other than 7.0 and 7.7 are best effort. Real Linux clipboard tests
 are opt-in because they overwrite clipboard contents. The
 [contributor guide](../CONTRIBUTING.md) gives the existing check commands;
 the [compatibility record](compatibility.md) separates support claims from
@@ -445,8 +456,8 @@ dated results. For operator recovery, see [troubleshooting](troubleshooting.md).
 The [MADR decision index](decisions/README.md) records the historical
 decisions, including the clipboard transport, platform adapters, safe staging,
 retry protocol, v2 framing, offline installation, Gallery packaging, consent
-for clipboard probes, CI, and release metadata, plus the provisional branch
-compression records. The index notes where historical ordering is approximate.
+for clipboard probes, CI, and release metadata, plus the partially approved
+branch compression records. The index notes where historical ordering is approximate.
 [Section 4](#4-solution-strategy) links individual decisions to the goals and
 constraints they address.
 
@@ -489,11 +500,11 @@ On each supported PowerShell and clipboard configuration in
 [section 7](#71-transfer-endpoints), the sender and receiver must transfer
 files whose destination bytes match the source, without changing the protocol
 for that platform. The [CI matrix](../.github/workflows/ci.yml) runs
-simulated transfers on the supported PowerShell environments. The Linux native
-clipboard test is opt-in and does not establish end-to-end redirection
-coverage. It includes a local probe and a native transfer case, neither
-enabled in the recorded baseline runs. Real clipboard and RDP transfers still
-need representative testing; see the [validation record](compatibility.md).
+simulated transfers on Windows PowerShell 5.1 and runner-installed PowerShell
+7; it does not pin or cover every supported family. A disposable
+Linux private-Xvfb run and one clipboard-enabled RDP configuration have
+limited recorded evidence, but do not establish general desktop or remote
+redirection compatibility. See the [validation record](compatibility.md).
 
 ### Q6: Operability
 
@@ -501,18 +512,22 @@ When `xclip` is missing or the X11 display is inaccessible, the Linux adapter
 must report the clipboard problem rather than silently fall back to a
 process-local clipboard. Tests exercise both conditions.
 
-### Q7: Compression proposal
+### Q7: Compression branch
 
 If compression is not selected in the session handshake, or compressing an
 individual block does not make its serialized representation smaller, the
 sender must use the existing raw block format. If a block is compressed, the
 receiver must enforce compressed-input and decompressed-output bounds, restore
 exactly the declared original block length, and verify its checksum over the
-original bytes. The provisional branch implementation exercises these cases
+original bytes. The branch implementation exercises these cases
 and raw fallback against a verified 1.0.4 peer in both directions, with and
 without authentication, over simulated transport. It does not establish
-native clipboard or RDP behavior, or a bound on allocations within the
-managed decoder. `-NoCompression` on either transfer endpoint keeps the
+general native clipboard or RDP compatibility, or a total bound on
+allocations within the managed decoder. The operator has partially approved
+the wire contract and bounded-decoder controls for the tested runtime matrix;
+the complete feature and distribution are not approved for production while
+distribution validation remains incomplete. `-NoCompression` on either
+transfer endpoint keeps the
 session raw; the benchmark applies it to both endpoints and labels the
 requested mode.
 
@@ -531,7 +546,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
-| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame, window, length, and checksum and retains whole-file verification. The managed API does not expose an enforced total decoder-allocation budget, and no process-memory cap is claimed. T019 must document available controls and residual risks and make the production decision under revised REQ-005. See [Q7](#q7-compression-proposal) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame, window, length, and checksum and retains whole-file verification. The managed API does not expose an enforced total decoder-allocation budget, and no process-memory cap is claimed. The overall production review must document available controls and residual risks under revised REQ-005. See [Q7](#q7-compression-branch) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 

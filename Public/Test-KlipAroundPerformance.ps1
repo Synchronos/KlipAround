@@ -28,8 +28,12 @@ The requested compression mode is reported in the overall result, per-run
 results, summary, recommendation, and CSV as RawOnly or Opportunistic.
 Opportunistic permits raw fallback and does not mean compressed blocks were
 observed. Each invocation generates new random input, so separate invocations
-do not compare identical bytes. Compression is provisional on the development
-branch and is not approved for production.
+do not compare identical bytes. The compression protocol and bounded-decoder
+controls have partial approval for the tested runtime matrix; the complete
+feature and distribution are not approved for production while Windows
+package-manager and online installation checks remain incomplete. The
+benchmark evidence does not establish a general speed improvement or a
+winning compression level.
 
 The benchmark replaces clipboard contents. It does not restore them.
 

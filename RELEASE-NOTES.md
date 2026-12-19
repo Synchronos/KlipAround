@@ -2,14 +2,19 @@
 
 ## 1.0.5-beta (beta prerelease; compression development branch only)
 
-- Added provisional Zstandard negotiation and per-block compression, with raw
+- Added Zstandard negotiation and per-block compression, with raw
   fallback when no codec is selected or a compressed block is not smaller.
   `-NoCompression` requests raw blocks on the sender, receiver, or both
   benchmark endpoints. Benchmark results label the requested mode, not
   observed compression.
+- The wire contract and bounded-decoder controls have partial approval for the
+  tested runtime matrix: Windows PowerShell 5.1 and PowerShell 7.7 on Windows
+  and Linux. PowerShell 7.7.1 was tested on Windows and 7.7.0 on Linux.
+  PowerShell 7.1–7.6 remain best effort. A Linux PowerShell 7.5.0 container
+  run is evidence for that configuration only.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
-  negotiates raw blocks.
+  negotiates raw blocks when compression is requested.
 - Bundled branch-only codec runtime assets and notices in package and offline
   bootstrap payloads, including the upstream Tasks.Extensions notice,
   consistent with the maintainer's current applicability assessment.
@@ -19,16 +24,20 @@
   error when the X11 display is inaccessible.
 - Applied the Linux clipboard timeout while waiting for the `xclip` input
   pipe to close, and stop the stalled child when that timeout expires.
-- This beta prerelease is for evaluation, not production use. The managed
-  decoder API does not expose an enforced total allocation budget, and no
-  process-memory cap is claimed. The branch enforces per-block and frame
-  limits; dependency evaluation and the production design decision remain
-  open. Codec loading shares the PowerShell process:
+- This beta prerelease is not approved for production as a complete feature.
+  The managed decoder API does not expose an enforced total allocation
+  budget, and no process-memory cap is claimed. The branch enforces per-block
+  and frame limits. Windows package-manager and online installation checks
+  and the overall production review remain incomplete. Codec loading shares
+  the PowerShell process:
   detected conflicts fail explicitly, but the codec is not isolated from
   arbitrary modules or load orders. Start a fresh process or use
   `-NoCompression` after a conflict. The shared-process loading limitation is
-  accepted for T019, but this beta is not approved for production. Simulated
-  results do not establish native clipboard or Remote Desktop behavior.
+  accepted for the tested cases, but arbitrary load orders are not proven.
+  Separate native evidence covers one isolated Linux PowerShell 7.5.0
+  configuration and one unauthenticated RDP configuration; see the
+  [compatibility record](docs/compatibility.md). Neither establishes general
+  native clipboard or Remote Desktop compatibility.
 
 ## 1.0.4
 

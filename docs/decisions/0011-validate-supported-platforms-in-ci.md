@@ -34,3 +34,19 @@ PowerShell 7 jobs also run packaging tests and check PSScriptAnalyzer errors.
 
 See [ci.yml](../../.github/workflows/ci.yml) and the
 [Linux test instructions](../../README.md#offline-bootstrap).
+
+### Subsequent runtime scope update (2026-12-18)
+
+The initial update designated PowerShell 7.7 on Windows and Linux as the
+supported PowerShell 7 family and kept Windows PowerShell 5.1 supported on
+Windows. Other PowerShell 7 families were best effort at that point. The CI
+workflow still uses the PowerShell version installed on each hosted runner
+and does not pin PowerShell 7.7. Record the actual runtime version for each
+run; CI coverage on another family is best-effort evidence, not proof of
+support for that family. See the [compatibility record](../compatibility.md)
+and [contributor guidance](../../CONTRIBUTING.md).
+
+The later support decision retains PowerShell 7.0 on .NET Core 3.1 for
+raw-only transfers; compression is unavailable there. This exception is not
+covered by a pinned CI job. See the [compression plan](../implementation-plans/compression/plan.md)
+and [compatibility record](../compatibility.md) for the decision and evidence.

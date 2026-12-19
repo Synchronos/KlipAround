@@ -13,10 +13,15 @@ If the receiver does not select it, the sender uses raw blocks. When it is
 selected, the sender tries compression for each block and sends it compressed
 only if its complete serialized representation is smaller; otherwise that
 block stays raw. A transfer can contain both compressed and raw blocks.
-Compression errors do not trigger raw fallback. This behavior is provisional
-and is not approved for production. PowerShell 7.0 on .NET Core 3.1 does not
-support Zstandard compression; the sender warns and omits the offer so the
-transfer uses raw blocks.
+Compression errors do not trigger raw fallback. This branch behavior, the
+wire contract, and bounded-decoder controls have partial approval for the
+tested runtime matrix; the complete feature and distribution are not approved
+for production while the Windows package-manager and online installation
+checks remain incomplete. PowerShell 7.0 on .NET Core 3.1 does not support
+Zstandard compression; the sender omits the offer and warns unless
+NoCompression is set. The transfer uses raw blocks. PowerShell 7.7 is
+supported on Windows and Linux; other older PowerShell 7 versions are best
+effort.
 
 .PARAMETER Path
 One or more file paths to transfer. Existing literal paths take precedence over wildcard expansion.
