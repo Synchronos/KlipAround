@@ -15,7 +15,7 @@ negotiates raw blocks. Other PowerShell 7 versions are best effort.
 | Windows PowerShell 5.1 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on Windows PowerShell 5.1.26100.10248. |
 | PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on PowerShell 7.7.1. |
 | PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed the recorded full suite and isolated native clipboard probe/round-trip. Native file-transfer evidence is recorded separately below. |
-| PowerShell 7.0/.NET Core 3.1 | Raw-only transfers supported; compression unavailable. The module warns and automatically negotiates raw blocks. | Linux clipboard probe passed; simulated raw-only fallback is covered by endpoint tests, but a full 7.0 raw-transfer run remains unverified. Windows runtime evidence is unavailable. |
+| PowerShell 7.0/.NET Core 3.1 | Raw-only transfers supported; compression unavailable. The module warns and automatically negotiates raw blocks. | Simulated transfers and legacy-peer cases passed on Windows and Linux PowerShell 7.0.0. The Linux clipboard probe passed earlier; native file transfers remain unverified on both platforms. |
 | Other PowerShell 7 versions except 7.0 | Best effort; not part of the compatibility guarantee. | Linux focused results for 7.1–7.6 are shown below. These checks do not promote those versions or establish Windows behavior. |
 | Native Wayland-only | Unsupported without an X11-compatible clipboard path. | No native Wayland adapter. |
 | Headless session without a desktop clipboard | Unsupported. | Terminal copy/paste UI is not a substitute for OS clipboard access by the process. |
@@ -31,9 +31,10 @@ operator-approved host clipboard and did not restore its previous contents.
 
 | Runtime or endpoint pair | Support | Simulated tests | Native clipboard / transport tests | Test environment and isolation | Strict 1.0.4 interoperability |
 | --- | --- | --- | --- | --- | --- |
-| Windows PowerShell 5.1.26100.10248 | Supported | Full suite: 257 passed, 0 failed, 19 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
-| PowerShell 7.7.1 on Windows | Supported | Full suite: 256 passed, 0 failed, 20 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
-| PowerShell 7.0.0 on Linux | Raw-only support; compression unavailable, with automatic raw negotiation and warning. | Earlier pre-fallback focused selector: 53 passed, 29 failed, 4 skipped, 190 not run; exit 1. Codec diagnostics reported that `System.Runtime.CompilerServices.Unsafe` 6.0.0.0 could not be loaded. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No passing strict result recorded. |
+| Windows PowerShell 5.1.26100.10248 | Supported | Full suite before 7.0 test adaptations: 262 passed, 0 failed, 19 skipped; affected tests afterward: 49 passed, 0 failed, 232 not run (2026-12-19). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| PowerShell 7.7.1 on Windows | Supported | Full suite before 7.0 test adaptations: 261 passed, 0 failed, 20 skipped; affected tests afterward: 49 passed, 0 failed, 232 not run (2026-12-19). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
+| PowerShell 7.0.0 on Windows | Raw-only support; compression unavailable, with automatic raw negotiation and warning. | Full suite with Pester 5.7.1: 232 passed, 0 failed, 49 skipped; simulated multi-file selector: 25 passed, 0 failed, 1 native case skipped, 255 not run (2026-12-19 UTC). | Native file transfer not tested. | Portable PowerShell on Windows; simulated clipboard. | All four legacy pairings passed within the multi-file selector; the strict runner was not used. |
+| PowerShell 7.0.0 on Linux | Raw-only support; compression unavailable, with automatic raw negotiation and warning. | Full suite with Pester 5.7.1: 239 passed, 0 failed, 42 skipped; simulated multi-file selector: 25 passed, 0 failed, 1 native case skipped, 254 not run (2026-12-19 UTC). Earlier pre-fallback focused selector: 53 passed, 29 failed, 4 skipped, 190 not run. | Earlier native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Simulated tests in a network-disabled disposable container without configured mounts; earlier native probe used private Xvfb. | All four legacy pairings passed within the multi-file selector; the strict runner was not used. |
 | PowerShell 7.1.0 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.2.7 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.3.9 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
@@ -45,12 +46,17 @@ operator-approved host clipboard and did not restore its previous contents.
 
 PowerShell 7.0–7.3 used Pester 5.7.1 because Pester 6.2.0 did not initialize
 successfully on those runtimes. This is a best-effort tooling deviation from
-CI's Pester version, not equivalent CI evidence. The focused selector on
-7.0.0 exposed a compression-assembly load failure; its broader transfer-group
-run also failed (8 passed, 20 failed) and is not passing evidence. A broader
-transfer-group batch was stopped after the 7.1 run remained active for more
-than five minutes; it produced no additional completed results. The native
-probe selector above does not include file transfers.
+CI's Pester version, not equivalent CI evidence. The earlier focused selector
+on 7.0.0 exposed a compression-assembly load failure; its earlier broader
+transfer-group run also failed (8 passed, 20 failed) and is not passing
+evidence. The post-fallback simulated results above do not establish why each
+earlier failure occurred. Of the 7.0 full-suite skips, 31 on each platform
+were compression-dependent tests; the rest included platform-specific and
+native clipboard cases. Skipped tests do not establish compression or native
+transfer support. A broader transfer-group batch was stopped after the 7.1
+run remained active for more than five minutes; it produced no additional
+completed results. The native probe selector above does not include file
+transfers.
 
 Follow-up diagnosis (2026-12-18): a Pester 5.7.1 run filtered to the
 PowerShell 7.0 Zstandard block-codec tests selected 10 tests; 1 passed and 9

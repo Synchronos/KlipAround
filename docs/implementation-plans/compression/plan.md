@@ -2321,6 +2321,94 @@ above. Windows full-suite and native-probe results and the Windows 7.7.1 to
 Linux 7.5.0 RDP pair are recorded in the compatibility matrix and the
 Windows-to-container RDP evidence above.
 
+**PowerShell 7.0 raw-only follow-up (2026-12-19 UTC):** After the automatic
+fallback change, the `Multi-file transfer` selector ran with the verified
+1.0.4 package required and native clipboard opt-in disabled. On Linux
+PowerShell 7.0.0 / .NET Core 3.1.2 it passed 25, failed 0, skipped the one
+native case, and did not run 254; on Windows PowerShell 7.0.0 / .NET Core
+3.1.2 it passed 25, failed 0, skipped the one native case, and did not run
+255. Both runs exited 0 using Pester 5.7.1. The four legacy sender/receiver
+pairings, with and without authentication, passed in each run, but the
+strict compatibility runner itself was not invoked. These are simulated
+transfers, not native clipboard or RDP evidence.
+
+The new `KlipAround automatic raw-only simulated transfer` test passed 1,
+failed 0, skipped 0, and did not run 280 on each of those two 7.0 runtimes.
+It checks the actual 3.1 runtime's automatic negotiation, warnings, raw block
+encoding, and received-file SHA-256. It also passed with a simulated
+fallback on Windows PowerShell 5.1 and PowerShell 7.7.1 using Pester 6.2.0.
+The prior 20 failures remain individually unattributed; a later passing run
+does not establish their individual causes. No native clipboard was used.
+
+An additional selection covering asset selection, negotiation helpers,
+negotiation endpoints, and the new fallback regression initially failed
+9 of 50 tests on each 7.0 platform: five assumed an installed compression
+asset and four assumed compression was enabled. The tests now assert the
+unsupported host, mock the asset choice for the missing-asset check, skip
+three actual assembly-conflict tests on the raw-only runtime, and explicitly
+simulate a compression-capable runtime in the affected negotiation tests.
+With the regression included, the selection passed 48, failed 0, skipped 3,
+and did not run 230 on each 7.0 platform. On Windows PowerShell 5.1 it
+passed 51 with no skips; on PowerShell 7.7.1 it passed 49 and skipped 2
+because those selected assets have no packaged `System.Memory` dependency.
+These are filtered results, not full-suite results.
+
+Before the later 7.0 suite adaptations, the full module suite with Pester
+6.2.0 and the legacy package required passed 262, failed 0, and skipped 19
+on Windows PowerShell 5.1; on Windows PowerShell 7.7.1 it passed 261,
+failed 0, and skipped 20. Both exited 0 with native clipboard opt-in disabled.
+The PowerShell 7 errors-only analyzer reported 0 errors, and package tests
+passed 2 of 2. These do not establish native transfer support.
+
+The initial full 7.0 suite using Pester 5.7.1 passed 229, failed 31, and
+skipped 21 on Windows; it passed 236, failed 31, and skipped 14 on Linux.
+The failures were compression-dependent tests, an offline installer test
+that assumed the codec could run, and a test that counted warnings without
+accounting for the raw-only warning. The suite now skips scenarios that
+require an actual codec, tests the installed raw-only fallback on 7.0,
+checks the additional warning, and uses a synthetic frame for a codec-free
+header test. A focused rerun of the affected tests passed 21, failed 0,
+skipped 28, and did not run 232 on each 7.0 platform. On both Windows
+PowerShell 5.1 and PowerShell 7.7.1 it passed 49, failed 0, skipped 0,
+and did not run 232. Skipped compression scenarios are not passing evidence.
+The full rerun passed 232, failed 0, and skipped 49 on Windows 7.0; on
+Linux 7.0 it passed 239, failed 0, and skipped 42. Both exited 0 with Pester
+5.7.1 and the verified legacy package required. Each included 31 skipped
+compression-dependent cases; the other skips included platform-specific and
+native clipboard tests. No native transfer was performed.
+
+To reproduce either selection in a fresh PowerShell 7.0 process from a module
+checkout, provide Pester 5.7.1 and the verified 1.0.4 package at
+`artifacts/KlipAround.1.0.4.nupkg`, then run:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+$env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE = '1'
+Import-Module Pester -RequiredVersion 5.7.1 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
+$config.Filter.FullName = @('*Multi-file transfer*')
+$config.Run.Exit = $true
+$config.Output.Verbosity = 'Detailed'
+Invoke-Pester -Configuration $config
+```
+
+In another fresh process, use the same commands with
+`'*KlipAround automatic raw-only simulated transfer*'` as the filter.
+Omit the filter for the full suite.
+For the combined selection, use
+`@('*KlipAround Zstandard asset selection*', '*KlipAround compression negotiation helpers*', '*KlipAround compression negotiation endpoints*', '*KlipAround automatic raw-only simulated transfer*')`.
+If Pester is copied outside the module search path, import its 5.7.1
+manifest explicitly instead. The Linux run used a network-disabled,
+unmounted disposable container based on the 7.0 image and Pester version in
+the table above, with the module and verified package copied in. The Windows
+run used the official portable `PowerShell-7.0.0-win-x64.zip` with SHA-256
+`CDA2CA2227FBEC2C753AA760859667B02007D14646A831BD908B8F749CBCC687`;
+Pester 5.7.1 was copied from the cached Linux test image and imported by
+manifest path. These filtered runs and their tooling deviation do not replace
+the full CI suite or native tests.
+
 **PowerShell 7.0 codec and standalone comparison (2026-12-18):** A focused
 Pester 5.7.1 run filtered to `KlipAround Zstandard block codec` selected 10
 tests: 1 passed, 9 failed, 0 skipped, and 266 not run. All nine failures
