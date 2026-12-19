@@ -50,3 +50,10 @@ The later support decision retains PowerShell 7.0 on .NET Core 3.1 for
 raw-only transfers; compression is unavailable there. This exception is not
 covered by a pinned CI job. See the [compression plan](../implementation-plans/compression/plan.md)
 and [compatibility record](../compatibility.md) for the decision and evidence.
+
+### Subsequent Linux 7.6 support update (2026-12-19 UTC)
+
+The operator designated PowerShell 7.6 on Linux supported; 7.6 on Windows
+remains best effort. CI still uses the hosted runner's installed PowerShell
+and does not pin a Linux 7.6 job. The isolated Linux 7.6 evidence and its
+limits are recorded in the [compatibility record](../compatibility.md).

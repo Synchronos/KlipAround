@@ -10,8 +10,12 @@
 - The wire contract and bounded-decoder controls have partial approval for the
   tested runtime matrix: Windows PowerShell 5.1 and PowerShell 7.7 on Windows
   and Linux. PowerShell 7.7.1 was tested on Windows and 7.7.0 on Linux.
-  PowerShell 7.1–7.6 remain best effort. A Linux PowerShell 7.5.0 container
-  run is evidence for that configuration only.
+  At that decision, PowerShell 7.1–7.6 were best effort. A Linux PowerShell
+  7.5.0 container run is evidence for that configuration only.
+- The operator subsequently designated PowerShell 7.6 on Linux supported;
+  PowerShell 7.6 on Windows remains best effort. The Linux 7.6.0 checks
+  included simulated transfers and one private-Xvfb native transfer. This
+  support decision does not extend the earlier partial production approvals.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.

@@ -3,8 +3,9 @@
 This record distinguishes intended support, automated coverage, and actual
 transport verification. It is not a certification of every terminal or remote
 desktop product. The 1.0.1 release evidence below is historical; the current
-runtime policy is Windows PowerShell 5.1 and PowerShell 7.7 on Windows and
-Linux, plus raw-only transfers on PowerShell 7.0/.NET Core 3.1. Zstandard
+runtime policy is Windows PowerShell 5.1 and PowerShell 7.7 on Windows, and
+PowerShell 7.6 and 7.7 on Linux, plus raw-only transfers on PowerShell
+7.0/.NET Core 3.1. PowerShell 7.6 on Windows is best effort. Zstandard
 compression is unavailable on 7.0; the module warns and automatically
 negotiates raw blocks. Other PowerShell 7 versions are best effort.
 
@@ -14,9 +15,11 @@ negotiates raw blocks. Other PowerShell 7 versions are best effort.
 | --- | --- | --- |
 | Windows PowerShell 5.1 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on Windows PowerShell 5.1.26100.10248. |
 | PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on PowerShell 7.7.1. |
+| PowerShell 7.6 on Windows | Best effort; not part of the compatibility guarantee. | No Windows 7.6 result is recorded. Linux results do not establish Windows behavior. |
+| PowerShell 7.6 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.6.0 passed the recorded full simulated suite, strict legacy checks, and an isolated private-Xvfb native transfer case. |
 | PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed the recorded full suite and isolated native clipboard probe/round-trip. Native file-transfer evidence is recorded separately below. |
 | PowerShell 7.0/.NET Core 3.1 | Raw-only transfers supported; compression unavailable. The module warns and automatically negotiates raw blocks. | Simulated transfers and legacy-peer cases passed on Windows and Linux PowerShell 7.0.0. The Linux clipboard probe passed earlier; native file transfers remain unverified on both platforms. |
-| Other PowerShell 7 versions except 7.0 | Best effort; not part of the compatibility guarantee. | Linux 7.5 and 7.6 full suites and focused results for 7.1–7.6 are shown below. These checks do not promote those versions or establish Windows behavior. |
+| Other PowerShell 7 versions except 7.0 | Best effort; not part of the compatibility guarantee. | Linux 7.5 full-suite and focused results for 7.1–7.5 are shown below. These checks do not promote those versions or establish Windows behavior. |
 | Native Wayland-only | Unsupported without an X11-compatible clipboard path. | No native Wayland adapter. |
 | Headless session without a desktop clipboard | Unsupported. | Terminal copy/paste UI is not a substitute for OS clipboard access by the process. |
 | macOS | No support commitment. | Not in the documented runtime platform set or CI matrix. |
@@ -40,7 +43,7 @@ operator-approved host clipboard and did not restore its previous contents.
 | PowerShell 7.3.9 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.4.6 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.5.0 on Linux | Best effort | Full suite: 263 passed, 0 failed, 13 skipped; exit 0 (2026-12-18). Current focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb native selection: 28 passed, 0 failed, 0 skipped (2026-12-18); current probe/round-trip selector: 2 passed, 0 failed, 0 skipped. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | The broader 28-test selection included legacy cases; it was not a strict compatibility-runner result. |
-| PowerShell 7.6.0 on Linux | Best effort | Full simulated suite: 268 passed, 0 failed, 13 skipped; exit 0 (2026-12-19 UTC). Earlier focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb probe: 2 passed; multi-file selection: 26 passed, including one native file-transfer case; no failures or skips (2026-12-19 UTC). | Network-disabled disposable container without host mounts; private Xvfb for native tests. | Strict runner: 25 passed, 0 failed, 1 native case skipped, 255 not run; exit 0 (2026-12-19 UTC). |
+| PowerShell 7.6.0 on Linux | Supported | Full simulated suite: 268 passed, 0 failed, 13 skipped; exit 0 (2026-12-19 UTC). Earlier focused selector: 82 passed, 0 failed, 4 skipped, 190 not run. | Private-Xvfb probe: 2 passed; multi-file selection: 26 passed, including one native file-transfer case; no failures or skips (2026-12-19 UTC). | Network-disabled disposable container without host mounts; private Xvfb for native tests. | Strict runner: 25 passed, 0 failed, 1 native case skipped, 255 not run; exit 0 (2026-12-19 UTC). |
 | PowerShell 7.7.0 on Linux | Supported | Full simulated suite: 255 passed, 0 failed, 21 skipped, 0 not run; exit 0 (2026-12-18). Four legacy cases were unavailable because the package was not copied into the container. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established in this run. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
 | Windows PowerShell 7.7.1 ↔ Linux PowerShell 7.5.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no authentication; 2026-12-18 UTC). | Disposable Linux xrdp endpoint, no configured host mounts; one Windows-client-to-xrdp setup. Windows host clipboard overwrite was approved and not restored. | Not run as a strict 1.0.4 interoperability test. |
 

@@ -2,14 +2,16 @@
 
 ## Purpose
 
-**Status:** The supported PowerShell 7 family is 7.7 on Windows and Linux.
+**Status:** PowerShell 7.7 is supported on Windows and Linux, and PowerShell
+7.6 is supported on Linux but best effort on Windows.
 PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
 The operator has recorded evidence-backed partial T019 approvals, but the
 overall production decision remains open. T017 remains open for Windows
-package-manager and online installation validation. Development on the
-compression branch is authorized; production release is not. ADR 0018's GZip
+package-manager, online installation, and supported Linux 7.6 distribution
+and loading validation. Development on the compression branch is authorized;
+production release is not. ADR 0018's GZip
 proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
 the Zstandard selection and its later partial production approval.
@@ -37,8 +39,9 @@ replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
 sequencing, existing authentication policy, supported Windows PowerShell 5.1
-and PowerShell 7.7 on Windows and Linux, raw-only transfers on PowerShell 7.0
-with .NET Core 3.1, and bounded resources. Other PowerShell 7 families are
+and PowerShell 7.7 on Windows and Linux, PowerShell 7.6 on Linux, raw-only
+transfers on PowerShell 7.0 with .NET Core 3.1, and bounded resources. Other
+PowerShell 7 families are
 best effort. Compare serialized sizes and timings without assuming a speed
 improvement.
 [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
@@ -65,8 +68,9 @@ authorizes branch development, not production release.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
 - **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7
-  on Windows and Linux, including reliable dependency loading and the
-  supported online and offline installation paths. PowerShell 7.0 on .NET Core
+  on Windows, and PowerShell 7.6 and 7.7 on Linux, including reliable
+  dependency loading and the supported online and offline installation paths.
+  PowerShell 7.0 on .NET Core
   3.1 supports raw-only transfers; the module warns and negotiates raw blocks
   because Zstandard compression is unavailable. Other PowerShell 7 families
   are best effort and are not part of the compatibility guarantee.
@@ -162,7 +166,7 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows, and PowerShell 7.6 and 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -296,9 +300,9 @@ The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. Remaining T017 work includes actual Windows package-manager
 and online distribution validation for the supported runtime matrix.
-Validation of PowerShell 7.1–7.6 is optional best-effort evidence, not a
-requirement for the current support commitment. PowerShell 7.0 on .NET Core
-3.1 has raw-only support, as recorded below.
+The later Linux 7.6 support decision also requires its distribution and
+loading coverage; 7.6 on Windows and 7.1–7.5 remain best effort.
+PowerShell 7.0 on .NET Core 3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
 in-process shared-host loading model with explicit rejection of conflicts
@@ -483,14 +487,19 @@ a bound, approve a design, or unblock merge or deployment.
   arbitrary assembly load orders or concurrent loads. Windows
   package-manager and online installation paths remain unapproved pending
   T017.
-* **Scope and remaining gate:** The supported matrix is Windows PowerShell
-  5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only transfers on
-  PowerShell 7.0 with .NET Core 3.1. Other PowerShell 7 families remain best
+* **Scope and remaining gate at the time:** The supported matrix was Windows
+  PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only transfers on
+  PowerShell 7.0 with .NET Core 3.1. Other PowerShell 7 families were best
   effort.
   These partial approvals do not close T019, approve the
   complete feature for production, or authorize merge, deployment, or
   publication. T017 distribution validation and T015 final release checks
   remain open.
+
+The later Linux 7.6 support decision does not extend these partial approvals.
+T016, T018, and T020 record evidence for their then-current matrix; the
+expanded support scope and any further evidence needed remain for T019 to
+review. T017 and T015 must cover the updated scope.
 
 **Preliminary decision brief (2026-12-11; not approved):**
 
@@ -569,6 +578,13 @@ runtime; remove its codec assets and reject it in asset selection. PowerShell
 7.1–7.6 remain best effort; PowerShell 7.7 remains supported on Windows and
 Linux. This supersedes the earlier best-effort classification of PowerShell
 7.0.
+
+**Subsequent operator support decision (2026-12-19 UTC):** PowerShell 7.6
+on Linux is supported; PowerShell 7.6 on Windows remains best effort. The
+Linux 7.6.0 evidence below is from one isolated configuration and does not
+establish general desktop or RDP behavior. This support designation does not
+extend the previous partial compression approvals or close T017, T019, or
+T015.
 
 **Linux container feasibility (2026-12-18):** The local WSL container wrapper
 was available; Docker and Podman CLIs were not. An existing Linux
@@ -1121,7 +1137,8 @@ close T014, T015, T017, or T019; the overall production decision remains open.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,
-PowerShell 7.7 on Windows, and PowerShell 7.7 on Linux; capture exact runtime
+PowerShell 7.7 on Windows, PowerShell 7.6 and 7.7 on Linux, and raw-only
+PowerShell 7.0 on Windows and Linux; capture exact runtime
 versions, commands, pass/fail/skip counts, exit codes, and evidence scope.
 Other PowerShell 7 families are best effort. Run the contributor-documented
 analyzer and package checks. Preserve the remaining Windows-native clipboard
@@ -2403,9 +2420,9 @@ $config.Output.Verbosity = 'Detailed'
 Invoke-Pester -Configuration $config
 ```
 
-Linux 7.6 remains best effort; these results do not establish Windows 7.6,
-general native clipboard support, or production approval. T017 and T019
-remain open.
+These results do not establish Windows 7.6, general native clipboard support,
+or production approval. The subsequent operator decision designates Linux
+7.6 supported; T017 and T019 remain open.
 
 **PowerShell 7.0 raw-only follow-up (2026-12-19 UTC):** After the automatic
 fallback change, the `Multi-file transfer` selector ran with the verified
