@@ -57,9 +57,13 @@ failed on a `FileLoadException` for
 completed a codec round-trip on the exact .NET Core 3.1.2 runtime. This
 narrows the observed failure to the module's PowerShell assembly-loading
 path; it does not establish a general incompatibility between ZstdSharp and
-.NET Core 3.1. The dependency package emitted a warning that Unsafe 6.1.0
-does not support or has not been tested with `netcoreapp3.1`. PowerShell 7.0
-remains best effort; no compatibility change was made.
+.NET Core 3.1. A separate standalone PowerShell 7.0 script also passed when
+it loaded the package DLLs in a test-only isolated `AssemblyLoadContext`;
+direct loading in the default context still failed. The dependency package
+emitted a warning that Unsafe 6.1.0 does not support or has not been tested
+with `netcoreapp3.1`. This is a loader prototype, not a module fix or support
+commitment. PowerShell 7.0 remains best effort; no compatibility change was
+made.
 
 The Linux runtime image inputs, archive hashes, test commands, and additional
 T015 evidence are recorded in the active

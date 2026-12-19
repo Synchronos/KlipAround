@@ -2347,10 +2347,26 @@ module's PowerShell assembly-loading path; it does not prove that the package
 is generally unsupported on .NET Core 3.1. The upstream Unsafe package's
 build warning remains a compatibility caveat. The current module loads the
 bundled dependencies explicitly with `Assembly.LoadFrom` and does not have
-the standalone application's package-resolved `.deps.json` context. This
-comparison does not yet identify a safe loader change. No codec or loader
-change was made; PowerShell 7.0 remains best effort, and its broader transfer
-run's 20 failures remain individually unattributed.
+the standalone application's package-resolved `.deps.json` context.
+
+A separate standalone PowerShell 7.0 script reproduced the codec round-trip
+without importing KlipAround. Direct `Assembly.LoadFrom` in the default
+PowerShell context failed on Unsafe 6.0.0.0. A test-only subclass of
+`AssemblyLoadContext`, whose `Load` method resolves DLLs by simple name from
+the `netcoreapp3.1` asset directory, loaded ZstdSharp and Unsafe into a
+separate context and passed a 42-byte input round-trip (51-byte frame,
+42-byte output) on .NET Core 3.1.2. The context reported ZstdSharp 0.9.1.0
+and Unsafe 6.0.0.0 from the expected asset directory. No clipboard calls
+were made.
+
+This demonstrates a possible loader approach, not a production fix: it used
+a test-only resolver rather than `AssemblyDependencyResolver` and the
+standalone application's `.deps.json`, and it did not test coexistence with
+all module dependencies or the supported PowerShell runtimes. Adopting an
+isolated load context would change the previously accepted shared-host
+loading design and requires reopening that decision. No module code change
+was made; PowerShell 7.0 remains best effort, and its broader transfer run's
+20 failures remain individually unattributed.
 
 Reproduction outline: create a console project targeting `netcoreapp3.1` with
 `<PackageReference Include="ZstdSharp.Port" Version="0.9.1" />`; compress and
@@ -2362,7 +2378,13 @@ run the built DLL with the verified .NET Core 3.1.2 host using
 network-disabled PowerShell 7.0.0 container, import the module, and invoke
 `Compress-KlipAroundZstandardBytes` followed by
 `Expand-KlipAroundZstandardBytes` inside the module scope. These are simulated
-codec calls only; they do not access a clipboard.
+codec calls only; they do not access a clipboard. To reproduce the isolated
+PowerShell prototype without importing the module, define an
+`AssemblyLoadContext` subclass whose `Load(AssemblyName)` method loads
+`<asset-directory>/<name>.dll` when present and returns `null` otherwise;
+load `ZstdSharp.dll` into that context, then invoke its byte-array `Wrap` and
+`Unwrap` overloads by reflection with `ZstdSharp.Compressor(3)` and
+`ZstdSharp.Decompressor`.
 
 These results do not close T015, T017, or T019. In particular, 7.0.0 has a
 focused failure, 7.1.0–7.6.0 did not receive full-suite runs, native Linux
