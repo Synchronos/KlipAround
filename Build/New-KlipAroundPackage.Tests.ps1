@@ -53,6 +53,7 @@ Describe 'KlipAround release package' {
             $notices | Should -Match 'Copyright \(c\) Microsoft Corporation'
             $notices | Should -Match 'Copyright \(c\) \.NET Foundation and Contributors'
             @($archive.Entries | Where-Object FullName -Match '^smoke/').Count | Should -Be 0
+            @($archive.Entries | Where-Object FullName -Match '^lib/netcoreapp3\.1/').Count | Should -Be 0
 
             $reader = [IO.StreamReader]::new($archive.GetEntry('KlipAround.nuspec').Open())
             try {

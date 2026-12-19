@@ -14,7 +14,9 @@ selected, the sender tries compression for each block and sends it compressed
 only if its complete serialized representation is smaller; otherwise that
 block stays raw. A transfer can contain both compressed and raw blocks.
 Compression errors do not trigger raw fallback. This behavior is provisional
-and is not approved for production.
+and is not approved for production. PowerShell 7.0 on .NET Core 3.1 does not
+support Zstandard compression; the sender warns and omits the offer so the
+transfer uses raw blocks.
 
 .PARAMETER Path
 One or more file paths to transfer. Existing literal paths take precedence over wildcard expansion.
@@ -126,6 +128,12 @@ function Send-KlipAround {
     end {
         if ($files.Count -eq 0) {
             throw 'No files resolved for transfer.'
+        }
+
+        $compressionDisabled = $NoCompression.IsPresent
+        if (-not $compressionDisabled -and (Test-KlipAroundZstandardRawOnlyFallback)) {
+            $compressionDisabled = $true
+            Write-Warning 'PowerShell 7.0 on .NET Core 3.1 does not support Zstandard compression; this transfer will use raw blocks.'
         }
 
         $sentMessageIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -264,7 +272,7 @@ function Send-KlipAround {
             if ($authEnabled) {
                 $helloPayload.AuthRequired = $true
             }
-            if (-not $NoCompression) {
+            if (-not $compressionDisabled) {
                 $helloPayload.CompressionOffers = @('zstd')
             }
             $helloAck = $null
@@ -301,7 +309,7 @@ function Send-KlipAround {
             }
             & $assertAuthenticatedReceiverMessage $helloAck
             $offeredCompressionFormats = [string[]]::new(0)
-            if (-not $NoCompression) {
+            if (-not $compressionDisabled) {
                 $offeredCompressionFormats = [string[]]@('zstd')
             }
             $negotiatedEncoding = Resolve-KlipAroundCompressionSelection -Payload $helloAck.Payload -OfferedFormats $offeredCompressionFormats

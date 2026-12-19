@@ -2,12 +2,15 @@
 
 ## Purpose
 
-**Status:** The supported PowerShell 7 family is 7.7 on Windows and Linux;
-other PowerShell 7 families are best effort. The operator has recorded
-evidence-backed partial T019 approvals, but the overall production decision
-remains open. T017 remains open for Windows package-manager and online
-installation validation. Development on the compression branch is authorized;
-production release is not. ADR 0018's GZip proposal is rejected.
+**Status:** The supported PowerShell 7 family is 7.7 on Windows and Linux.
+PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
+and automatically negotiates raw blocks because Zstandard compression is
+unavailable there. Other PowerShell 7 families are best effort.
+The operator has recorded evidence-backed partial T019 approvals, but the
+overall production decision remains open. T017 remains open for Windows
+package-manager and online installation validation. Development on the
+compression branch is authorized; production release is not. ADR 0018's GZip
+proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
 the Zstandard selection and its later partial production approval.
 [ADR 0022](../../decisions/0022-develop-zstandard-on-feature-branch.md)
@@ -34,9 +37,10 @@ replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
 sequencing, existing authentication policy, supported Windows PowerShell 5.1
-and PowerShell 7.7 on Windows and Linux, and bounded resources. Other
-PowerShell 7 families are best effort. Compare serialized sizes and timings
-without assuming a speed improvement.
+and PowerShell 7.7 on Windows and Linux, raw-only transfers on PowerShell 7.0
+with .NET Core 3.1, and bounded resources. Other PowerShell 7 families are
+best effort. Compare serialized sizes and timings without assuming a speed
+improvement.
 [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 records the rejected GZip proposal. Follow
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md),
@@ -60,7 +64,12 @@ authorizes branch development, not production release.
 - **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to the rejected GZip approach; supported-runtime and dependency requirements are now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime dependency.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
-- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, including reliable dependency loading and the supported online and offline installation paths. Other PowerShell 7 families are best effort and are not part of the compatibility guarantee.
+- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7
+  on Windows and Linux, including reliable dependency loading and the
+  supported online and offline installation paths. PowerShell 7.0 on .NET Core
+  3.1 supports raw-only transfers; the module warns and negotiates raw blocks
+  because Zstandard compression is unavailable. Other PowerShell 7 families
+  are best effort and are not part of the compatibility guarantee.
 - **REQ-014**: Before any dependency is approved for shipping, evaluate its provenance, known advisories, maintenance, licensing, transitive dependencies, packaging, and runtime-loading risks; document remaining risks and obtain an explicit decision.
 
 ## Change plan
@@ -287,8 +296,9 @@ The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. Remaining T017 work includes actual Windows package-manager
 and online distribution validation for the supported runtime matrix.
-Validation of other PowerShell 7 families is optional best-effort evidence,
-not a requirement for the current support commitment.
+Validation of PowerShell 7.1–7.6 is optional best-effort evidence, not a
+requirement for the current support commitment. PowerShell 7.0 on .NET Core
+3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
 in-process shared-host loading model with explicit rejection of conflicts
@@ -474,8 +484,10 @@ a bound, approve a design, or unblock merge or deployment.
   package-manager and online installation paths remain unapproved pending
   T017.
 * **Scope and remaining gate:** The supported matrix is Windows PowerShell
-  5.1 and PowerShell 7.7 on Windows and Linux; other PowerShell 7 families
-  remain best effort. These partial approvals do not close T019, approve the
+  5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only transfers on
+  PowerShell 7.0 with .NET Core 3.1. Other PowerShell 7 families remain best
+  effort.
+  These partial approvals do not close T019, approve the
   complete feature for production, or authorize merge, deployment, or
   publication. T017 distribution validation and T015 final release checks
   remain open.
@@ -547,6 +559,16 @@ family is 7.7 on Windows and Linux, alongside Windows PowerShell 5.1 on
 Windows. Recorded patch-level evidence is PowerShell 7.7.1 on Windows and
 7.7.0 on Linux. PowerShell 7.0–7.6 are best effort and are not part of the
 compatibility guarantee.
+
+**Superseding operator support decision (2026-12-18):** Following the recorded
+PowerShell 7.0 codec-loading failures and standalone dependency-warning
+evidence, PowerShell 7.0 on .NET Core 3.1 is supported for raw-only transfers.
+When compression is otherwise requested, the module warns and automatically
+negotiates raw blocks. Zstandard compression remains unsupported on this
+runtime; remove its codec assets and reject it in asset selection. PowerShell
+7.1–7.6 remain best effort; PowerShell 7.7 remains supported on Windows and
+Linux. This supersedes the earlier best-effort classification of PowerShell
+7.0.
 
 **Linux container feasibility (2026-12-18):** The local WSL container wrapper
 was available; Docker and Podman CLIs were not. An existing Linux
@@ -2364,9 +2386,10 @@ a test-only resolver rather than `AssemblyDependencyResolver` and the
 standalone application's `.deps.json`, and it did not test coexistence with
 all module dependencies or the supported PowerShell runtimes. Adopting an
 isolated load context would change the previously accepted shared-host
-loading design and requires reopening that decision. No module code change
-was made; PowerShell 7.0 remains best effort, and its broader transfer run's
-20 failures remain individually unattributed.
+loading design and requires reopening that decision. At the time this
+diagnostic was recorded, no module code change had been made; the later
+operator decision above adds a raw-only fallback for PowerShell 7.0. Its
+broader transfer run's 20 failures remain individually unattributed.
 
 Reproduction outline: create a console project targeting `netcoreapp3.1` with
 `<PackageReference Include="ZstdSharp.Port" Version="0.9.1" />`; compress and

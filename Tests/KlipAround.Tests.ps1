@@ -117,7 +117,6 @@ Describe 'KlipAround Zstandard asset selection' {
         It 'selects the compatible asset for <Edition> <Runtime>' -TestCases @(
             @{ Edition = 'Desktop'; Runtime = '4.6.2'; Expected = 'net462' }
             @{ Edition = 'Desktop'; Runtime = '4.8'; Expected = 'net462' }
-            @{ Edition = 'Core'; Runtime = '3.1'; Expected = 'netcoreapp3.1' }
             @{ Edition = 'Core'; Runtime = '5.0'; Expected = 'net5.0' }
             @{ Edition = 'Core'; Runtime = '6.0'; Expected = 'net6.0' }
             @{ Edition = 'Core'; Runtime = '7.0'; Expected = 'net7.0' }
@@ -134,12 +133,23 @@ Describe 'KlipAround Zstandard asset selection' {
         It 'rejects unsupported runtime <Edition> <Runtime>' -TestCases @(
             @{ Edition = 'Desktop'; Runtime = '4.6.1' }
             @{ Edition = 'Core'; Runtime = '3.0' }
+            @{ Edition = 'Core'; Runtime = '3.1' }
+            @{ Edition = 'Core'; Runtime = '3.1.2' }
             @{ Edition = 'Core'; Runtime = '4.0' }
             @{ Edition = 'Core'; Runtime = '12.0' }
         ) {
             param($Edition, $Runtime)
             { Get-KlipAroundZstandardAssetFramework -Edition $Edition -RuntimeVersion ([version]$Runtime) } |
                 Should -Throw '*unsupported*'
+        }
+
+        It 'uses raw-only fallback for Core 3.1' {
+            Test-KlipAroundZstandardRawOnlyFallback -Edition Core -RuntimeVersion ([version]'3.1.2') |
+                Should -BeTrue
+            Test-KlipAroundZstandardRawOnlyFallback -Edition Core -RuntimeVersion ([version]'5.0') |
+                Should -BeFalse
+            Test-KlipAroundZstandardRawOnlyFallback -Edition Desktop -RuntimeVersion ([version]'4.8') |
+                Should -BeFalse
         }
 
         It 'reads the product version from <Edition> runtime descriptions' -TestCases @(
@@ -945,15 +955,23 @@ Describe 'KlipAround compression negotiation helpers' {
 Describe 'KlipAround compression negotiation endpoints' {
     InModuleScope KlipAround {
         It 'offers Zstandard by default and omits the offer when disabled' -TestCases @(
-            @{ NoCompression = $false; ExpectedOffer = $true }
-            @{ NoCompression = $true; ExpectedOffer = $false }
+            @{ NoCompression = $false; RawOnlyFallback = $false; ExpectedOffer = $true }
+            @{ NoCompression = $true; RawOnlyFallback = $false; ExpectedOffer = $false }
+            @{ NoCompression = $false; RawOnlyFallback = $true; ExpectedOffer = $false }
         ) {
-            param($NoCompression, $ExpectedOffer)
+            param($NoCompression, $RawOnlyFallback, $ExpectedOffer)
             $path = Join-Path $TestDrive 'compression-offer.bin'
             [IO.File]::WriteAllBytes($path, [byte[]]@(1, 2, 3))
             $script:compressionOfferMessages = [System.Collections.Generic.List[hashtable]]::new()
             $script:compressionAckValue = if ($ExpectedOffer) { 'zstd' } else { $null }
+            $script:compressionRawOnlyFallback = $RawOnlyFallback
+            $script:compressionRawOnlyWarning = $null
 
+            Mock Test-KlipAroundZstandardRawOnlyFallback { $script:compressionRawOnlyFallback }
+            Mock Write-Warning {
+                param($Message)
+                $script:compressionRawOnlyWarning = $Message
+            }
             Mock Publish-KlipAroundMessage {
                 param($Message)
                 [void]$script:compressionOfferMessages.Add($Message)
@@ -977,6 +995,14 @@ Describe 'KlipAround compression negotiation endpoints' {
             else {
                 { Send-KlipAround -Path $path -SessionId 'compression-offer' -TimeoutSeconds 1 } |
                     Should -Throw '*Stop after compression handshake*'
+            }
+
+            if ($RawOnlyFallback -and -not $NoCompression) {
+                $script:compressionRawOnlyWarning | Should -BeLike '*raw blocks*'
+                Should -Invoke Write-Warning -Times 1 -Exactly
+            }
+            else {
+                Should -Invoke Write-Warning -Times 0 -Exactly
             }
 
             $hello = @($script:compressionOfferMessages | Where-Object MessageType -eq 'HELLO')[0]
@@ -1122,6 +1148,36 @@ Describe 'KlipAround compression negotiation endpoints' {
                 Should -Throw '*Stop after raw-mode acknowledgment*'
             $ack = @($script:compressionReceiverMessages | Where-Object MessageType -eq 'HELLO_ACK')[0]
             $ack.Payload.ContainsKey('Compression') | Should -BeFalse
+        }
+
+        It 'automatically uses raw-only negotiation and warns on Core 3.1' {
+            $script:compressionReceiverMessages = [System.Collections.Generic.List[hashtable]]::new()
+            $script:compressionReceiverRawWait = 0
+            $script:compressionRawOnlyWarning = $null
+            Mock Test-KlipAroundZstandardRawOnlyFallback { $true }
+            Mock Write-Warning {
+                param($Message)
+                $script:compressionRawOnlyWarning = $Message
+            }
+            Mock Publish-KlipAroundMessage {
+                param($Message)
+                [void]$script:compressionReceiverMessages.Add($Message)
+                return $Message
+            }
+            Mock Wait-KlipAroundMessage {
+                $script:compressionReceiverRawWait++
+                if ($script:compressionReceiverRawWait -eq 1) {
+                    return [pscustomobject]@{ MessageType = 'HELLO'; Payload = [pscustomobject]@{ FileCount = 0; CompressionOffers = @('zstd') } }
+                }
+                throw 'Stop after raw-mode acknowledgment.'
+            }
+
+            { Receive-KlipAround -DestinationPath $TestDrive -SessionId 'compression-core31-raw' -TimeoutSeconds 1 } |
+                Should -Throw '*Stop after raw-mode acknowledgment*'
+            $ack = @($script:compressionReceiverMessages | Where-Object MessageType -eq 'HELLO_ACK')[0]
+            $ack.Payload.ContainsKey('Compression') | Should -BeFalse
+            $script:compressionRawOnlyWarning | Should -BeLike '*raw blocks*'
+            Should -Invoke Write-Warning -Times 1 -Exactly
         }
 
         It 'signs the receiver selection in an authenticated HELLO acknowledgment' {

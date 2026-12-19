@@ -4,7 +4,9 @@ This record distinguishes intended support, automated coverage, and actual
 transport verification. It is not a certification of every terminal or remote
 desktop product. The 1.0.1 release evidence below is historical; the current
 runtime policy is Windows PowerShell 5.1 and PowerShell 7.7 on Windows and
-Linux. Other PowerShell 7 versions are best effort.
+Linux, plus raw-only transfers on PowerShell 7.0/.NET Core 3.1. Zstandard
+compression is unavailable on 7.0; the module warns and automatically
+negotiates raw blocks. Other PowerShell 7 versions are best effort.
 
 ## Supported configurations
 
@@ -13,7 +15,8 @@ Linux. Other PowerShell 7 versions are best effort.
 | Windows PowerShell 5.1 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on Windows PowerShell 5.1.26100.10248. |
 | PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on PowerShell 7.7.1. |
 | PowerShell 7.7 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.7.0 passed the recorded full suite and isolated native clipboard probe/round-trip. Native file-transfer evidence is recorded separately below. |
-| Other PowerShell 7 versions | Best effort; not part of the compatibility guarantee. | Linux focused results for 7.0–7.6 are shown below. These checks do not promote those versions or establish Windows behavior. |
+| PowerShell 7.0/.NET Core 3.1 | Raw-only transfers supported; compression unavailable. The module warns and automatically negotiates raw blocks. | Linux clipboard probe passed; simulated raw-only fallback is covered by endpoint tests, but a full 7.0 raw-transfer run remains unverified. Windows runtime evidence is unavailable. |
+| Other PowerShell 7 versions except 7.0 | Best effort; not part of the compatibility guarantee. | Linux focused results for 7.1–7.6 are shown below. These checks do not promote those versions or establish Windows behavior. |
 | Native Wayland-only | Unsupported without an X11-compatible clipboard path. | No native Wayland adapter. |
 | Headless session without a desktop clipboard | Unsupported. | Terminal copy/paste UI is not a substitute for OS clipboard access by the process. |
 | macOS | No support commitment. | Not in the documented runtime platform set or CI matrix. |
@@ -30,7 +33,7 @@ operator-approved host clipboard and did not restore its previous contents.
 | --- | --- | --- | --- | --- | --- |
 | Windows PowerShell 5.1.26100.10248 | Supported | Full suite: 257 passed, 0 failed, 19 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
 | PowerShell 7.7.1 on Windows | Supported | Full suite: 256 passed, 0 failed, 20 skipped; exit 0 (2026-12-18). | Same-session 4,096-byte probe passed and round-tripped; not a two-process transfer. | Windows host desktop; explicit approval; clipboard contents were not restored. | 25 passed, 0 failed, 1 disabled native case skipped; 239 not run (2026-12-16). |
-| PowerShell 7.0.0 on Linux | Best effort | Focused selector: 53 passed, 29 failed, 4 skipped, 190 not run; exit 1. Codec diagnostics reported that `System.Runtime.CompilerServices.Unsafe` 6.0.0.0 could not be loaded. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No passing strict result recorded. |
+| PowerShell 7.0.0 on Linux | Raw-only support; compression unavailable, with automatic raw negotiation and warning. | Earlier pre-fallback focused selector: 53 passed, 29 failed, 4 skipped, 190 not run; exit 1. Codec diagnostics reported that `System.Runtime.CompilerServices.Unsafe` 6.0.0.0 could not be loaded. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No passing strict result recorded. |
 | PowerShell 7.1.0 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.2.7 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
 | PowerShell 7.3.9 on Linux | Best effort | Focused selector: 82 passed, 0 failed, 4 skipped, 190 not run; exit 0. | Native probe/round-trip selector: 2 passed, 0 failed, 0 skipped. Native file transfer was not established. | Network-disabled disposable container, no mounts or inherited display/WSLg access, private Xvfb. | No strict result recorded. |
@@ -61,9 +64,10 @@ path; it does not establish a general incompatibility between ZstdSharp and
 it loaded the package DLLs in a test-only isolated `AssemblyLoadContext`;
 direct loading in the default context still failed. The dependency package
 emitted a warning that Unsafe 6.1.0 does not support or has not been tested
-with `netcoreapp3.1`. This is a loader prototype, not a module fix or support
-commitment. PowerShell 7.0 remains best effort; no compatibility change was
-made.
+with `netcoreapp3.1`. This is a loader prototype, not a module fix. The later
+operator decision keeps PowerShell 7.0 available for raw-only transfers; the
+module's asset selector rejects .NET Core 3.1 for compression and its Core
+3.1 codec assets are not shipped.
 
 The Linux runtime image inputs, archive hashes, test commands, and additional
 T015 evidence are recorded in the active
@@ -83,7 +87,7 @@ resume after a command exits. See [protocol semantics](protocol-v2.md) and
 | --- | --- | --- |
 | Simulated two-party transfer | Automated coverage | Tests exercise boundary-sized files, both checksums, pipeline/path inputs, replacement, and dropped acknowledgments. Native clipboard calls are replaced for these cases. |
 | Windows change listener | Automated coverage | A Windows-only test starts and disposes an operational listener. This does not establish a native end-to-end file transfer. |
-| Native Linux clipboard probe and transfer | Verified in one isolated configuration | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped). A separate PowerShell 7.5.0 private-Xvfb selection passed 28 tests, including native transfer. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
+| Native Linux clipboard probe and transfer | Verified in one isolated configuration | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped); the PowerShell 7.0 clipboard-only result does not establish raw-transfer compatibility. A separate PowerShell 7.5.0 private-Xvfb selection passed 28 tests, including native transfer. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
 | Native Windows clipboard probe | Verified in two same-session configurations | Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each wrote and read back 4,096 bytes. This does not establish a two-process file transfer or clipboard sharing between sessions. |
 | Windows native two-process file transfer | Unverified by the recorded release validation | Requires dedicated execution against the actual desktop clipboard. |
 | Clipboard-enabled RDP between endpoints | Verified in one configuration | One Windows-client-to-xrdp setup completed four unauthenticated cases total: raw and compressed blocks in each direction. Independent hashes matched. This was not a benchmark and does not establish general RDP compatibility. |

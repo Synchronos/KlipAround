@@ -17,9 +17,6 @@ function Get-KlipAroundZstandardAssetFramework {
     }
 
     if ($Edition -eq 'Core') {
-        if ($RuntimeVersion.Major -eq 3 -and $RuntimeVersion.Minor -ge 1) {
-            return 'netcoreapp3.1'
-        }
         if ($RuntimeVersion.Major -ge 5 -and $RuntimeVersion.Major -le 11) {
             $assetMajor = [Math]::Min($RuntimeVersion.Major, 9)
             return "net$assetMajor.0"
@@ -59,6 +56,28 @@ function Get-KlipAroundCurrentZstandardAssetFramework {
     $description = [System.Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
     $version = Get-KlipAroundZstandardRuntimeVersion -Edition $edition -FrameworkDescription $description
     return Get-KlipAroundZstandardAssetFramework -Edition $edition -RuntimeVersion $version
+}
+
+function Test-KlipAroundZstandardRawOnlyFallback {
+    [CmdletBinding()]
+    param(
+        [Parameter()]
+        [ValidateSet('Desktop', 'Core')]
+        [string]$Edition,
+
+        [Parameter()]
+        [version]$RuntimeVersion
+    )
+
+    if (-not $PSBoundParameters.ContainsKey('Edition')) {
+        $Edition = [string]$PSVersionTable.PSEdition
+    }
+    if (-not $PSBoundParameters.ContainsKey('RuntimeVersion')) {
+        $description = [System.Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
+        $RuntimeVersion = Get-KlipAroundZstandardRuntimeVersion -Edition $Edition -FrameworkDescription $description
+    }
+
+    return $Edition -eq 'Core' -and $RuntimeVersion.Major -eq 3 -and $RuntimeVersion.Minor -eq 1
 }
 
 function Assert-KlipAroundZstandardDependencyPaths {

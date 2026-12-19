@@ -13,7 +13,9 @@ the sender offers it, unless NoCompression is set. Otherwise it receives raw
 blocks. A negotiated transfer can contain compressed and raw blocks. Block
 checksums and the file SHA-256 are checked against the original bytes before
 the file is accepted. Compression is provisional and not approved for
-production.
+production. PowerShell 7.0 on .NET Core 3.1 does not support Zstandard
+compression; the receiver warns and declines it so the transfer uses raw
+blocks.
 
 .PARAMETER DestinationPath
 Folder where received files are written.
@@ -72,6 +74,12 @@ function Receive-KlipAround {
     $destFolder = $destResolved[0].Path
     if (-not (Test-Path -LiteralPath $destFolder -PathType Container)) {
         throw "Destination '$destFolder' is not a folder."
+    }
+
+    $compressionDisabled = $NoCompression.IsPresent
+    if (-not $compressionDisabled -and (Test-KlipAroundZstandardRawOnlyFallback)) {
+        $compressionDisabled = $true
+        Write-Warning 'PowerShell 7.0 on .NET Core 3.1 does not support Zstandard compression; this transfer will use raw blocks.'
     }
 
     $sentIds = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -188,7 +196,7 @@ function Receive-KlipAround {
             $HelloMessage
         )
 
-        $repeatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $HelloMessage.Payload -NoCompression:$NoCompression
+        $repeatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $HelloMessage.Payload -NoCompression:$compressionDisabled
         if ($repeatedEncoding -cne $negotiatedEncoding) {
             throw 'Repeated HELLO changed the session compression offers.'
         }
@@ -270,7 +278,7 @@ function Receive-KlipAround {
                 throw "Invalid HELLO block size '$($hello.Payload.BlockSize)'."
             }
         }
-        $negotiatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $hello.Payload -NoCompression:$NoCompression
+        $negotiatedEncoding = Resolve-KlipAroundCompressionOffers -Payload $hello.Payload -NoCompression:$compressionDisabled
         $helloAck = & $newHelloAck
         & $publishAndTrack $helloAck $TimeoutSeconds
 

@@ -7,6 +7,9 @@
   `-NoCompression` requests raw blocks on the sender, receiver, or both
   benchmark endpoints. Benchmark results label the requested mode, not
   observed compression.
+- PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
+  compression is unavailable there, so KlipAround warns and automatically
+  negotiates raw blocks.
 - Bundled branch-only codec runtime assets and notices in package and offline
   bootstrap payloads, including the upstream Tasks.Extensions notice,
   consistent with the maintainer's current applicability assessment.
