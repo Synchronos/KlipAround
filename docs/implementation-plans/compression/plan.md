@@ -2366,9 +2366,12 @@ not rebuilt with the unified recipe.
 PowerShell 7.6 image above with explicit approval for native probes and
 synthetic transfers. The full module suite passed 263, failed 0, skipped 18,
 and did not run 0; the optional legacy package was not copied. The runner
-removed its disposable container. Its five mock-based safety cases passed
-in fresh Windows PowerShell 5.1 and PowerShell 7 processes; PowerShell 7's
-package tests passed 2 of 2 and PSScriptAnalyzer reported zero errors.
+removed its disposable container. A separate simulated-only runner invocation
+passed 260, failed 0, skipped 21, and did not run 0; the optional legacy
+package was not copied and the container was removed. Its five mock-based
+safety cases passed in fresh Windows PowerShell 5.1 and PowerShell 7 processes;
+PowerShell 7's package tests passed 2 of 2 and PSScriptAnalyzer reported zero
+errors.
 An initial Windows PowerShell test invocation could not find Pester on its
 module path; importing the already installed Pester manifest by path passed.
 
