@@ -259,8 +259,10 @@ pwsh -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-l
 
 The approval switch records the operator's decision; it is not a substitute
 for obtaining approval. The runner does not use an RDP display. It does not
-copy the optional legacy package unless `-LegacyPackagePath` is supplied;
-check the reported skips. Use `-PesterVersion` if the image was built with a
+copy the optional legacy package unless `-LegacyPackagePath` is supplied.
+The runner copies it into the container's artifacts directory and renames it
+to `KlipAround.1.0.4.nupkg` if necessary; the tests verify its SHA-256.
+Check the reported skips. Use `-PesterVersion` if the image was built with a
 different Pester version. If cleanup reports a failure, remove only the named
 disposable container after inspecting it.
 

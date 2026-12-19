@@ -59,8 +59,7 @@ if ($LegacyPackagePath) {
 }
 
 function Invoke-Wslc {
-    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
-
+    $Arguments = @($args)
     & wslc @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "wslc $($Arguments[0]) failed with exit code $LASTEXITCODE."
@@ -95,7 +94,11 @@ try {
     }
     if ($LegacyPackagePath) {
         Invoke-Wslc exec $containerId mkdir -p /work/artifacts | Out-Null
-        Invoke-Wslc cp $LegacyPackagePath "${containerId}:/work/artifacts/KlipAround.1.0.4.nupkg" | Out-Null
+        Invoke-Wslc cp $LegacyPackagePath "${containerId}:/work/artifacts/" | Out-Null
+        $packageName = Split-Path $LegacyPackagePath -Leaf
+        if ($packageName -cne 'KlipAround.1.0.4.nupkg') {
+            Invoke-Wslc exec $containerId sh -c 'mv -- "$1" "$2"' sh "/work/artifacts/$packageName" /work/artifacts/KlipAround.1.0.4.nupkg | Out-Null
+        }
     }
 
     $testEnvironment = @('--env', 'KLIPAROUND_TEST_REAL_CLIPBOARD=0')

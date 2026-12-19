@@ -2,7 +2,6 @@ Describe 'Linux container test harness safety' {
     BeforeAll {
         $runner = Join-Path $PSScriptRoot 'Invoke-LinuxContainerTests.ps1'
         function global:wslc {
-            param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
             throw 'Unexpected real container operation.'
         }
     }
@@ -18,6 +17,7 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessFailCopy = $false
         $global:KlipAroundHarnessInvalidId = $false
         Mock wslc {
+            $Arguments = @($args)
             $global:LASTEXITCODE = 0
             switch ($Arguments[0]) {
                 'create' {
@@ -53,9 +53,9 @@ Describe 'Linux container test harness safety' {
     It 'rejects mounted containers and removes the created container' {
         $global:KlipAroundHarnessMounts = @(@{ Type = 'bind' })
         { & $runner -NativeClipboard -ApproveClipboardUse } | Should -Throw '*isolation check failed*'
-        Should -Invoke wslc -Times 0 -ParameterFilter { $Arguments[0] -eq 'start' }
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'start' }
         Should -Invoke wslc -Times 1 -ParameterFilter {
-            $Arguments[0] -eq 'remove' -and $Arguments[1] -eq '--force' -and $Arguments[2] -eq $global:KlipAroundHarnessId
+            $args[0] -eq 'remove' -and $args[1] -eq '--force' -and $args[2] -eq $global:KlipAroundHarnessId
         }
     }
 
@@ -63,7 +63,7 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessInvalidId = $true
         { & $runner } | Should -Throw '*valid container ID*'
         Should -Invoke wslc -Times 1 -ParameterFilter {
-            $Arguments[0] -eq 'remove' -and $Arguments[2] -match '^kliparound-linux-[a-f0-9]{32}$'
+            $args[0] -eq 'remove' -and $args[2] -match '^kliparound-linux-[a-f0-9]{32}$'
         }
     }
 
@@ -71,7 +71,23 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessFailCopy = $true
         { & $runner } | Should -Throw '*wslc cp failed*'
         Should -Invoke wslc -Times 1 -ParameterFilter {
-            $Arguments[0] -eq 'remove' -and $Arguments[2] -eq $global:KlipAroundHarnessId
+            $args[0] -eq 'remove' -and $args[2] -eq $global:KlipAroundHarnessId
+        }
+    }
+
+    It 'passes mkdir flags through when copying the legacy package' {
+        $package = Join-Path $TestDrive 'legacy.nupkg'
+        Set-Content -LiteralPath $package -Value 'mock package'
+        & $runner -LegacyPackagePath $package
+        Should -Invoke wslc -Times 1 -ParameterFilter {
+            $args[0] -eq 'exec' -and $args[2] -eq 'mkdir' -and $args[3] -eq '-p'
+        }
+        Should -Invoke wslc -Times 1 -ParameterFilter {
+            $args[0] -eq 'cp' -and $args[2] -like '*:/work/artifacts/'
+        }
+        Should -Invoke wslc -Times 1 -ParameterFilter {
+            $args[0] -eq 'exec' -and $args[4] -eq 'mv -- "$1" "$2"' -and
+            $args[6] -eq '/work/artifacts/legacy.nupkg' -and $args[7] -eq '/work/artifacts/KlipAround.1.0.4.nupkg'
         }
     }
 }
