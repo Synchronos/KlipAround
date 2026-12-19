@@ -130,9 +130,12 @@ snapshot from `pip freeze` so it does not include unrelated packages.
 For example, to generate a snapshot on Windows:
 
 ```powershell
+$utcDate = [DateTime]::UtcNow.ToString('yyyy-MM-dd')
+$suffix = [Guid]::NewGuid().ToString('N')
+$output = ".\docs\implementation-plans\compression\snapshots\$utcDate-review-$suffix"
 .\Build\.venv\Scripts\python.exe .\Build\plan_tools\generate_checkpoints.py `
     .\docs\implementation-plans\compression\plan.md `
-    .\docs\implementation-plans\compression\snapshots\2026-12-04-review-01
+    $output
 ```
 
 On Linux, use the virtual environment's `bin/python` in place of the Windows
