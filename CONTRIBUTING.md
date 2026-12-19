@@ -240,6 +240,30 @@ display, WSLg clipboard, or a clipboard-enabled remote desktop. A container
 or the `--network none` option alone does not prove clipboard isolation.
 Obtain explicit approval for each native test activity as described above.
 
+The [WSLC test runner](Build/Invoke-LinuxContainerTests.ps1) automates this
+setup for the full module suite. It uses a fresh network-disabled container,
+copies the current module and test inputs, checks for mounts and common host
+display-sharing paths, and removes the container afterward. Run the simulated
+suite first:
+
+```powershell
+pwsh -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh76:local
+```
+
+For the native suite, obtain explicit operator approval for clipboard probes
+and real synthetic file transfers before supplying both switches:
+
+```powershell
+pwsh -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh76:local -NativeClipboard -ApproveClipboardUse
+```
+
+The approval switch records the operator's decision; it is not a substitute
+for obtaining approval. The runner does not use an RDP display. It does not
+copy the optional legacy package unless `-LegacyPackagePath` is supplied;
+check the reported skips. Use `-PesterVersion` if the image was built with a
+different Pester version. If cleanup reports a failure, remove only the named
+disposable container after inspecting it.
+
 Run the probe and transfer cases using that private display, record actual
 pass/fail/skip counts and exit codes, and discard the test container afterward.
 The image remains available for later runs; do not remove other containers,

@@ -2361,6 +2361,17 @@ On Windows PowerShell 7, endpoint fixture and package tests passed 7 of 7;
 PSScriptAnalyzer reported zero errors. Other runtime/base combinations were
 not rebuilt with the unified recipe.
 
+**Linux test runner (2026-12-19 UTC):** The
+[WSLC runner](../../../Build/Invoke-LinuxContainerTests.ps1) ran the
+PowerShell 7.6 image above with explicit approval for native probes and
+synthetic transfers. The full module suite passed 263, failed 0, skipped 18,
+and did not run 0; the optional legacy package was not copied. The runner
+removed its disposable container. Its five mock-based safety cases passed
+in fresh Windows PowerShell 5.1 and PowerShell 7 processes; PowerShell 7's
+package tests passed 2 of 2 and PSScriptAnalyzer reported zero errors.
+An initial Windows PowerShell test invocation could not find Pester on its
+module path; importing the already installed Pester manifest by path passed.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The former native clipboard container recipe (subsequently replaced by the

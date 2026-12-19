@@ -1,0 +1,129 @@
+<#
+.SYNOPSIS
+Runs the module test suite in a disposable, network-disabled WSLC container.
+
+.DESCRIPTION
+Copies the current module and test inputs into the container. Native clipboard
+tests run only when both native switches are supplied after operator approval.
+They use a private Xvfb display and include a real synthetic file transfer.
+
+.PARAMETER Image
+Locally built Linux test image.
+
+.PARAMETER PesterVersion
+Pester version installed in the image.
+
+.PARAMETER NativeClipboard
+Run the opt-in native clipboard tests on a private Xvfb display.
+
+.PARAMETER ApproveClipboardUse
+Confirm explicit operator approval for clipboard probes and synthetic
+transfers. The private clipboard is overwritten and is not restored.
+
+.PARAMETER LegacyPackagePath
+Optional path to the verified KlipAround 1.0.4 package. Without it, the
+legacy-package cases can be skipped.
+
+.EXAMPLE
+pwsh -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh76:local
+
+.EXAMPLE
+.\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh76:local -NativeClipboard -ApproveClipboardUse
+#>
+[CmdletBinding()]
+param(
+    [ValidateNotNullOrEmpty()]
+    [string]$Image = 'kliparound-linux-pwsh76:local',
+
+    [version]$PesterVersion = '6.2.0',
+
+    [switch]$NativeClipboard,
+
+    [switch]$ApproveClipboardUse,
+
+    [string]$LegacyPackagePath
+)
+
+$ErrorActionPreference = 'Stop'
+if ($NativeClipboard -and -not $ApproveClipboardUse) {
+    throw 'Native clipboard tests require explicit operator approval for probes and real synthetic transfers. Supply -ApproveClipboardUse only after obtaining it.'
+}
+if ($ApproveClipboardUse -and -not $NativeClipboard) {
+    throw '-ApproveClipboardUse requires -NativeClipboard.'
+}
+if ($LegacyPackagePath) {
+    $LegacyPackagePath = (Resolve-Path -LiteralPath $LegacyPackagePath -ErrorAction Stop).Path
+    if (-not (Test-Path -LiteralPath $LegacyPackagePath -PathType Leaf)) {
+        throw 'LegacyPackagePath must identify a package file.'
+    }
+}
+
+function Invoke-Wslc {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+
+    & wslc @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "wslc $($Arguments[0]) failed with exit code $LASTEXITCODE."
+    }
+}
+
+$root = Split-Path $PSScriptRoot -Parent
+$name = 'kliparound-linux-' + [guid]::NewGuid().ToString('N')
+$containerId = $null
+try {
+    $created = @(Invoke-Wslc create --name $name --network none --pull never --entrypoint sleep $Image 3600)
+    $containerId = $name
+    if ($created.Count -ne 1 -or $created[0] -notmatch '^[a-f0-9]{64}$') {
+        throw 'Container creation did not return a valid container ID.'
+    }
+    $containerId = $created[0]
+    $inspection = @(Invoke-Wslc inspect --type container $containerId | ConvertFrom-Json)
+    if ($inspection.Count -ne 1) {
+        throw 'Container inspection returned an unexpected result.'
+    }
+    $container = $inspection[0]
+    if ($container.Id -ne $containerId -or $container.HostConfig.NetworkMode -ne 'none' -or
+        @($container.Mounts).Count -ne 0 -or @($container.Ports.PSObject.Properties).Count -ne 0 -or
+        @($container.Config.Env | Where-Object { $_ -match '^(DISPLAY|WAYLAND_DISPLAY|WSL_DISTRO_NAME)=' }).Count -ne 0) {
+        throw 'Container isolation check failed; native clipboard access is unsafe.'
+    }
+
+    Invoke-Wslc start $containerId | Out-Null
+    Invoke-Wslc exec $containerId sh -c 'set -e; test -z "$DISPLAY$WAYLAND_DISPLAY$WSL_DISTRO_NAME"; test ! -e /mnt/wslg; test ! -e /tmp/.X11-unix; mkdir -p /work' | Out-Null
+    foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'Private', 'Public', 'lib', 'Tests', 'en-US', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt')) {
+        Invoke-Wslc cp (Join-Path $root $item) "${containerId}:/work/" | Out-Null
+    }
+    if ($LegacyPackagePath) {
+        Invoke-Wslc exec $containerId mkdir -p /work/artifacts | Out-Null
+        Invoke-Wslc cp $LegacyPackagePath "${containerId}:/work/artifacts/KlipAround.1.0.4.nupkg" | Out-Null
+    }
+
+    $testEnvironment = @('--env', 'KLIPAROUND_TEST_REAL_CLIPBOARD=0')
+    if ($NativeClipboard) {
+        Invoke-Wslc exec $containerId sh -c 'Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &' | Out-Null
+        Start-Sleep -Seconds 2
+        Invoke-Wslc exec $containerId sh -c 'set -e; test -S /tmp/.X11-unix/X99; pgrep -f "[X]vfb :99 .* -nolisten tcp" >/dev/null' | Out-Null
+        $testEnvironment = @('--env', 'DISPLAY=:99', '--env', 'KLIPAROUND_TEST_REAL_CLIPBOARD=1')
+    }
+
+    $testScript = @'
+$ErrorActionPreference = 'Stop'
+Test-ModuleManifest -Path /work/KlipAround.psd1 -ErrorAction Stop | Out-Null
+Import-Module /work/KlipAround.psd1 -Force -ErrorAction Stop
+Import-Module Pester -RequiredVersion '{0}' -Force -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = '/work/Tests/KlipAround.Tests.ps1'
+$config.Run.Exit = $true
+Invoke-Pester -Configuration $config
+'@ -f $PesterVersion.ToString()
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($testScript))
+    Invoke-Wslc exec @testEnvironment $containerId pwsh -NoLogo -NoProfile -EncodedCommand $encoded
+}
+finally {
+    if ($containerId) {
+        & wslc remove --force $containerId | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "Failed to remove disposable container $name; remove it manually."
+        }
+    }
+}
