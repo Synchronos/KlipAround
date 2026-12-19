@@ -2363,10 +2363,47 @@ $env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
     -FullNameFilter '*Multi-file transfer*' -OutputDirectory /work/legacy-results
 ```
 
-These are simulated-transport results; the earlier isolated native probe
-remains separate evidence and no native file transfer was run in this
-follow-up. Package tests and the analyzer were not rerun in the container.
-Linux 7.6 remains best effort; the results do not establish Windows 7.6,
+Those are simulated-transport results. Package tests and the analyzer were
+not rerun in the container.
+
+After explicit operator approval, a separate native test used the same
+network-disabled, unmounted disposable container and a private Xvfb display
+with TCP listening disabled. Before starting Xvfb, the container had no
+`/mnt/wslg`, X11 socket directory, inherited display variables, host mounts,
+or RDP connection. The private display's clipboard was overwritten and not
+restored. Xvfb emitted nonfatal keyboard-symbol warnings and its clipboard
+responded to a synthetic readiness check. The detached launch command did
+not return promptly and was stopped; a separate check confirmed Xvfb was
+still running. `xdpyinfo` was unavailable, so readiness used `xclip` instead.
+The native probe selection passed 2, failed 0, skipped 0, and did not run
+279; exit 0. An initial filter using
+`*NativeLinuxClipboard*` did not select the parameterized transfer case.
+The subsequent `*Multi-file transfer*` selection passed 26, failed 0,
+skipped 0, and did not run 255; exit 0. Of those, one case used the native
+clipboard and the other 25 used simulated transport or fixture checks.
+
+The native case used sender and receiver runspaces, 4,096-byte blocks,
+window 2, SHA-256, no authentication, and synthetic files of 0, 1, and
+4,097 bytes; destination hashes matched. It did not establish which blocks
+were compressed or cover a separate-process, desktop, or RDP transfer.
+The command was run in a fresh process with `DISPLAY` set only inside the
+container:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:DISPLAY = ':76'
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '1'
+$env:KLIPAROUND_REQUIRE_LEGACY_PACKAGE = '1'
+Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+$config = New-PesterConfiguration
+$config.Run.Path = './Tests/KlipAround.Tests.ps1'
+$config.Filter.FullName = @('*Multi-file transfer*')
+$config.Run.Exit = $true
+$config.Output.Verbosity = 'Detailed'
+Invoke-Pester -Configuration $config
+```
+
+Linux 7.6 remains best effort; these results do not establish Windows 7.6,
 general native clipboard support, or production approval. T017 and T019
 remain open.
 
@@ -2549,8 +2586,8 @@ load `ZstdSharp.dll` into that context, then invoke its byte-array `Wrap` and
 At the time of this diagnosis, 7.0.0 had a focused failure and 7.1.0–7.6.0
 had not received full-suite runs; see the later 7.0 and 7.6 follow-ups above.
 These results do not close T015, T017, or T019. Native Linux file-transfer
-coverage remains limited to the separate 7.5.0 run, and online installation
-remains untested.
+coverage was limited to the separate 7.5.0 run at that time, and online
+installation remains untested. See the later 7.6 native follow-up above.
 
 ## Decisions, deviations, and open items
 
