@@ -2441,6 +2441,48 @@ contributor-documented analyzer gate reported zero errors. The successful
 module-suite retries emitted PowerShell 7.7 warnings that `NoTypeInformation`
 is obsolete; these did not fail tests and were not changed in this task.
 
+**Linux PowerShell 7.5 harness validation (2026-12-19 UTC):** The unified
+recipe built `kliparound-linux-pwsh75:local` directly from its default pinned
+PowerShell 7.5 Ubuntu 24.04 base, without an archive override. Image ID:
+`sha256:f67e7b1ee13e358aba569e00826a5b36d744862d18911d4e4e215c57d6f1ee80`.
+Module and fixture inputs came from source commit
+`62137395f9581693bcebe205760b9e07826122f8`. Startup checks reported PowerShell
+7.5.0, .NET 9.0.1, Ubuntu 24.04.1, Pester 6.2.0, xclip 0.13-3,
+Xvfb 2:21.1.12-1ubuntu1.9, xrdp 0.9.24-4ubuntu0.1,
+xorgxrdp 1:0.9.19-1, and FreeRDP 2.11.5+dfsg1-1build2.
+Manifest validation/import passed; the account was locked and baked server
+keys were absent.
+
+These commands ran from the repository root. The optional 1.0.4 package was
+included in both module suites and its SHA-256 matched
+`B5480D65C6FD5AC700CF1661D502C5C2AC2FDE0DA9ADE1E3365D28E231A24063`.
+Native clipboard probes and synthetic transfers had explicit operator
+approval. The module suites used separate network-disabled containers;
+native tests used private Xvfb without host clipboard or RDP forwarding.
+
+```powershell
+wslc build --file .\Build\LinuxTest.Containerfile --tag kliparound-linux-pwsh75:local .
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh75:local -LegacyPackagePath .\artifacts\KlipAround.1.0.4.nupkg
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh75:local -LegacyPackagePath .\artifacts\KlipAround.1.0.4.nupkg -NativeClipboard -ApproveClipboardUse
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound-linux-pwsh75:local -ApproveClipboardUse
+```
+
+Build exit: 0. Simulated suite: 268 passed, 0 failed, 13 skipped, 0 not run;
+exit 0. Private-Xvfb suite: 271 passed, 0 failed, 10 skipped, 0 not run;
+exit 0, including native file transfer. RDP runner exit: 0; all four
+raw/compressed transfers passed in both directions, all eight endpoint exits
+were zero, hashes matched, and each recorded six blocks. Raw runs contained
+only raw blocks; compressed runs included Zstandard. The RDP pair used an
+internal network, no published ports, and a fresh pinned server certificate.
+All disposable containers and the RDP network were removed. No retries or
+code changes were needed.
+
+PowerShell 7.5 remains best effort under the current support policy. These
+results do not establish Windows behavior, general RDP certification, or a
+strict legacy-runner result. Analyzer and packaging checks were not rerun for
+this documentation-only evidence update; no module code or validation tooling
+changed.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The former native clipboard container recipe (subsequently replaced by the
