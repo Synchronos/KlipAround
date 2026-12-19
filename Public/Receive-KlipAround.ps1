@@ -8,19 +8,11 @@ Receives files through a shared clipboard.
 Receive-KlipAround receives files from Send-KlipAround through a shared clipboard.
 Run Send-KlipAround at the same time on the source computer or session.
 
-On the compression development branch, the receiver selects Zstandard when
-the sender offers it, unless NoCompression is set. Otherwise it receives raw
-blocks. A negotiated transfer can contain compressed and raw blocks. Block
-checksums and the file SHA-256 are checked against the original bytes before
-the file is accepted. The wire contract and bounded-decoder controls have
-partial approval for the tested runtime matrix, but the complete feature and
-distribution are not approved for production while the Windows
-package-manager and online installation checks remain incomplete.
-PowerShell 7.0 on .NET Core 3.1 does not support Zstandard compression; the
-receiver declines it and warns unless NoCompression is set. The transfer uses
-raw blocks. PowerShell 7.7 is supported on Windows and Linux; PowerShell 7.1
-through 7.6 are supported on Linux but best effort on Windows. Other older
-PowerShell 7 versions are best effort.
+The receiver accepts compression when the sender offers it, unless
+NoCompression is set. A transfer can contain both compressed and raw blocks.
+Received files are checked before they are accepted. If compression is
+unavailable in the current PowerShell runtime, the transfer uses raw blocks
+and a warning is displayed.
 
 .PARAMETER DestinationPath
 Folder where received files are written.

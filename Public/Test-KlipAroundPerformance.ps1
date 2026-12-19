@@ -22,20 +22,11 @@ Test-KlipAroundPerformance executes controlled local transfers using Receive-Kli
 Send-KlipAround over the current clipboard link, sweeping block and window combinations.
 
 It returns per-run metrics and a summary recommendation based on median throughput and
-successful completion rate.
+successful completion rate. Requested compression is reported as RawOnly or
+Opportunistic; Opportunistic does not mean that compressed blocks were used.
+Each invocation uses new random input.
 
-The requested compression mode is reported in the overall result, per-run
-results, summary, recommendation, and CSV as RawOnly or Opportunistic.
-Opportunistic permits raw fallback and does not mean compressed blocks were
-observed. Each invocation generates new random input, so separate invocations
-do not compare identical bytes. The compression protocol and bounded-decoder
-controls have partial approval for the tested runtime matrix; the complete
-feature and distribution are not approved for production while Windows
-package-manager and online installation checks remain incomplete. The
-benchmark evidence does not establish a general speed improvement or a
-winning compression level.
-
-The benchmark replaces clipboard contents. It does not restore them.
+The benchmark replaces clipboard contents and does not restore them.
 
 .PARAMETER BlockSizesKB
 Block sizes (KB) to benchmark.

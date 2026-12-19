@@ -2,118 +2,60 @@ TOPIC
     about_KlipAround
 
 SHORT DESCRIPTION
-    KlipAround is a reliable, HDLC-inspired clipboard file transfer protocol.
+    KlipAround transfers files between PowerShell sessions that share a clipboard.
 
 LONG DESCRIPTION
-    KlipAround transfers files between two PowerShell sessions that share a clipboard
-    (for example, local + RDP session).
+    Run the receiver and sender at the same time. Both sessions must be able to
+    access the same clipboard.
 
-    The supported runtimes are Windows PowerShell 5.1 and PowerShell 7.7 on
-    Windows, and PowerShell 7.1 through 7.7 on Linux.
-    PowerShell 7.1 through 7.6
-    on Windows are best effort. PowerShell 7.0 on .NET Core 3.1
-    supports raw-only transfers. Zstandard compression is unavailable there,
-    so KlipAround warns and automatically negotiates raw blocks when
-    compression is requested. Other PowerShell 7 versions are best effort,
-    not part of the compatibility guarantee.
+    Typical usage:
 
-    The module exports:
+        1. Start Receive-KlipAround on the destination session.
+        2. Run Send-KlipAround on the source session.
+        3. Wait for both commands to complete.
 
-        * Send-KlipAround
-        * Receive-KlipAround
-        * New-KlipAroundBootstrap
-        * Test-KlipAroundTransport
-        * Test-KlipAroundPerformance
+    Compression is negotiated between the sender and receiver. A transfer can
+    contain compressed and raw blocks. Use -NoCompression on either command to
+    request a raw-only transfer.
 
-    Typical usage flow:
-
-        1. Run Test-KlipAroundTransport on both sides (recommended).
-        2. Start Receive-KlipAround on the destination side.
-        3. Start Send-KlipAround on the source side.
-        4. Wait for both commands to complete.
-
-    On the compression development branch, the sender offers Zstandard by
-    default. If the receiver does not select it, the session uses raw blocks.
-    If selected, the sender uses compression only when the full serialized
-    block is smaller; other blocks stay raw. Both kinds can occur in one file.
-    Use -NoCompression on either endpoint to request a raw-only session.
-    A compression error is not a reason to silently send a raw block.
-
-    The receiver checks the original bytes and verifies the whole file before
-    replacing an existing destination. It limits compressed input and
-    declared output to the negotiated block maximum, rejects unsupported
-    dictionaries and frames, and limits the frame window to 1 MiB. The branch
-    uses ZstdSharp.Port 0.9.1; its managed API does not expose an enforced
-    total decoder-allocation budget. These checks do not cap all decoder or
-    PowerShell process memory. The wire contract and bounded-decoder controls
-    have partial approval for the tested runtime matrix. The complete feature
-    and distribution are not approved for production while Windows
-    package-manager and online installation checks remain incomplete.
-
-    The codec loads in PowerShell's shared process. KlipAround rejects the
-    conflicting assembly paths covered by its checks, but does not isolate
-    the codec from other modules or guarantee safety for every load order. If
-    a conflict prevents compression from loading, start a fresh PowerShell
-    process and retry, or use -NoCompression to request a raw-only session.
+    If you use -AuthKey, specify the same key on both commands. Authentication
+    does not encrypt file contents. Receive-KlipAround replaces existing files
+    only when -Force is specified, and only after the received content is
+    verified.
 
 EXAMPLES
-    Example 1: Test clipboard access in the current session
+    Example 1: Receive files on the destination session
+
+        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox
+
+    Example 2: Send files from the source session
+
+        PS> Send-KlipAround -Path C:\Temp\Sample.bin
+
+    Example 3: Authenticate a transfer with a shared key
+
+        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -AuthKey $key
+        PS> Send-KlipAround -Path C:\Temp\Sample.bin -AuthKey $key
+
+    Example 4: Test clipboard access
 
         PS> Test-KlipAroundTransport -NoRestoreClipboard
 
-        This test replaces the clipboard contents and cannot restore them.
-        It does not verify a transfer between the two sessions.
+        This test replaces clipboard contents and does not restore them.
 
-    Example 2: Receiver on remote computer/session
+    Example 5: Benchmark transfer settings
 
-        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -Verbose
+        PS> Test-KlipAroundPerformance
 
-    Example 3: Sender on local computer/session
-
-        PS> Send-KlipAround -Path C:\Temp\Sample.bin -WindowSize 16 -BlockSize 131072 -BlockChecksumAlgorithm SHA256 -Verbose
-
-    Example 4: Include protocol traces
-
-        PS> Send-KlipAround -Path C:\Temp\Sample.bin -Debug
-        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -Debug
-
-        Debug output can contain file contents. Handle it carefully.
-
-    Example 5: Benchmark block/window sizing
-
-        PS> Test-KlipAroundPerformance -BlockSizesKB 64,128,256,512 -WindowSizes 1,2,4,8 -BlockChecksumAlgorithms CRC32C,SHA256 -Iterations 5
-
-        The benchmark replaces clipboard contents. Use -NoCompression to
-        request raw blocks at both endpoints. RequestedCompression reports
-        RawOnly or Opportunistic, not whether compression was actually used.
-        Separate benchmark runs generate different random input.
+        The benchmark also replaces clipboard contents and does not restore them.
 
     Example 6: Create and run an offline installer
 
         PS> New-KlipAroundBootstrap -Path .\Install-KlipAround.ps1
         PS> .\Install-KlipAround.ps1 -Scope CurrentUser
 
-    Example 7: Authenticate a transfer with a shared key
-
-        PS> Receive-KlipAround -DestinationPath C:\Temp\Inbox -AuthKey $key
-        PS> Send-KlipAround -Path C:\Temp\Sample.bin -AuthKey $key
-
 NOTES
-    * Use the same -AuthKey on both ends or omit it on both; mixed use is rejected.
-    * The branch package and offline bootstrap include the Zstandard runtime
-      files. Keep the module's lib folder intact when copying the module.
-    * Compression shares PowerShell's assembly-loading environment. If a
-      conflict is reported, use a fresh process or request raw-only transfer
-      with -NoCompression; the checks do not guarantee isolation from all
-      other modules or load orders.
-    * Simulated transfers with version 1.0.4 tested raw fallback in both
-      directions, with and without authentication. This is not native clipboard
-      or Remote Desktop validation.
-    * Sender and receiver must run concurrently in clipboard-connected sessions.
-    * The transport probe replaces clipboard contents only with -NoRestoreClipboard.
-    * Progress bars are shown for overall transfer and per-file block progress.
-    * Use matching or compatible TimeoutSeconds values on both ends.
-    * The generated installer supports CurrentUser and AllUsers scopes.
+    * Debug output can contain file contents. Handle it carefully.
     * Only run bootstrap scripts from sources you trust.
 
 RELATED LINKS
