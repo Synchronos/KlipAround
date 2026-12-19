@@ -2299,25 +2299,70 @@ above. Windows full-suite and native-probe results and the Windows 7.7.1 to
 Linux 7.5.0 RDP pair are recorded in the compatibility matrix and the
 Windows-to-container RDP evidence above.
 
-**PowerShell 7.0 codec failure diagnosis (2026-12-18):** A focused
+**PowerShell 7.0 codec and standalone comparison (2026-12-18):** A focused
 Pester 5.7.1 run filtered to `KlipAround Zstandard block codec` selected 10
 tests: 1 passed, 9 failed, 0 skipped, and 266 not run. All nine failures
 reported a `FileLoadException` for
 `System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0`, at
 `Get-KlipAroundZstandardApiTypes` while loading the Zstandard API. The copied
-`lib/netcoreapp3.1` asset exists and has assembly identity 6.0.0.0, so the
-failure is not caused by an omitted file. The runtime reports .NET Core 3.1.2
-and ships `System.Runtime.CompilerServices.Unsafe` 4.0.6.0. Direct
-`Assembly.LoadFrom` of the bundled 6.0.0.0 asset failed with
-`FileLoadException` (`0x80131621`). Preloading the runtime's 4.0.6.0 assembly
-allowed `ZstdSharp.dll` 0.9.1 to load, but creating its compressor still
-failed because the Zstandard static initializer requires Unsafe 6.0.0.0.
-This confirms a runtime dependency incompatibility rather than a missing
-package asset. No codec or loader change was made: PowerShell 7.0 is a
-best-effort runtime, and supporting it would require evaluating a different
-or rebuilt codec dependency, then repeating package, codec, and transfer
-validation. The 20 failures from the broader transfer-group attempt remain
-unattributed individually because that run did not preserve adequate details.
+`lib/netcoreapp3.1` asset exists and has assembly identity 6.0.0.0. PowerShell
+7.0 reports .NET Core 3.1.2 and ships framework
+`System.Runtime.CompilerServices.Unsafe` 4.0.6.0. Direct `Assembly.LoadFrom`
+of the bundled 6.0.0.0 asset failed with `FileLoadException` (`0x80131621`).
+Preloading the framework's 4.0.6.0 assembly allowed `ZstdSharp.dll` 0.9.1 to
+load, but creating its compressor still failed when its static initializer
+requested Unsafe 6.0.0.0.
+
+To separate a package/runtime failure from PowerShell's loader, a temporary
+console app targeting `netcoreapp3.1` referenced `ZstdSharp.Port` 0.9.1 as a
+normal `PackageReference`, restored with the official
+`mcr.microsoft.com/dotnet/sdk:3.1` image
+(`sha256:28ab344bca8209cd67d2b1478192da7b78416a8d71ed364f0c4e004f9d7fb804`),
+and performed a byte-for-byte compression round-trip. The SDK was 3.1.426;
+the first run passed on its .NET Core 3.1.32 runtime. The build emitted this
+dependency warning: Unsafe 6.1.0 does not support `netcoreapp3.1` and has not
+been tested with it. To compare the exact PowerShell runtime, the same built
+application was then run with the official .NET Core 3.1.2 Linux x64 runtime
+archive from
+`https://builds.dotnet.microsoft.com/dotnet/Runtime/3.1.2/dotnet-runtime-3.1.2-linux-x64.tar.gz`.
+Its SHA-512 was checked against the 3.1 release metadata
+(`24a8154248ed2a95b1a6c8d72e4a92d1e898393d7950da2fa103e96684784cdfe74483f2a583f6c033d61c4f9dd090b0b6bcab2062bba
+c4fcd142dcb5685c7ff`). Running with `dotnet --fx-version 3.1.2` passed the
+same round-trip and loaded both ZstdSharp 0.9.1 and Unsafe 6.0.0.0 from the
+application output directory.
+
+The NuGet-resolved `ZstdSharp.dll` and Unsafe assemblies in the standalone
+app's output had the same SHA-256 hashes as the module's
+`lib/netcoreapp3.1` files (`44CA36B400A6851F21A98BBC042DF19C67A07F0D88196074D672DD445E2239A3`
+and `C0C628ECEA65B4261CB88A1C322A3596BBDE1DC2DF102B88D63BAB8C1A48D57A`,
+respectively). Thus the comparison used the same codec and dependency bytes;
+the differing result is associated with normal application dependency
+resolution versus module loading in the PowerShell host.
+
+In a separate network-disabled container using the exact pinned
+PowerShell 7.0.0 image, the same payload and module codec calls failed on the
+same .NET Core 3.1.2 runtime with the Unsafe `FileLoadException`. No clipboard
+operations were run. The standalone pass narrows the observed failure to the
+module's PowerShell assembly-loading path; it does not prove that the package
+is generally unsupported on .NET Core 3.1. The upstream Unsafe package's
+build warning remains a compatibility caveat. The current module loads the
+bundled dependencies explicitly with `Assembly.LoadFrom` and does not have
+the standalone application's package-resolved `.deps.json` context. This
+comparison does not yet identify a safe loader change. No codec or loader
+change was made; PowerShell 7.0 remains best effort, and its broader transfer
+run's 20 failures remain individually unattributed.
+
+Reproduction outline: create a console project targeting `netcoreapp3.1` with
+`<PackageReference Include="ZstdSharp.Port" Version="0.9.1" />`; compress and
+decompress the same UTF-8 byte array using `ZstdSharp.Compressor(3)` and
+`ZstdSharp.Decompressor`; restore and run it with .NET Core SDK 3.1.426, then
+run the built DLL with the verified .NET Core 3.1.2 host using
+`dotnet --fx-version 3.1.2 <path-to-dll>`. For the module comparison, copy
+`KlipAround.psd1`, `KlipAround.psm1`, `Private`, `Public`, and `lib` into a
+network-disabled PowerShell 7.0.0 container, import the module, and invoke
+`Compress-KlipAroundZstandardBytes` followed by
+`Expand-KlipAroundZstandardBytes` inside the module scope. These are simulated
+codec calls only; they do not access a clipboard.
 
 These results do not close T015, T017, or T019. In particular, 7.0.0 has a
 focused failure, 7.1.0–7.6.0 did not receive full-suite runs, native Linux

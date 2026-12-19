@@ -51,13 +51,15 @@ probe selector above does not include file transfers.
 
 Follow-up diagnosis (2026-12-18): a Pester 5.7.1 run filtered to the
 PowerShell 7.0 Zstandard block-codec tests selected 10 tests; 1 passed and 9
-failed on the same `FileLoadException` while loading
-`System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0`. The module copy
-contains that assembly identity, so this is not a missing-file failure.
-PowerShell 7.0 runs on .NET Core 3.1.2 and includes framework
-`System.Runtime.CompilerServices.Unsafe` 4.0.6.0. Loading the framework
-assembly did not satisfy ZstdSharp 0.9.1's request for version 6.0.0.0.
-PowerShell 7.0 remains best effort; no compatibility change was made.
+failed on a `FileLoadException` for
+`System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0`. A standalone
+`netcoreapp3.1` application referencing the same ZstdSharp.Port 0.9.1 package
+completed a codec round-trip on the exact .NET Core 3.1.2 runtime. This
+narrows the observed failure to the module's PowerShell assembly-loading
+path; it does not establish a general incompatibility between ZstdSharp and
+.NET Core 3.1. The dependency package emitted a warning that Unsafe 6.1.0
+does not support or has not been tested with `netcoreapp3.1`. PowerShell 7.0
+remains best effort; no compatibility change was made.
 
 The Linux runtime image inputs, archive hashes, test commands, and additional
 T015 evidence are recorded in the active
