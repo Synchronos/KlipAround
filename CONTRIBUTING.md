@@ -241,6 +241,40 @@ images, or volumes. Never retain clipboard envelopes or test files containing
 sensitive data in reports. This setup tests Linux, not the Windows clipboard
 adapter or RDP.
 
+#### Dual-role RDP test image
+
+The [dual-role recipe](Build/RdpGolden.Containerfile) adds xrdp, xorgxrdp,
+FreeRDP, and X authentication tools to a native test image. It also copies
+the current module, codec assets, and RDP endpoint fixture into
+`/opt/kliparound`. Rebuild after changing those inputs. The recipe's
+Dockerfile-specific ignore file limits the build context to those inputs.
+System packages are not pinned, so rebuilds may differ. Keep the image local;
+it contains a copy of the checkout.
+
+For example, after building the PowerShell 7.6 native image using the
+[recorded runtime inputs](docs/implementation-plans/compression/plan.md#linux-powershell-runtime-matrix-2026-12-18),
+build the dual-role image from the repository root:
+
+```powershell
+wslc build --file .\Build\RdpGolden.Containerfile --build-arg NATIVE_IMAGE=kliparound-pwsh76-test:local --tag kliparound-rdp-golden-pwsh76:local .
+```
+
+The same image can be instantiated separately for the server and client.
+No RDP services or clipboard tests start automatically. The image removes
+the xrdp TLS certificate, private key, and legacy RSA key generated during
+package installation; generate new keys inside each disposable server
+container before starting xrdp. The `kliptest` account has no configured
+password. Do not bake credentials into the image or put them in command
+lines or logs. Validate the server certificate rather than disabling
+certificate checks.
+
+The image alone does not provide isolated networking, session authentication,
+clipboard redirection, or automated transfers. Verify isolation before use
+and obtain explicit approval before real clipboard probes or transfers.
+Do not run the opt-in Linux native tests on an RDP-connected display.
+The [compression plan](docs/implementation-plans/compression/plan.md)
+records the image setup checks and their limits.
+
 #### Windows-to-container RDP transfer test
 
 This is separate from the Linux opt-in tests above: **do not run those tests

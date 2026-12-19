@@ -1,0 +1,11 @@
+**
+!KlipAround.psd1
+!KlipAround.psm1
+!Private/
+!Private/**
+!Public/
+!Public/**
+!lib/
+!lib/**
+!Build/
+!Build/RdpClipboardEndpoint.ps1

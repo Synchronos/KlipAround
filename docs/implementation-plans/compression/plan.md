@@ -2281,6 +2281,27 @@ reported zero errors, and the package test file passed 2 of 2 tests. The
 focused compression block-size run passed 11 tests with 256 not run; it is
 not full-suite evidence.
 
+**Dual-role RDP image setup (2026-12-19 UTC):** Built
+`kliparound-rdp-golden-pwsh76:local` using
+`wslc build --file .\Build\RdpGolden.Containerfile --build-arg NATIVE_IMAGE=kliparound-pwsh76-test:local --tag kliparound-rdp-golden-pwsh76:local .`.
+The resulting image ID was
+`sha256:cff5cb03f230e63387e4c67c3567b14c70d506af61ebb2d351d2a9e863bd5b60`;
+it used PowerShell 7.6.0, xrdp 0.9.24, xorgxrdp 0.9.19, and FreeRDP 2.11.5.
+Repository package versions are not pinned. The image includes the module,
+codec assets, and endpoint fixture from the build checkout.
+
+Network-disabled disposable containers verified manifest import, fixture
+parsing, a Zstandard codec round-trip, absence of baked xrdp TLS and legacy
+RSA keys, and FreeRDP startup on private Xvfb without accessing a clipboard.
+Two separate disposable server instances generated their own TLS and legacy
+keys, had different TLS certificate fingerprints, and started xrdp with
+loopback TCP readiness. Initial setup-check commands failed due to quoting,
+an immediate readiness check, and CRLF input to a shell command; corrected
+checks passed. The endpoint's mock-based Pester checks passed 5 of 5 with no
+skips on PowerShell 7 on Windows. No RDP login, redirected clipboard, or file
+transfer was tested. The image does not establish isolation of a future
+connected test, and no existing production gate is closed.
+
 ### Linux PowerShell runtime matrix (2026-12-18)
 
 The reusable [native clipboard container recipe](../../../Build/NativeClipboard.Containerfile)
