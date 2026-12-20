@@ -13,9 +13,10 @@
   At that decision, PowerShell 7.1–7.6 were best effort. A Linux PowerShell
   7.5.0 container run is evidence for that configuration only.
 - The operator subsequently designated PowerShell 7.6 on Linux supported;
-  PowerShell 7.6 on Windows remains best effort. The Linux 7.6.0 checks
-  included simulated transfers and one private-Xvfb native transfer. This
-  support decision does not extend the earlier partial production approvals.
+  at that time, PowerShell 7.6 on Windows remained best effort. The Linux
+  7.6.0 checks included simulated transfers and one private-Xvfb native
+  transfer. This support decision does not extend the earlier partial
+  production approvals.
 - PowerShell 7.5 is also supported on Linux; it remains best effort on Windows.
   The Linux 7.5.0 validation passed full simulated and private-Xvfb suites,
   including native file transfer, and raw/compressed RDP transfers in both
@@ -34,8 +35,13 @@
 - PowerShell 7.4 is also supported on Linux after both full suites and all
   four RDP transfers passed with CI's Pester 6.2.0. This completes sequential
   validation of the remaining Linux families: 7.1 through 7.7 are supported
-  on Linux; 7.1 through 7.6 remain best effort on Windows. Raw-only 7.0 support
-  and the open production gates are unchanged.
+  on Linux; at that time, 7.1 through 7.6 remained best effort on Windows.
+  Raw-only 7.0 support and the open production gates were unchanged.
+- PowerShell 7.6 is now also supported on Windows. PowerShell 7.6.11 passed
+  the Sandbox suite (261 passed, 20 skipped), guest-local raw/compressed
+  transfers, and four host-to-Sandbox RDP transfers. This does not establish
+  general RDP compatibility, extend the partial compression production
+  approvals, or complete the remaining distribution and loading checks.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.

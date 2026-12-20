@@ -10,11 +10,11 @@ context, not current instructions. AI assistants should also read
 
 ## Development setup
 
-Use Windows PowerShell 5.1 or PowerShell 7.7 on Windows, or PowerShell 7.6 or
-7.7 on Linux. PowerShell 7.6 on Windows is best effort. PowerShell 7.0 on .NET
-Core 3.1 supports raw-only transfers; KlipAround warns and automatically
-negotiates raw blocks because Zstandard compression is
-unavailable there. Other PowerShell 7 versions are best effort and are not
+Use Windows PowerShell 5.1 or PowerShell 7.6 or 7.7 on Windows. PowerShell
+7.1 through 7.7 are supported on Linux; 7.1 through 7.5 on Windows are best
+effort. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; KlipAround
+warns and automatically negotiates raw blocks because Zstandard compression
+is unavailable there. Other PowerShell 7 versions are best effort and are not
 part of the compatibility guarantee. Keep runtime changes compatible with
 Windows PowerShell 5.1.
 
@@ -30,8 +30,8 @@ validation configuration:
 | Linux `xclip` and X11 or XWayland | Actual Linux clipboard use, not the simulated transfer suite. |
 
 Install missing test/build dependencies using the commands and versions in CI.
-Recorded PowerShell 7 tests include 7.7.1 on Windows and 7.6.0 and 7.7.0 on
-Linux.
+Recorded PowerShell 7 tests include 7.6.11 and 7.7.1 on Windows and 7.6.0
+and 7.7.0 on Linux.
 The CI workflow uses the PowerShell version installed on each hosted runner;
 record the actual version with test results. Windows PowerShell and PowerShell
 7 can have different module search paths:

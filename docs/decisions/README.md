@@ -51,6 +51,7 @@ were written or code was committed:
 | [0022](0022-develop-zstandard-on-feature-branch.md) | Permit non-production Zstandard development before the production gate |
 | [0023](0023-provisional-zstandard-wire-contract.md) | Define provisional Zstandard wire fields for branch development |
 | [0024](0024-provisional-compression-architecture.md) | Proposed: document the branch compression architecture for production review |
+| [0025](0025-support-windows-powershell-7-6.md) | Support PowerShell 7.6 on Windows |
 
 Use [adr-template.md](adr-template.md) for new records. See
 [MADR](https://adr.github.io/madr/) and

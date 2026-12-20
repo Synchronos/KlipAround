@@ -2,15 +2,16 @@
 
 ## Purpose
 
-**Status:** PowerShell 7.7 is supported on Windows and Linux, and PowerShell
-7.1 through 7.6 are supported on Linux but best effort on Windows.
+**Status:** PowerShell 7.6 and 7.7 are supported on Windows and Linux, and
+PowerShell 7.1 through 7.5 are supported on Linux but best effort on Windows.
 PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
 The operator has recorded evidence-backed partial T019 approvals, but the
 overall production decision remains open. T017 remains open for Windows
-package-manager, online installation, and supported Linux 7.1 through 7.6 distribution
-and loading validation. Development on the compression branch is authorized;
+package-manager, online installation, and supported-runtime distribution and
+loading validation, including Windows 7.6 and Linux 7.1 through 7.6.
+Development on the compression branch is authorized;
 production release is not. ADR 0018's GZip
 proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
@@ -38,8 +39,8 @@ scripts in `Public`, and `Tests/KlipAround.Tests.ps1`.
 replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
-sequencing, existing authentication policy, supported Windows PowerShell 5.1
-and PowerShell 7.7 on Windows and Linux, PowerShell 7.1 through 7.6 on Linux, raw-only
+sequencing, existing authentication policy, supported Windows PowerShell 5.1,
+PowerShell 7.6 and 7.7 on Windows and Linux, PowerShell 7.1 through 7.5 on Linux, raw-only
 transfers on PowerShell 7.0 with .NET Core 3.1, and bounded resources. Other
 PowerShell 7 families are
 best effort. Compare serialized sizes and timings without assuming a speed
@@ -67,8 +68,8 @@ authorizes branch development, not production release.
 - **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to the rejected GZip approach; supported-runtime and dependency requirements are now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime dependency.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
-- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.7
-  on Windows, and PowerShell 7.1 through 7.7 on Linux, including reliable
+- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.6
+  and 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux, including reliable
   dependency loading and the supported online and offline installation paths.
   PowerShell 7.0 on .NET Core
   3.1 supports raw-only transfers; the module warns and negotiates raw blocks
@@ -90,16 +91,16 @@ to main and deployment.
 endpoint, then return for a production decision.
 
 **Status:** Raw interoperability and simulated candidate comparisons have
-been exercised on the runtime matrix. The operator accepted the documented
-evaluation limitations and deferred further T017 and T019 evaluation to
-pre-deployment, then requested that T017 resume on 2026-12-16. Both tasks
-remain open; ADR 0022 permits branch development without treating those
-tasks or the production approval gate as complete.
+been exercised on the originally scoped runtime matrix. The operator accepted
+the documented evaluation limitations and deferred further T017 and T019
+evaluation to pre-deployment, then requested that T017 resume on 2026-12-16.
+Both tasks remain open; ADR 0022 permits branch development without treating
+those tasks or the production approval gate as complete.
 
 **Dependencies:** None.
 
 **1.1 — Strict candidate decoding** (REQ-005, REQ-013). Evaluate the
-Zstandard candidate in isolation on all three supported runtime environments.
+Zstandard candidate in isolation on the three originally scoped runtime environments.
 Establish complete single-frame detection, reject skippable or additional
 frames, malformed or truncated input, corruption, and trailing bytes, and
 verify exact output length and original-byte checksums. Enforce compressed
@@ -166,7 +167,7 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.6 and 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -201,8 +202,16 @@ codes, hashes, and encodings matched; the host clipboard was overwritten and
 not restored. The default vGPU setting was used. The portable archive's
 SHA-256 matched the published release:
 `6BE9B24D7675E053209E4C7A388F01524D95C8EB083523B45EE40523D91A463A`.
-These results do not change the Windows support policy, cover skipped tests,
-or complete the T017 installation and runtime matrix.
+At the time, these results did not change the Windows support policy. They do
+not cover skipped tests or complete the T017 installation and runtime matrix.
+
+**Operator support decision (2026-12-20):** PowerShell 7.6 on Windows is
+supported, superseding its earlier best-effort classification. This decision
+does not extend the earlier partial compression production approvals. The
+20 skipped tests, strict 1.0.4 interoperability, and Windows 7.6 loading and
+distribution checks are not established by the Sandbox runs. CI does not
+pin a Windows 7.6 job. T015, T017, and T019 remain open. See
+[ADR 0025](../../decisions/0025-support-windows-powershell-7-6.md).
 
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
@@ -332,8 +341,8 @@ The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. Remaining T017 work includes actual Windows package-manager
 and online distribution validation for the supported runtime matrix.
-The later Linux 7.1 through 7.6 support decisions also require their distribution
-and loading coverage; these versions remain best effort on Windows.
+The later Linux 7.1 through 7.6 and Windows 7.6 support decisions also require
+their distribution and loading coverage; Windows 7.1 through 7.5 remain best effort.
 PowerShell 7.0 on .NET Core 3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
@@ -418,7 +427,7 @@ times for raw and candidate modes, including round-trip byte/hash verification.
 Describe the simulation and its limits; do not imply an implemented protocol,
 real clipboard, or RDP test.
 
-- [x] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard prototype workloads on all supported runtimes, recording sizes, end-to-end simulation times, integrity results, settings, and limitations without using a real clipboard.
+- [x] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard prototype workloads on the originally scoped supported runtimes, recording sizes, end-to-end simulation times, integrity results, settings, and limitations without using a real clipboard.
 
 **1.5 — Prototype legacy compatibility** (REQ-008, REQ-013). After T002,
 exercise an isolated candidate negotiation prototype with the verified 1.0.4
@@ -427,7 +436,12 @@ Check the loaded endpoint identity, raw fallback, absence of compressed blocks
 to the legacy peer, and received hashes. Prototype results do not replace the
 post-implementation legacy tests in T009 and T015.
 
-- [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
+- [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the originally scoped supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
+
+T016, T018, and T020 record their originally scoped completed work, not
+additional Windows 7.6-specific strict-decoding, benchmark, or prototype
+legacy results. Review the expanded runtime evidence and remaining gaps under
+T015, T017, and T019 before production.
 
 **1.6 — Production decision** (REQ-005, REQ-008, REQ-013, REQ-014). After
 T016–T018, T020, and T017 are complete, present their recorded evidence and
@@ -1085,10 +1099,11 @@ gap.
 
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
-**Status:** T013 public help and README updates are complete. Current module
-documentation now records the partial T019 approvals, supported runtime
-matrix, and remaining distribution and transport gaps. T014 remains open for
-final validation and the overall T019 decision; T015 remains open.
+**Status:** T013 public help and README updates are complete. Module help
+focuses on command usage; project documentation records the partial T019
+approvals, supported runtime matrix, and remaining distribution and transport
+gaps. T014 remains open for final validation and the overall T019 decision;
+T015 remains open.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -1169,7 +1184,7 @@ close T014, T015, T017, or T019; the overall production decision remains open.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,
-PowerShell 7.7 on Windows, PowerShell 7.1 through 7.7 on Linux, and raw-only
+PowerShell 7.6 and 7.7 on Windows, PowerShell 7.1 through 7.7 on Linux, and raw-only
 PowerShell 7.0 on Windows and Linux; capture exact runtime
 versions, commands, pass/fail/skip counts, exit codes, and evidence scope.
 Other PowerShell 7 families are best effort. Run the contributor-documented
@@ -1254,9 +1269,9 @@ checks and unavailable platforms are not claimed as validated.
 
 ## Validation and evidence
 
-**Planned:** Use isolated Pester tests and the three-runtime matrix described
-in the phases above. Required cases cover strict decoding, signed and unsigned
-old/new peer pairings, raw/mixed blocks, retries, malicious inputs, staging
+**Planned:** Use isolated Pester tests and the supported-runtime matrix
+described in the phases above. Required cases cover strict decoding, signed
+and unsigned old/new peer pairings, raw/mixed blocks, retries, malicious inputs, staging
 safety, benchmark propagation, and matching file hashes. For a required test,
 the named case must run and pass; an exit code alone, a skipped case, or a
 filter that excludes it is not passing evidence. Record exact commands,

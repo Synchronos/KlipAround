@@ -4,6 +4,10 @@ status: accepted
 
 # Validate supported PowerShell platforms in CI
 
+The later [ADR 0025](0025-support-windows-powershell-7-6.md) supersedes this
+record's Windows PowerShell 7.6 support classification; the CI decision below
+is unchanged.
+
 ## Context and Problem Statement
 
 The module supports Windows PowerShell 5.1 and PowerShell 7 on Windows and
