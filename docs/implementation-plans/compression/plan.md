@@ -189,6 +189,21 @@ block encodings were checked. The host clipboard was overwritten and not
 restored. These results do not account for the skipped cases or complete the
 T017 installation and runtime matrix.
 
+**Windows Sandbox check (2026-12-20):** PowerShell 7.6.11 with Pester 6.2.0
+ran the same 28 hashed project inputs as the 7.7.1 Sandbox suite: 261 passed,
+0 failed, and 20 skipped. With networking and host clipboard redirection
+disabled, two guest processes completed one raw and one compressed synthetic
+transfer; endpoint exit codes, hashes, and block encodings passed. In a
+separate approved run with host clipboard redirection enabled and networking
+disabled, both clipboard probes and all four raw/compressed transfers passed
+in both directions with PowerShell 7.6.11 on both endpoints. Endpoint exit
+codes, hashes, and encodings matched; the host clipboard was overwritten and
+not restored. The default vGPU setting was used. The portable archive's
+SHA-256 matched the published release:
+`6BE9B24D7675E053209E4C7A388F01524D95C8EB083523B45EE40523D91A463A`.
+These results do not change the Windows support policy, cover skipped tests,
+or complete the T017 installation and runtime matrix.
+
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
   `System.Numerics.Vectors` 4.6.0; `System.Runtime.CompilerServices.Unsafe`
