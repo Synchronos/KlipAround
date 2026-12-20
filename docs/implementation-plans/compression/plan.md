@@ -172,6 +172,17 @@ remains unchecked because its required evaluation is incomplete.
 T017. The following evaluates checkout commit `4983646`; it does not approve
 shipping or change T019's production gate.
 
+**Windows Sandbox check (2026-12-19):** With networking and host clipboard
+redirection disabled, PowerShell 7.7.1 and Pester 6.2.0 ran the checkout
+suite: 261 passed, 0 failed, and 20 skipped. Two guest processes also
+completed synthetic native clipboard transfers in raw and compressed modes;
+both endpoint pairs exited successfully, SHA-256 hashes matched, and the
+expected block encodings were observed. The Sandbox used the default vGPU
+setting. An earlier interrupted attempt is not included in these results.
+The portable PowerShell archive matched the published release SHA-256.
+These results do not establish host-to-Sandbox RDP behavior, account for the
+skipped cases, or complete the T017 installation and runtime matrix.
+
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
   `System.Numerics.Vectors` 4.6.0; `System.Runtime.CompilerServices.Unsafe`

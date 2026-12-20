@@ -1,0 +1,70 @@
+param([switch]$RunSuite)
+
+$ErrorActionPreference = 'Stop'
+$inputPath = Join-Path $env:USERPROFILE 'Desktop\KlipAroundInput'
+$outputPath = Join-Path $env:USERPROFILE 'Desktop\KlipAroundOutput'
+$resultPath = Join-Path $outputPath 'result.json'
+if (-not $RunSuite) {
+    @{ Status = 'Ready' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputPath 'ready.json') -Encoding UTF8
+}
+$settings = Get-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Raw | ConvertFrom-Json
+
+if (-not $RunSuite) {
+    $exe = if ($settings.Portable) { Join-Path $inputPath 'runtime\pwsh.exe' } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
+    try {
+        $process = Start-Process -FilePath $exe -ArgumentList @('-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-RunSuite') -Wait -PassThru
+        if ($process.ExitCode -ne 0 -and -not (Test-Path -LiteralPath $resultPath)) {
+            throw 'Suite process exited without a result.'
+        }
+    }
+    catch {
+        @{ Status = 'Failed'; Phase = 'startup' } | ConvertTo-Json | Set-Content -LiteralPath "$resultPath.tmp" -Encoding UTF8
+        Move-Item -LiteralPath "$resultPath.tmp" -Destination $resultPath
+        throw
+    }
+    return
+}
+
+$phase = 'runtime'
+try {
+    if ($PSVersionTable.PSVersion.ToString() -ne $settings.ExpectedVersion) {
+        throw "Unexpected PowerShell version: $($PSVersionTable.PSVersion)."
+    }
+    $phase = 'pester'
+    Import-Module (Join-Path $inputPath 'Pester\Pester.psd1') -Force
+    if ((Get-Module Pester).Version -ne [version]'6.2.0') {
+        throw 'Pester 6.2.0 is required.'
+    }
+    $phase = 'manifest'
+    $project = Join-Path $inputPath 'project'
+    Test-ModuleManifest -Path (Join-Path $project 'KlipAround.psd1') -ErrorAction Stop | Out-Null
+    $phase = 'tests'
+    $env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+    $config = New-PesterConfiguration
+    $config.Run.Path = Join-Path $project 'Tests\KlipAround.Tests.ps1'
+    $config.Run.PassThru = $true
+    $config.Run.Exit = $false
+    $config.Run.Throw = $false
+    $result = Invoke-Pester -Configuration $config
+    $summary = @{
+        Status = if ($result.Result -eq 'Passed' -and $result.PassedCount -gt 0 -and $result.FailedCount -eq 0) { 'Passed' } else { 'Failed' }
+        Phase = 'tests'
+        PowerShellVersion = $PSVersionTable.PSVersion.ToString()
+        PesterVersion = (Get-Module Pester).Version.ToString()
+        RuntimeSHA256 = (Get-FileHash -LiteralPath (Get-Process -Id $PID).Path -Algorithm SHA256).Hash
+        Passed = $result.PassedCount
+        Failed = $result.FailedCount
+        Skipped = $result.SkippedCount
+    }
+    if ($summary.Status -eq 'Passed' -and $settings.NativeClipboard) {
+        $phase = 'native'
+        $summary.NativeTransfers = @(& (Join-Path $inputPath 'WindowsSandboxNative.ps1') -InputPath $inputPath)
+    }
+}
+catch {
+    Write-Error -ErrorRecord $_ -ErrorAction Continue
+    $summary = @{ Status = 'Failed'; Phase = $phase }
+}
+$summary | ConvertTo-Json | Set-Content -LiteralPath "$resultPath.tmp" -Encoding UTF8
+Move-Item -LiteralPath "$resultPath.tmp" -Destination $resultPath
+if ($summary.Status -ne 'Passed') { exit 1 }

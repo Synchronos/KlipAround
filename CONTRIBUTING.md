@@ -192,6 +192,38 @@ finally {
 }
 ```
 
+#### Windows Sandbox tests
+
+The [Windows Sandbox runner](Build/Invoke-WindowsSandboxTests.ps1) runs the
+module suite with networking and host clipboard redirection disabled. It
+copies the required project files and test dependencies into a new run
+directory, maps inputs read-only, and maps a separate output directory for
+results. It does not test RDP clipboard redirection. Microsoft documents that
+[Windows Sandbox cannot run multiple instances simultaneously](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/).
+Sandbox-to-Sandbox transfers therefore require separate hosts or a different
+virtualization setup.
+
+Provide a verified portable PowerShell distribution and Pester 6.2.0. Omit
+`-RuntimeDirectory` to use the Sandbox's Windows PowerShell, and provide its
+exact version with `-ExpectedVersion`. To run native synthetic transfers
+between two guest processes, obtain explicit approval and add
+`-NativeClipboard -ApproveClipboardUse`. These tests overwrite the Sandbox
+clipboard and do not restore it.
+
+```powershell
+.\Build\Invoke-WindowsSandboxTests.ps1 `
+    -RuntimeDirectory C:\path\to\portable-powershell `
+    -ExpectedVersion '7.7.1' `
+    -PesterDirectory C:\path\to\Pester\6.2.0 `
+    -OutputDirectory C:\path\to\existing\results
+```
+
+Add `-DisableVGpu` only when software rendering is needed. The runner reports
+test counts and hashes in the run's output directory; a skipped case is not a
+pass. Close the Sandbox after the run. The staged inputs and results persist
+on the host until removed; handle them as potentially sensitive test data.
+`-PrepareOnly` creates the configuration without starting a Sandbox.
+
 #### Reusable WSLC test image
 
 On Windows with the Windows Subsystem for Linux Container CLI (`wslc`), the
