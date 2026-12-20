@@ -180,8 +180,14 @@ both endpoint pairs exited successfully, SHA-256 hashes matched, and the
 expected block encodings were observed. The Sandbox used the default vGPU
 setting. An earlier interrupted attempt is not included in these results.
 The portable PowerShell archive matched the published release SHA-256.
-These results do not establish host-to-Sandbox RDP behavior, account for the
-skipped cases, or complete the T017 installation and runtime matrix.
+In a separate approved run, host clipboard redirection was enabled and
+networking remained disabled. Bidirectional clipboard probes and four
+synthetic host-to-Sandbox and Sandbox-to-host transfers passed with both
+endpoints on PowerShell 7.7.1: raw and compressed in each direction. Both
+endpoint exit codes, matching SHA-256 hashes, and the expected raw or zstd
+block encodings were checked. The host clipboard was overwritten and not
+restored. These results do not account for the skipped cases or complete the
+T017 installation and runtime matrix.
 
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and

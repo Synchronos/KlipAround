@@ -3,11 +3,11 @@
 Runs the module test suite in a disposable Windows Sandbox.
 
 .DESCRIPTION
-Stages only the test inputs, disables networking and clipboard redirection,
-and writes a summary to a separate host directory. Optional native tests
-overwrite the Sandbox clipboard and do not restore it. Close the Sandbox after
-the run; it is not closed automatically. This runner does not test clipboard
-redirection.
+Stages only the test inputs, disables networking, and writes a summary to a
+separate host directory. Optional native tests overwrite the Sandbox clipboard.
+The separate RDP mode enables host clipboard redirection and overwrites the
+host clipboard. Neither mode restores clipboard contents. Close the Sandbox
+after the run; it is not closed automatically.
 
 .PARAMETER RuntimeDirectory
 Directory containing a portable PowerShell distribution and pwsh.exe. Omit
@@ -31,6 +31,13 @@ Run synthetic native transfers between two Sandbox processes.
 .PARAMETER ApproveClipboardUse
 Confirm explicit operator approval for native clipboard use and transfers.
 
+.PARAMETER RdpClipboard
+Run synthetic transfers between the host and Sandbox using clipboard redirection
+instead of running the suite.
+
+.PARAMETER ApproveHostClipboardUse
+Confirm explicit operator approval for host clipboard use and transfers.
+
 .PARAMETER PrepareOnly
 Stage inputs and create the configuration without launching the Sandbox.
 #>
@@ -51,15 +58,26 @@ param(
     [switch]$DisableVGpu,
     [switch]$NativeClipboard,
     [switch]$ApproveClipboardUse,
+    [switch]$RdpClipboard,
+    [switch]$ApproveHostClipboardUse,
     [switch]$PrepareOnly
 )
 
 $ErrorActionPreference = 'Stop'
+if ($NativeClipboard -and $RdpClipboard) {
+    throw 'Native and RDP clipboard modes require separate Sandbox runs.'
+}
 if ($NativeClipboard -and -not $ApproveClipboardUse) {
     throw 'Native transfers require explicit operator approval. Supply -ApproveClipboardUse after obtaining it.'
 }
 if ($ApproveClipboardUse -and -not $NativeClipboard) {
     throw '-ApproveClipboardUse requires -NativeClipboard.'
+}
+if ($RdpClipboard -and -not $ApproveHostClipboardUse) {
+    throw 'RDP transfers require explicit operator approval for host clipboard use. Supply -ApproveHostClipboardUse after obtaining it.'
+}
+if ($ApproveHostClipboardUse -and -not $RdpClipboard) {
+    throw '-ApproveHostClipboardUse requires -RdpClipboard.'
 }
 $root = Split-Path $PSScriptRoot -Parent
 if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
@@ -81,8 +99,25 @@ $outputPath = Join-Path $run 'output'
 [void](New-Item -ItemType Directory -Path $inputPath, $outputPath)
 $project = Join-Path $inputPath 'project'
 [void](New-Item -ItemType Directory -Path $project)
-foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt', 'Private', 'Public', 'Tests', 'lib', 'en-US')) {
-    Copy-Item -LiteralPath (Join-Path $root $item) -Destination $project -Recurse
+foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt')) {
+    Copy-Item -LiteralPath (Join-Path $root $item) -Destination $project
+}
+foreach ($directory in @('Private', 'Public')) {
+    $destination = Join-Path $project $directory
+    [void](New-Item -ItemType Directory -Path $destination)
+    Get-ChildItem -LiteralPath (Join-Path $root $directory) -Filter '*.ps1' -File |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $destination }
+}
+foreach ($item in @('Tests\KlipAround.Tests.ps1', 'en-US\about_KlipAround.help.txt')) {
+    $destination = Join-Path $project $item
+    [void](New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force)
+    Copy-Item -LiteralPath (Join-Path $root $item) -Destination $destination
+}
+$library = Join-Path $root 'lib'
+Get-ChildItem -LiteralPath $library -Filter '*.dll' -File -Recurse | ForEach-Object {
+    $destination = Join-Path (Join-Path $project 'lib') $_.FullName.Substring($library.Length + 1)
+    [void](New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force)
+    Copy-Item -LiteralPath $_.FullName -Destination $destination
 }
 $legacyPackage = Join-Path $root 'artifacts\KlipAround.1.0.4.nupkg'
 if (Test-Path -LiteralPath $legacyPackage -PathType Leaf) {
@@ -92,9 +127,15 @@ if (Test-Path -LiteralPath $legacyPackage -PathType Leaf) {
 }
 Copy-Item -LiteralPath $PesterDirectory -Destination (Join-Path $inputPath 'Pester') -Recurse
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1') -Destination $inputPath
+if ($NativeClipboard -or $RdpClipboard) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RdpClipboardEndpoint.ps1') -Destination $inputPath
+}
 if ($NativeClipboard) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxNative.ps1') -Destination $inputPath
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RdpClipboardEndpoint.ps1') -Destination $inputPath
+}
+if ($RdpClipboard) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxRdpGuest.ps1') -Destination $inputPath
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxRdpCommon.ps1') -Destination $inputPath
 }
 if ($RuntimeDirectory) {
     Copy-Item -LiteralPath $RuntimeDirectory -Destination (Join-Path $inputPath 'runtime') -Recurse
@@ -118,14 +159,16 @@ $guestRoot = 'C:\Users\WDAGUtilityAccount\Desktop'
 $guestInput = "$guestRoot\KlipAroundInput"
 $guestOutput = "$guestRoot\KlipAroundOutput"
 $vgpu = if ($DisableVGpu) { '<vGPU>Disable</vGPU>' } else { '' }
-$command = "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$guestInput\WindowsSandboxSuite.ps1`""
+$clipboard = if ($RdpClipboard) { 'Enable' } else { 'Disable' }
+$guestScript = if ($RdpClipboard) { 'WindowsSandboxRdpGuest.ps1' } else { 'WindowsSandboxSuite.ps1' }
+$command = "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$guestInput\$guestScript`""
 $xml = @"
 <Configuration>
   $vgpu
   <Networking>Disable</Networking>
   <AudioInput>Disable</AudioInput>
   <VideoInput>Disable</VideoInput>
-  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <ClipboardRedirection>$clipboard</ClipboardRedirection>
   <MappedFolders>
     <MappedFolder><HostFolder>$(& $escape $inputPath)</HostFolder><SandboxFolder>$(& $escape $guestInput)</SandboxFolder><ReadOnly>true</ReadOnly></MappedFolder>
     <MappedFolder><HostFolder>$(& $escape $outputPath)</HostFolder><SandboxFolder>$(& $escape $guestOutput)</SandboxFolder><ReadOnly>false</ReadOnly></MappedFolder>
@@ -143,8 +186,15 @@ $sandbox = Join-Path $env:SystemRoot 'System32\WindowsSandbox.exe'
 if (-not (Test-Path -LiteralPath $sandbox -PathType Leaf)) {
     throw 'Windows Sandbox is unavailable.'
 }
+if ($RdpClipboard) {
+    Write-Host 'RDP tests overwrite the host clipboard and do not restore it.'
+}
 Write-Host 'Starting Windows Sandbox. Close it manually after the run.'
 Start-Process -FilePath $sandbox -ArgumentList "`"$configuration`"" | Out-Null
+if ($RdpClipboard) {
+    & (Join-Path $PSScriptRoot 'WindowsSandboxRdpHost.ps1') -InputPath $inputPath -OutputPath $outputPath -TimeoutSeconds $TimeoutSeconds
+    return
+}
 $resultPath = Join-Path $outputPath 'result.json'
 $readyPath = Join-Path $outputPath 'ready.json'
 $announcedReady = $false

@@ -198,7 +198,7 @@ The [Windows Sandbox runner](Build/Invoke-WindowsSandboxTests.ps1) runs the
 module suite with networking and host clipboard redirection disabled. It
 copies the required project files and test dependencies into a new run
 directory, maps inputs read-only, and maps a separate output directory for
-results. It does not test RDP clipboard redirection. Microsoft documents that
+results. Microsoft documents that
 [Windows Sandbox cannot run multiple instances simultaneously](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/).
 Sandbox-to-Sandbox transfers therefore require separate hosts or a different
 virtualization setup.
@@ -223,6 +223,15 @@ test counts and hashes in the run's output directory; a skipped case is not a
 pass. Close the Sandbox after the run. The staged inputs and results persist
 on the host until removed; handle them as potentially sensitive test data.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
+
+For a separate host-to-Sandbox RDP run, obtain explicit approval to overwrite
+the host clipboard, pause competing clipboard activity, and use synthetic data.
+Close the previous Sandbox, then run the same command with
+`-RdpClipboard -ApproveHostClipboardUse`. This mode enables host clipboard
+redirection, checks the clipboard in both directions, and runs raw and
+compressed transfers in both directions. It does not run the module suite.
+The host clipboard is overwritten and is not restored. Close the Sandbox
+afterward. RDP and guest-local native tests require separate runs.
 
 #### Reusable WSLC test image
 
