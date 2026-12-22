@@ -79,9 +79,9 @@ try {
                     if ($endpointProcess.HasExited) { throw 'Guest receiver exited before sender startup.' }
                 }
                 Write-KlipSandboxJson -Path (Join-Path $outputPath "ready-$sequence.json") -Value @{ Status = 'Ready' }
-                if (-not $endpointProcess.WaitForExit(180000) -or $endpointProcess.ExitCode -ne 0) {
-                    throw 'Guest endpoint timed out or failed.'
-                }
+                if (-not $endpointProcess.WaitForExit(180000)) { throw 'Guest endpoint timed out.' }
+                if ($null -eq $endpointProcess.ExitCode) { throw 'Guest endpoint exit code is unavailable.' }
+                if ($endpointProcess.ExitCode -ne 0) { throw 'Guest endpoint failed.' }
                 $hash = if ($command.Role -eq 'sender') { $sourceHash } else { (Get-FileHash -LiteralPath (Join-Path $case 'source.bin') -Algorithm SHA256).Hash }
                 $kinds = if ($command.Role -eq 'sender') { @(Get-KlipSandboxBlockKinds -Work $case -Mode $command.Mode) } else { @() }
                 Write-KlipSandboxJson -Path $donePath -Value @{ Status = 'Passed'; SHA256 = $hash; BlockKinds = @($kinds) }

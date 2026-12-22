@@ -23,6 +23,18 @@ Describe 'Windows Sandbox suite configuration' {
             @(Get-KlipSandboxBlockKinds -Work $TestDrive -Mode 'compressed') | Should -HaveCount 2
         }
 
+        It 'retains a redirected endpoint exit code after the process exits' {
+            $inputPath = Join-Path $TestDrive 'rdp-endpoint-input'
+            $work = Join-Path $TestDrive 'rdp-endpoint-work'
+            [void](New-Item -ItemType Directory -Path $inputPath, $work)
+            "param(`$Role, `$Manifest, `$SessionId, `$Marker, `$Mode, `$Path)`nexit 7" |
+                Set-Content -LiteralPath (Join-Path $inputPath 'RdpClipboardEndpoint.ps1')
+            $process = Start-KlipSandboxEndpoint -InputPath $inputPath -Work $work -Role sender -Mode raw -SessionId 'test' -Path $work
+            Start-Sleep -Seconds 3
+            $process.WaitForExit(30000) | Should -BeTrue
+            $process.ExitCode | Should -Be 7
+        }
+
         It 'reports a guest failure while waiting for a result' {
             $failure = Join-Path $TestDrive 'guest-failed.json'
             Set-Content -LiteralPath $failure -Value '{}'

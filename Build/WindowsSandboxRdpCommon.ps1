@@ -25,9 +25,11 @@ function Start-KlipSandboxEndpoint {
     $manifest = Join-Path $InputPath 'project\KlipAround.psd1'
     $marker = Join-Path $Work 'marker.txt'
     $arguments = "-NoLogo -NoProfile -ExecutionPolicy Bypass -File `"$endpoint`" -Manifest `"$manifest`" -SessionId $SessionId -Marker `"$marker`" -Mode $Mode -Role $Role -Path `"$Path`""
-    Start-Process -FilePath $runtime -ArgumentList $arguments -PassThru `
+    $process = Start-Process -FilePath $runtime -ArgumentList $arguments -PassThru `
         -RedirectStandardOutput (Join-Path $Work "$Role.out") `
         -RedirectStandardError (Join-Path $Work "$Role.err")
+    $null = $process.Handle
+    return $process
 }
 
 function Get-KlipSandboxBlockKinds {

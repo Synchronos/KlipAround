@@ -85,9 +85,9 @@ try {
                 $endpointProcess = Start-KlipSandboxEndpoint -InputPath $InputPath -Work $case -Role sender -Mode $mode -SessionId $session -Path $source
             }
             $remaining = [int][Math]::Max(0, ((Get-RdpDeadline 180) - [DateTime]::UtcNow).TotalMilliseconds)
-            if (-not $endpointProcess.WaitForExit($remaining) -or $endpointProcess.ExitCode -ne 0) {
-                throw 'Host endpoint timed out or failed.'
-            }
+            if (-not $endpointProcess.WaitForExit($remaining)) { throw 'Host endpoint timed out.' }
+            if ($null -eq $endpointProcess.ExitCode) { throw 'Host endpoint exit code is unavailable.' }
+            if ($endpointProcess.ExitCode -ne 0) { throw 'Host endpoint failed.' }
             $endpointProcess = $null
             $peer = Receive-RdpResult -Number $number
             $hostHash = if ($hostRole -eq 'sender') { $sourceHash } else { (Get-FileHash -LiteralPath (Join-Path $case 'source.bin') -Algorithm SHA256).Hash }
