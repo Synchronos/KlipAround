@@ -250,8 +250,9 @@ compression feature's production gates.
 The 7.3 report records counts, not individual skip reasons. From the test
 conditions and staged inputs, the 20 skips are inferred to be 18 Linux-only
 cases and two dependency-conflict cases whose selected runtime asset has no
-packaged `System.Memory.dll`. The operator accepted this inferred breakdown
-for the Windows 7.3 support decision; it is not individual test-result evidence.
+packaged `System.Memory.dll`. The operator accepted these as inapplicable to
+the tested Windows/runtime configuration, so they do not count against the
+validation requirement. They are not passing tests or individual result evidence.
 
 On PowerShell 7.3.12 for Windows, an initial Sandbox attempt failed during Pester
 6.2.0 initialization, before the module suite or native transfers ran. A

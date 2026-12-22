@@ -255,8 +255,9 @@ was disabled throughout. The separate RDP run overwrote the host clipboard
 without restoring it. The portable archive matched the published SHA-256:
 `C515C7C1B5BF1E3B5AA991274E89EA0DAA8E8BD5CA08AD554ADBC514E90005F4`.
 Pester 5.7.1 is a deviation from CI's version. The operator-designated Windows
-7.3 support does not close T015, T017, or T019, establish the skipped tests,
-or prove general RDP compatibility.
+7.3 support accepts the inferred skips as inapplicable to this configuration;
+they do not count against the validation requirement and are not passing tests.
+The decision does not close T015, T017, or T019 or prove general RDP compatibility.
 
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
