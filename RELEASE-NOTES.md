@@ -32,8 +32,8 @@
   four RDP transfers passed with Pester 5.7.1. Windows remains best effort;
   this does not extend production approvals or establish general RDP support.
 - PowerShell 7.3 is also supported on Linux after both full suites and all
-  four RDP transfers passed with Pester 5.7.1. Windows remains best effort;
-  the same evidence limits and open production gates apply.
+  four RDP transfers passed with Pester 5.7.1. At that time Windows remained
+  best effort; the same evidence limits and open production gates apply.
 - PowerShell 7.4 is also supported on Linux after both full suites and all
   four RDP transfers passed with CI's Pester 6.2.0. This completes sequential
   validation of the remaining Linux families: 7.1 through 7.7 are supported
@@ -53,6 +53,11 @@
   the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
   raw/compressed transfers, and four host-to-Sandbox RDP transfers with
   matching hashes. The same skipped-test, RDP, and distribution limits apply.
+- PowerShell 7.3 is now also supported on Windows. PowerShell 7.3.12 passed
+  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
+  raw/compressed transfers, and four host-to-Sandbox RDP transfers. The suite
+  used Pester 5.7.1 rather than CI's version; skipped tests remain unverified.
+  The same RDP and distribution limits apply.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.
