@@ -32,8 +32,8 @@ try {
     }
     $phase = 'pester'
     Import-Module (Join-Path $inputPath 'Pester\Pester.psd1') -Force
-    if ((Get-Module Pester).Version -ne [version]'6.2.0') {
-        throw 'Pester 6.2.0 is required.'
+    if ((Get-Module Pester).Version -ne [version]$settings.PesterVersion) {
+        throw "Pester $($settings.PesterVersion) is required."
     }
     $phase = 'manifest'
     $project = Join-Path $inputPath 'project'

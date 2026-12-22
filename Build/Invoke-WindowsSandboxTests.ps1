@@ -17,7 +17,10 @@ this parameter to use Windows PowerShell 5.1 inside the Sandbox.
 Exact PowerShell version expected inside the Sandbox.
 
 .PARAMETER PesterDirectory
-Directory containing the Pester 6.2.0 module.
+Directory containing the selected Pester module.
+
+.PARAMETER PesterVersion
+Expected Pester version. Defaults to the CI version, 6.2.0.
 
 .PARAMETER OutputDirectory
 Existing parent directory in which a unique run directory will be created.
@@ -50,6 +53,7 @@ param(
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
     [string]$PesterDirectory,
+    [version]$PesterVersion = '6.2.0',
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
     [string]$OutputDirectory,
@@ -158,6 +162,7 @@ $files = @(Get-ChildItem -LiteralPath $project -File -Recurse | ForEach-Object {
     Set-Content -LiteralPath (Join-Path $outputPath 'inputs.json') -Encoding UTF8
 @{
     ExpectedVersion = $ExpectedVersion
+    PesterVersion = $PesterVersion.ToString()
     Portable = [bool]$RuntimeDirectory
     NativeClipboard = [bool]$NativeClipboard
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Encoding UTF8

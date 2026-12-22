@@ -66,9 +66,11 @@ previous contents. Sandbox-local transfers used a separate guest clipboard.
 | Linux PowerShell 7.6.0 ↔ Linux PowerShell 7.6.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; SHA-256 matched (4,096-byte blocks, window 1, no KlipAround authentication; 2026-12-19 UTC). | Two disposable containers on a dedicated internal network; FreeRDP on private Xvfb connected to an xrdp Xorg session. No host clipboard was used. | Not run as a strict 1.0.4 interoperability test. |
 | Linux PowerShell 7.7.0 ↔ Linux PowerShell 7.7.0 (RDP) | One verified configuration | Not a simulated test. | Four 21,000-byte transfers passed, raw and compressed each direction; all eight endpoints exited 0 and SHA-256 matched (4,096-byte blocks, window 1, no KlipAround authentication; 2026-12-19 UTC). | Two disposable containers on an internal network; FreeRDP 2.11.5 on private Xvfb connected to xrdp 0.9.24/Xorg. Fresh pinned server certificate; no host clipboard or published ports. | Not run as a strict 1.0.4 interoperability test. |
 
-PowerShell 7.0–7.3 used Pester 5.7.1 because Pester 6.2.0 did not initialize
-successfully on those runtimes. This is a best-effort tooling deviation from
-CI's Pester version, not equivalent CI evidence. The earlier focused selector
+The recorded PowerShell 7.0–7.3 runs used Pester 5.7.1. Pester 6.2.0 did not
+initialize in the tested Linux 7.0.0, 7.1.0, 7.2.7, and 7.3.9 configurations;
+this does not establish its behavior on every patch release or platform. Using
+Pester 5.7.1 is a tooling deviation from CI's version, not equivalent CI
+evidence. The earlier focused selector
 on 7.0.0 exposed a compression-assembly load failure; its earlier broader
 transfer-group run also failed (8 passed, 20 failed) and is not passing
 evidence. The post-fallback simulated results above do not establish why each
@@ -159,7 +161,9 @@ legacy-runner results. Simulated suites skip three opt-in native cases.
 The remaining skips cover Windows clipboard commands/listener and dependency
 checks not applicable to the selected asset. Skips are not passes.
 Pester 5.7.1 is a tooling deviation because CI's Pester version did not
-initialize on 7.1, 7.2, and 7.3; this is not equivalent CI validation.
+initialize in the tested Linux PowerShell 7.1.0, 7.2.7, and 7.3.9
+configurations; this is not equivalent CI validation. These observations do
+not establish behavior for every patch release or platform.
 
 The first 7.1 RDP run and a diagnostic retry exited 1 on session discovery:
 xrdp 0.9.12 did not emit the expected success-log wording, although Xorg was
@@ -240,6 +244,12 @@ run. The RDP test overwrote the host clipboard and did not restore it. The
 and online-installation checks remain open. CI does not pin Windows 7.4 or 7.5 jobs.
 These results do not establish general RDP compatibility or complete the
 compression feature's production gates.
+
+On PowerShell 7.3.12 for Windows, an initial Sandbox attempt failed during Pester
+6.2.0 initialization, before the module suite or native transfers ran. A
+separate fresh-process import reproduced `Unable to find type
+[PesterConfiguration]`. Pester 5.7.1 imported on the same host runtime;
+that import alone is not a passing suite or Windows support evidence.
 
 Obtain explicit operator approval before any native clipboard test. The Linux
 test gate does not enforce approval or isolate the display. See the

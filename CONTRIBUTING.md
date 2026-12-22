@@ -203,10 +203,12 @@ results. Microsoft documents that
 Sandbox-to-Sandbox transfers therefore require separate hosts or a different
 virtualization setup.
 
-Provide a verified portable PowerShell distribution and Pester 6.2.0. Omit
-`-RuntimeDirectory` to use the Sandbox's Windows PowerShell, and provide its
-exact version with `-ExpectedVersion`. To run native synthetic transfers
-between two guest processes, obtain explicit approval and add
+Provide a verified portable PowerShell distribution and Pester 6.2.0. For a
+runtime where that Pester version cannot initialize, provide a compatible
+Pester directory and specify its exact version with `-PesterVersion`; record
+the tooling deviation. Omit `-RuntimeDirectory` to use the Sandbox's Windows
+PowerShell, and provide its exact version with `-ExpectedVersion`. To run native
+synthetic transfers between two guest processes, obtain explicit approval and add
 `-NativeClipboard -ApproveClipboardUse`. These tests overwrite the Sandbox
 clipboard and do not restore it.
 

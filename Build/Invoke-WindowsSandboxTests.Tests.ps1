@@ -42,6 +42,14 @@ Describe 'Windows Sandbox suite configuration' {
         $config.Configuration.vGPU | Should -BeNullOrEmpty
         @($config.Configuration.MappedFolders.MappedFolder | Where-Object { $_.ReadOnly -eq 'false' }).Count | Should -Be 1
         @($config.Configuration.MappedFolders.MappedFolder | Where-Object { $_.ReadOnly -eq 'true' }).Count | Should -Be 1
+        $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion | Should -BeExactly '6.2.0'
+    }
+
+    It 'stages the explicitly selected Pester version' {
+        $prepared = & $runner -ExpectedVersion '7.3.12' -PesterDirectory $pester -PesterVersion '5.7.1' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+        $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion | Should -BeExactly '5.7.1'
     }
 
     It 'disables the GPU only when requested' {
