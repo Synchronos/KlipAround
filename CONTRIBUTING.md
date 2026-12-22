@@ -220,18 +220,40 @@ clipboard and do not restore it.
 
 Add `-DisableVGpu` only when software rendering is needed. The runner reports
 test counts and hashes in the run's output directory; a skipped case is not a
-pass. Close the Sandbox after the run. The staged inputs and results persist
+pass. The Sandbox remains open after the run. Staged inputs and results persist
 on the host until removed; handle them as potentially sensitive test data.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
 
+After a run completes, use the cleanup runner to close its Sandbox, remove the
+staged inputs and configuration, and preserve the output reports. It accepts
+either the run directory or the `output` directory printed by the suite
+runner. It rejects incomplete runs and paths outside this repository's
+`TestResults` directory. Use `-WhatIf` to preview cleanup.
+
+```powershell
+.\Build\Invoke-WindowsSandboxCleanup.ps1 `
+    -RunDirectory 'C:\path\to\TestResults\sandbox-<run-guid>\output'
+```
+
+The test runner holds a lock in the output directory from Sandbox launch until
+cleanup completes. It records the run directory, test mode, expected runtime,
+runner PID and process start time, and creation time. Runners using the same
+output directory refuse to start while that lock exists. A PID alone does not
+prove that a process still owns the lock. The lock is not machine-wide, so
+coordinate manually with other users and runners using different output
+directories. Clean each Sandbox run before starting another.
+For an abandoned run without a result file, pass `-AllowIncomplete` only after
+you have verified that the run has stopped. Use `-ResultsDirectory` when the
+test runner used a non-default output directory.
+
 For a separate host-to-Sandbox RDP run, obtain explicit approval to overwrite
 the host clipboard, pause competing clipboard activity, and use synthetic data.
-Close the previous Sandbox, then run the same command with
+Clean the prior Sandbox run, then run the same command with
 `-RdpClipboard -ApproveHostClipboardUse`. This mode enables host clipboard
 redirection, checks the clipboard in both directions, and runs raw and
 compressed transfers in both directions. It does not run the module suite.
-The host clipboard is overwritten and is not restored. Close the Sandbox
-afterward. RDP and guest-local native tests require separate runs.
+The host clipboard is overwritten and is not restored. Clean the RDP Sandbox
+run afterward. RDP and guest-local native tests require separate runs.
 
 #### Reusable WSLC test image
 

@@ -89,11 +89,19 @@ if (-not (Test-Path -LiteralPath (Join-Path $PesterDirectory 'Pester.psd1') -Pat
 if ($RuntimeDirectory -and -not (Test-Path -LiteralPath (Join-Path $RuntimeDirectory 'pwsh.exe') -PathType Leaf)) {
     throw 'RuntimeDirectory must contain pwsh.exe.'
 }
+$outputRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$lockPath = Join-Path $outputRoot '.windows-sandbox.lock'
+if (-not $PrepareOnly -and (Test-Path -LiteralPath $lockPath)) {
+    if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
+        throw "The Sandbox lock path '$lockPath' exists but is not a file. Inspect it and any active Sandbox before continuing."
+    }
+    throw "A Windows Sandbox run is locked at '$lockPath'. Clean its completed run before starting another."
+}
 if (-not $PrepareOnly -and @(Get-Process -Name WindowsSandbox, WindowsSandboxClient, WindowsSandboxRemoteSession, WindowsSandboxServer, vmmemWindowsSandbox -ErrorAction SilentlyContinue).Count -gt 0) {
     throw 'Close the existing Windows Sandbox before starting a new run.'
 }
 
-$run = Join-Path (Resolve-Path -LiteralPath $OutputDirectory).Path ('sandbox-' + [guid]::NewGuid().ToString('N'))
+$run = Join-Path $outputRoot ('sandbox-' + [guid]::NewGuid().ToString('N'))
 $inputPath = Join-Path $run 'input'
 $outputPath = Join-Path $run 'output'
 [void](New-Item -ItemType Directory -Path $inputPath, $outputPath)
@@ -186,13 +194,56 @@ $sandbox = Join-Path $env:SystemRoot 'System32\WindowsSandbox.exe'
 if (-not (Test-Path -LiteralPath $sandbox -PathType Leaf)) {
     throw 'Windows Sandbox is unavailable.'
 }
+$lockInfo = @{
+    RunDirectory = $run
+    ExpectedVersion = $ExpectedVersion
+    OwnerProcessId = $PID
+    OwnerProcessStartedUtc = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
+    Mode = if ($RdpClipboard) { 'RdpClipboard' } elseif ($NativeClipboard) { 'NativeClipboard' } else { 'Suite' }
+    CreatedUtc = [DateTime]::UtcNow.ToString('o')
+}
+$lockContent = $lockInfo | ConvertTo-Json -Depth 3
+$temporaryLockPath = Join-Path $outputRoot ('.windows-sandbox-lock-' + [guid]::NewGuid().ToString('N') + '.tmp')
+$lockCreated = $false
+try {
+    [IO.File]::WriteAllText($temporaryLockPath, $lockContent, [Text.UTF8Encoding]::new($false))
+    try {
+        [IO.File]::Move($temporaryLockPath, $lockPath)
+        $lockCreated = $true
+    }
+    catch [IO.IOException] {
+        if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+            throw 'Another Windows Sandbox test run acquired the lock while this run was staging.'
+        }
+        throw
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $temporaryLockPath -PathType Leaf) {
+        Remove-Item -LiteralPath $temporaryLockPath -Force -ErrorAction Stop
+    }
+    if (-not $lockCreated -and (Test-Path -LiteralPath $run -PathType Container)) {
+        Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction Stop
+    }
+}
 if ($RdpClipboard) {
     Write-Host 'RDP tests overwrite the host clipboard and do not restore it.'
 }
-Write-Host 'Starting Windows Sandbox. Close it manually after the run.'
-Start-Process -FilePath $sandbox -ArgumentList "`"$configuration`"" | Out-Null
+Write-Host 'Starting Windows Sandbox. Run the cleanup script after results are written.'
+try {
+    Start-Process -FilePath $sandbox -ArgumentList "`"$configuration`"" | Out-Null
+}
+catch {
+    throw "Sandbox launch failed: $($_.Exception.Message) The lock and staged run were retained because launch state may be indeterminate. Inspect '$run' and the Sandbox processes before cleanup."
+}
+Write-Host "Sandbox run lock: $lockPath"
 if ($RdpClipboard) {
-    & (Join-Path $PSScriptRoot 'WindowsSandboxRdpHost.ps1') -InputPath $inputPath -OutputPath $outputPath -TimeoutSeconds $TimeoutSeconds
+    try {
+        & (Join-Path $PSScriptRoot 'WindowsSandboxRdpHost.ps1') -InputPath $inputPath -OutputPath $outputPath -TimeoutSeconds $TimeoutSeconds
+    }
+    finally {
+        Write-Host "Sandbox run directory: $run"
+    }
     return
 }
 $resultPath = Join-Path $outputPath 'result.json'

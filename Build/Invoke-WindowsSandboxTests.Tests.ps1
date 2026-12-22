@@ -54,6 +54,16 @@ Describe 'Windows Sandbox suite configuration' {
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory (Join-Path $TestDrive 'missing') -OutputDirectory $TestDrive -PrepareOnly } | Should -Throw '*pwsh.exe*'
     }
 
+    It 'refuses to start while another run owns the Sandbox lock' {
+        $outputRoot = Join-Path $TestDrive 'locked-output'
+        [void](New-Item -ItemType Directory -Path $outputRoot)
+        $lockPath = Join-Path $outputRoot '.windows-sandbox.lock'
+        Set-Content -LiteralPath $lockPath -Value (@{ RunDirectory = 'C:\TestResults\sandbox-00000000000000000000000000000000' } | ConvertTo-Json)
+        { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $outputRoot } | Should -Throw '*run is locked*'
+        Test-Path -LiteralPath $lockPath | Should -BeTrue
+        @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'sandbox-*').Count | Should -Be 0
+    }
+
     It 'requires explicit approval for native clipboard tests' {
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -NativeClipboard -PrepareOnly } | Should -Throw '*explicit operator approval*'
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -ApproveClipboardUse -PrepareOnly } | Should -Throw '*requires -NativeClipboard*'
@@ -99,5 +109,74 @@ Describe 'Windows Sandbox suite configuration' {
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\codec.dll') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\unrelated.txt') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $project 'Tests\unrelated.txt') | Should -BeFalse
+    }
+}
+
+Describe 'Windows Sandbox cleanup runner' {
+    BeforeAll {
+        $cleanupRunner = Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1'
+    }
+
+    BeforeEach {
+        Mock Get-CimInstance {}
+        Mock Get-Process {}
+        $resultsRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        [void](New-Item -ItemType Directory -Path $resultsRoot)
+        $runPath = Join-Path $resultsRoot ('sandbox-' + [guid]::NewGuid().ToString('N'))
+        $outputPath = Join-Path $runPath 'output'
+        [void](New-Item -ItemType Directory -Path (Join-Path $runPath 'input'), $outputPath -Force)
+        Set-Content -LiteralPath (Join-Path $runPath 'input\staged.txt') -Value 'staged'
+        Set-Content -LiteralPath (Join-Path $runPath 'sandbox.wsb') -Value 'configuration'
+        Set-Content -LiteralPath (Join-Path $outputPath 'result.json') -Value '{"Status":"Passed"}'
+    }
+
+    It 'rejects cleanup without a completed test result' {
+        Remove-Item -LiteralPath (Join-Path $outputPath 'result.json')
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*No completed suite or RDP result*'
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
+    }
+
+    It 'preserves reports and releases the matching lock after cleanup' {
+        $lockPath = Join-Path $resultsRoot '.windows-sandbox.lock'
+        @{ RunDirectory = $runPath } | ConvertTo-Json | Set-Content -LiteralPath $lockPath
+
+        $result = & $cleanupRunner -RunDirectory $outputPath -ResultsDirectory $resultsRoot
+
+        $result.Status | Should -BeExactly 'Cleaned'
+        $result.LockReleased | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $runPath 'input') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $runPath 'sandbox.wsb') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outputPath 'result.json') | Should -BeTrue
+        Test-Path -LiteralPath $lockPath | Should -BeFalse
+    }
+
+    It 'does not remove a lock owned by a different run' {
+        $lockPath = Join-Path $resultsRoot '.windows-sandbox.lock'
+        @{ RunDirectory = (Join-Path $resultsRoot 'sandbox-11111111111111111111111111111111') } |
+            ConvertTo-Json | Set-Content -LiteralPath $lockPath
+
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*different or invalid run*'
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
+        Test-Path -LiteralPath $lockPath | Should -BeTrue
+    }
+
+    It 'leaves files and lock intact when cleanup is previewed' {
+        $lockPath = Join-Path $resultsRoot '.windows-sandbox.lock'
+        @{ RunDirectory = $runPath } | ConvertTo-Json | Set-Content -LiteralPath $lockPath
+
+        $result = & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot -WhatIf
+
+        $result.Status | Should -BeExactly 'NotPerformed'
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
+        Test-Path -LiteralPath $lockPath | Should -BeTrue
+    }
+
+    It 'refuses cleanup when an unrelated Sandbox session is active' {
+        Mock Get-CimInstance {
+            [pscustomobject]@{ Name = 'WindowsSandboxRemoteSession.exe'; CommandLine = 'another-run.wsb'; ProcessId = 123 }
+        }
+
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*different Windows Sandbox*'
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
     }
 }
