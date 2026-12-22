@@ -97,3 +97,15 @@ sequential expansion: PowerShell 7.1 through 7.7 are supported on Linux,
 while 7.1 through 7.6 remain best effort on Windows. The workflow does not
 pin individual runtime-family jobs; the support decision does not close
 distribution/loading or overall production gates.
+
+### Subsequent Windows PowerShell 7.5 support update (2026-12-21)
+
+The operator authorized Windows Sandbox testing one runtime at a time.
+PowerShell 7.5.13 passed the full suite (261 passed, 0 failed, 20 skipped),
+guest-local raw and compressed transfers, and all four host-to-Sandbox RDP
+transfers in both directions. The skipped cases remain unverified. PowerShell
+7.5 is now supported on Windows; 7.1 through 7.4 remain best effort there.
+The RDP checks do not establish general RDP compatibility, and the update does
+not close distribution/loading or production gates. CI does not pin a Windows
+7.5 job. See the [compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21)
+for the exact evidence and limits.

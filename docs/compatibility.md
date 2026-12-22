@@ -3,9 +3,10 @@
 This record distinguishes intended support, automated coverage, and actual
 transport verification. It is not a certification of every terminal or remote
 desktop product. The 1.0.1 release evidence below is historical; the current
-runtime policy is Windows PowerShell 5.1 and PowerShell 7.6 and 7.7 on Windows,
-and PowerShell 7.1 through 7.7 on Linux, plus raw-only transfers on PowerShell
-7.0/.NET Core 3.1. PowerShell 7.1 through 7.5 on Windows are best effort.
+runtime policy is Windows PowerShell 5.1 and PowerShell 7.5 through 7.7 on
+Windows, and PowerShell 7.1 through 7.7 on Linux, plus raw-only transfers on
+PowerShell 7.0/.NET Core 3.1. PowerShell 7.1 through 7.4 on Windows are best
+effort.
 Zstandard compression is unavailable on 7.0; the module warns and automatically
 negotiates raw blocks. Other PowerShell 7 versions are best effort.
 
@@ -16,7 +17,7 @@ negotiates raw blocks. Other PowerShell 7 versions are best effort.
 | Windows PowerShell 5.1 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | Full suite and a same-session native clipboard probe passed on Windows PowerShell 5.1.26100.10248. |
 | PowerShell 7.7 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | PowerShell 7.7.1 passed the suite, guest-local native transfers, and host-to-Sandbox RDP transfers in the configurations below. |
 | PowerShell 7.6 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | PowerShell 7.6.11 passed the suite, guest-local native transfers, and host-to-Sandbox RDP transfers in the configurations below. |
-| PowerShell 7.5 on Windows | Best effort; not part of the compatibility guarantee. | Linux 7.5 results do not establish Windows behavior. |
+| PowerShell 7.5 on Windows | Supported. Requires access to the desktop text clipboard. Listener with polling fallback. | PowerShell 7.5.13 passed the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local native transfers, and host-to-Sandbox RDP transfers described below. |
 | PowerShell 7.1 on Windows | Best effort; not part of the compatibility guarantee. | Linux 7.1 results do not establish Windows behavior. |
 | PowerShell 7.1 on Linux | Supported. Requires `xclip` on PATH and an accessible X11 or XWayland display. | PowerShell 7.1.0 passed full simulated/private-Xvfb suites and all four Linux-to-Linux RDP transfers with Pester 5.7.1. This is not equivalent CI evidence. |
 | PowerShell 7.2 on Windows | Best effort; not part of the compatibility guarantee. | Linux 7.2 results do not establish Windows behavior. |
@@ -216,10 +217,28 @@ pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound
 | Windows change listener | Automated coverage | A Windows-only test starts and disposes an operational listener. This does not establish a native end-to-end file transfer. |
 | Native Linux clipboard probe and transfer | Verified in isolated configurations | Disposable Linux containers on PowerShell 7.0–7.7 each passed the native probe/round-trip selector (2 passed, 0 failed, 0 skipped); the PowerShell 7.0 clipboard-only result does not establish raw-transfer compatibility. Separate private-Xvfb runs included native transfer on PowerShell 7.1.0, 7.2.7, 7.3.9, 7.4.6, 7.5.0, 7.6.0, and 7.7.0. This is evidence for those configurations, not every Linux desktop. The opt-in flag is not proof of consent or isolation. |
 | Native Windows clipboard probe | Verified in two same-session configurations | Windows PowerShell 5.1.26100.10248 and PowerShell 7.7.1 each wrote and read back 4,096 bytes. This does not establish a two-process file transfer or clipboard sharing between sessions. |
-| Windows native two-process file transfer | Verified in two Sandbox configurations | PowerShell 7.6.11 and 7.7.1 each passed raw and compressed guest-local transfers. Other Windows desktops are not established by these tests. |
-| Clipboard-enabled RDP between endpoints | Verified in ten configurations | The eight xrdp configurations above and Windows host-to-Sandbox runs on PowerShell 7.6.11 and 7.7.1 each completed four raw/compressed cases in both directions. Hashes matched. None used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
+| Windows native two-process file transfer | Verified in three Sandbox configurations | PowerShell 7.5.13, 7.6.11, and 7.7.1 each passed raw and compressed guest-local transfers. Other Windows desktops are not established by these tests. |
+| Clipboard-enabled RDP between endpoints | Verified in eleven configurations | The eight xrdp configurations above and Windows host-to-Sandbox runs on PowerShell 7.5.13, 7.6.11, and 7.7.1 each completed four raw/compressed cases in both directions. Hashes matched. None used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
 | Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. This does not establish the online installation path or Windows package-manager behavior; both remain open under T017. |
+
+## Sequential Windows validation (2026-12-21)
+
+The operator authorized Windows Sandbox testing one PowerShell runtime at a
+time. Support promotion requires a passing full suite, guest-local native
+transfers, and host-to-Sandbox RDP transfers. Skipped tests remain unverified.
+
+| Runtime | Sandbox suite | Guest-local native transfers | Host-to-Sandbox RDP | Runtime and tooling |
+| --- | --- | --- | --- | --- |
+| 7.5.13 | 261 passed, 0 failed, 20 skipped; unfiltered run. | Raw and compressed transfers passed with matching SHA-256 hashes and expected block encodings. | Both clipboard probes and all four raw/compressed transfers passed in both directions; hashes and encodings matched. | Official portable archive SHA-256 `120B8F0B04F3B3F6E8C351DDBE568BF596CDCA15EEB2ECB7E724060051A36D65`; Pester 6.2.0. |
+
+Networking was disabled throughout. Host clipboard redirection was disabled
+for the suite and guest-local transfers, then enabled for the separate RDP
+run. The RDP test overwrote the host clipboard and did not restore it. The
+20 skipped tests are not passes; strict legacy-package, distribution/loading,
+and online-installation checks remain open. CI does not pin a Windows 7.5 job.
+These results do not establish general RDP compatibility or complete the
+compression feature's production gates.
 
 Obtain explicit operator approval before any native clipboard test. The Linux
 test gate does not enforce approval or isolate the display. See the
