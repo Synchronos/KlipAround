@@ -195,6 +195,31 @@ Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
     }
 }
 
+Describe 'Windows Sandbox native endpoint status' {
+    It 'reports the exit code when the receiver exits before the sender' {
+        $inputPath = Join-Path $TestDrive 'native-input'
+        [void](New-Item -ItemType Directory -Path $inputPath)
+        @'
+param($Role, $Manifest, $SessionId, $Marker, $Mode, $Path)
+if ($Role -eq 'receiver') {
+    Start-Sleep -Seconds 6
+    exit 7
+}
+Start-Sleep -Seconds 5
+exit 0
+'@ | Set-Content -LiteralPath (Join-Path $inputPath 'RdpClipboardEndpoint.ps1')
+        $originalTemp = $env:TEMP
+        try {
+            $env:TEMP = $TestDrive
+            { & (Join-Path $PSScriptRoot 'WindowsSandboxNative.ps1') -InputPath $inputPath } |
+                Should -Throw '*Native raw receiver endpoint failed with exit code 7.*'
+        }
+        finally {
+            $env:TEMP = $originalTemp
+        }
+    }
+}
+
 Describe 'Windows Sandbox cleanup runner' {
     BeforeAll {
         $cleanupRunner = Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1'

@@ -72,7 +72,7 @@ catch {
     $summary.ErrorType = $_.Exception.GetType().FullName
     $summary.ErrorLine = $_.InvocationInfo.ScriptLineNumber
     $message = $_.Exception.Message
-    if ($phase -eq 'native' -and $message -match '^Native (raw|compressed) (receiver exited before sender startup|transfer timed out|(?:sender|receiver) endpoint failed with exit code -?\d+|transfer hash mismatch|transfer encoding mismatch)\.$') {
+    if ($phase -eq 'native' -and $message -match '^Native (raw|compressed) (receiver exited before sender startup|transfer timed out|(?:sender|receiver) endpoint (?:failed with exit code -?\d+|exit code is unavailable)|transfer hash mismatch|transfer encoding mismatch)\.$') {
         $summary.NativeError = $message
     }
 }
