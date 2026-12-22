@@ -272,6 +272,25 @@ confirmed the same individual skip breakdown. Pester 5.7.1 is a deviation
 from CI's version. The support decision does not close T015, T017, or T019
 or prove general RDP compatibility.
 
+**Windows 7.1 validation in progress (2026-12-22):** PowerShell 7.1.7 with
+Pester 5.7.1 passed the Sandbox suite (261 passed, 0 failed, 20 skipped) and
+both guest-local transfers. The NUnit report identifies 18 Linux-only skips
+and two dependency-conflict cases inapplicable because the selected asset has
+no packaged `System.Memory.dll`. The verified 1.0.4 package was staged.
+Pester 6.2.0 failed to import on this Windows runtime; Pester 5.7.1 is not
+equivalent CI evidence.
+
+The first RDP run passed both clipboard probes and both host-to-guest
+transfers. The guest-to-host raw transfer completed with matching hashes but
+the runner rejected its encoding evidence: PowerShell 7.1 serialized the
+marker string with file metadata as an object, not a string. A focused
+regression reproduced this on 7.1.7; the runner now converts marker values to
+plain strings. A retry with PowerShell 7.7.1 on the host and 7.1.7 in the
+Sandbox passed both clipboard probes and all four raw/compressed transfers,
+with matching hashes and encodings. A subsequent same-version attempt was
+interrupted at the operator's direction and is not passing evidence. The host
+clipboard was overwritten and not restored.
+
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
   `System.Numerics.Vectors` 4.6.0; `System.Runtime.CompilerServices.Unsafe`

@@ -34,7 +34,7 @@ function Start-KlipSandboxEndpoint {
 
 function Get-KlipSandboxBlockKinds {
     param([string]$Work, [string]$Mode)
-    $blocks = @(Get-Content -LiteralPath (Join-Path $Work 'marker.txt'))
+    $blocks = @(Get-Content -LiteralPath (Join-Path $Work 'marker.txt') | ForEach-Object { $_.ToString() })
     if ($blocks.Count -eq 0 -or
         ($Mode -eq 'raw' -and @($blocks | Where-Object { $_ -ne 'raw' }).Count -gt 0) -or
         ($Mode -eq 'compressed' -and @($blocks | Where-Object { $_ -notin @('raw', 'zstd') }).Count -gt 0) -or

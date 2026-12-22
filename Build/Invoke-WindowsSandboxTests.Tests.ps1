@@ -23,6 +23,15 @@ Describe 'Windows Sandbox suite configuration' {
             @(Get-KlipSandboxBlockKinds -Work $TestDrive -Mode 'compressed') | Should -HaveCount 2
         }
 
+        It 'serializes block kinds as plain strings for the host' {
+            Set-Content -LiteralPath (Join-Path $TestDrive 'marker.txt') -Value 'raw'
+            $report = @{ BlockKinds = @(Get-KlipSandboxBlockKinds -Work $TestDrive -Mode 'raw') } |
+                ConvertTo-Json -Depth 6 | ConvertFrom-Json
+            @($report.BlockKinds).Count | Should -Be 1
+            $report.BlockKinds[0] | Should -BeOfType [string]
+            $report.BlockKinds[0] | Should -BeExactly 'raw'
+        }
+
         It 'retains a redirected endpoint exit code after the process exits' {
             $inputPath = Join-Path $TestDrive 'rdp-endpoint-input'
             $work = Join-Path $TestDrive 'rdp-endpoint-work'
