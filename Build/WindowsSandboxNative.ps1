@@ -22,13 +22,14 @@ foreach ($mode in @('raw', 'compressed')) {
         $receiver = Start-Process -FilePath $runtime -ArgumentList "$common -Role receiver -Path `"$target`"" -PassThru -RedirectStandardOutput (Join-Path $work "$mode-receiver.out") -RedirectStandardError (Join-Path $work "$mode-receiver.err")
         Start-Sleep -Seconds 4
         $receiver.Refresh()
-        if ($receiver.HasExited) { throw 'Native receiver exited before sender startup.' }
+        if ($receiver.HasExited) { throw "Native $mode receiver exited before sender startup." }
         $sender = Start-Process -FilePath $runtime -ArgumentList "$common -Role sender -Path `"$source`"" -PassThru -RedirectStandardOutput (Join-Path $work "$mode-sender.out") -RedirectStandardError (Join-Path $work "$mode-sender.err")
         $deadline = [DateTime]::UtcNow.AddSeconds(180)
-        foreach ($process in @($sender, $receiver)) {
+        foreach ($endpoint in @(@{ Role = 'sender'; Process = $sender }, @{ Role = 'receiver'; Process = $receiver })) {
+            $process = $endpoint.Process
             $remaining = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
             if (-not $process.WaitForExit($remaining)) { throw "Native $mode transfer timed out." }
-            if ($process.ExitCode -ne 0) { throw "Native $mode endpoint failed." }
+            if ($process.ExitCode -ne 0) { throw "Native $mode $($endpoint.Role) endpoint failed with exit code $($process.ExitCode)." }
         }
         $destinationHash = (Get-FileHash -LiteralPath (Join-Path $target 'source.bin') -Algorithm SHA256).Hash
         if ($sourceHash -ne $destinationHash) { throw "Native $mode transfer hash mismatch." }

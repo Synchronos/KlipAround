@@ -26,6 +26,7 @@ if (-not $RunSuite) {
 }
 
 $phase = 'runtime'
+$summary = $null
 try {
     if ($PSVersionTable.PSVersion.ToString() -ne $settings.ExpectedVersion) {
         throw "Unexpected PowerShell version: $($PSVersionTable.PSVersion)."
@@ -63,7 +64,17 @@ try {
 }
 catch {
     Write-Error -ErrorRecord $_ -ErrorAction Continue
-    $summary = @{ Status = 'Failed'; Phase = $phase }
+    if ($null -eq $summary) {
+        $summary = @{}
+    }
+    $summary.Status = 'Failed'
+    $summary.Phase = $phase
+    $summary.ErrorType = $_.Exception.GetType().FullName
+    $summary.ErrorLine = $_.InvocationInfo.ScriptLineNumber
+    $message = $_.Exception.Message
+    if ($phase -eq 'native' -and $message -match '^Native (raw|compressed) (receiver exited before sender startup|transfer timed out|(?:sender|receiver) endpoint failed with exit code -?\d+|transfer hash mismatch|transfer encoding mismatch)\.$') {
+        $summary.NativeError = $message
+    }
 }
 $summary | ConvertTo-Json | Set-Content -LiteralPath "$resultPath.tmp" -Encoding UTF8
 Move-Item -LiteralPath "$resultPath.tmp" -Destination $resultPath

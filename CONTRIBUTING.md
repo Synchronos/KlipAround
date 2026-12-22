@@ -222,8 +222,10 @@ clipboard and do not restore it.
 
 Add `-DisableVGpu` only when software rendering is needed. The runner reports
 test counts and hashes in the run's output directory; a skipped case is not a
-pass. The Sandbox remains open after the run. Staged inputs and results persist
-on the host until removed; handle them as potentially sensitive test data.
+pass. If native transfers fail after the suite, the result retains the suite
+counts and records limited failure details without copying arbitrary exception
+messages. The Sandbox remains open after the run. Staged inputs and results
+persist on the host until removed; handle them as potentially sensitive test data.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
 
 After a run completes, use the cleanup runner to close its Sandbox, remove the

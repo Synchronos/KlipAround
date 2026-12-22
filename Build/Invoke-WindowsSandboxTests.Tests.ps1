@@ -120,6 +120,81 @@ Describe 'Windows Sandbox suite configuration' {
     }
 }
 
+Describe 'Windows Sandbox suite result reporting' {
+    BeforeAll {
+        $suite = Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1'
+        $shell = (Get-Process -Id $PID).Path
+    }
+
+    BeforeEach {
+        $profilePath = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $inputPath = Join-Path $profilePath 'Desktop\KlipAroundInput'
+        $outputPath = Join-Path $profilePath 'Desktop\KlipAroundOutput'
+        $pesterPath = Join-Path $inputPath 'Pester'
+        $projectPath = Join-Path $inputPath 'project'
+        [void](New-Item -ItemType Directory -Path $pesterPath, $projectPath, $outputPath -Force)
+        New-ModuleManifest -Path (Join-Path $pesterPath 'Pester.psd1') -RootModule 'Pester.psm1' -ModuleVersion '5.7.1'
+        @'
+function New-PesterConfiguration {
+    @{ Run = @{ Path = ''; PassThru = $false; Exit = $false; Throw = $false } }
+}
+function Invoke-Pester {
+    @{ Result = 'Passed'; PassedCount = 2; FailedCount = 0; SkippedCount = 1 }
+}
+Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
+'@ | Set-Content -LiteralPath (Join-Path $pesterPath 'Pester.psm1')
+        New-ModuleManifest -Path (Join-Path $projectPath 'KlipAround.psd1') -ModuleVersion '1.0.0'
+        @{
+            ExpectedVersion = $PSVersionTable.PSVersion.ToString()
+            PesterVersion = '5.7.1'
+            NativeClipboard = $true
+        } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json')
+    }
+
+    It 'preserves counts and reports a safe native failure' {
+        "throw 'Native raw sender endpoint failed with exit code 1.'" |
+            Set-Content -LiteralPath (Join-Path $inputPath 'WindowsSandboxNative.ps1')
+        $originalProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = $profilePath
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+        }
+        $process.ExitCode | Should -Be 1
+        $result = Get-Content -LiteralPath (Join-Path $outputPath 'result.json') -Raw | ConvertFrom-Json
+        $result.Status | Should -BeExactly 'Failed'
+        $result.Phase | Should -BeExactly 'native'
+        $result.Passed | Should -Be 2
+        $result.Failed | Should -Be 0
+        $result.Skipped | Should -Be 1
+        $result.NativeError | Should -BeExactly 'Native raw sender endpoint failed with exit code 1.'
+    }
+
+    It 'does not copy arbitrary exception messages into the result' {
+        "throw 'sensitive diagnostic text'" |
+            Set-Content -LiteralPath (Join-Path $inputPath 'WindowsSandboxNative.ps1')
+        $originalProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = $profilePath
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+        }
+        $process.ExitCode | Should -Be 1
+        $content = Get-Content -LiteralPath (Join-Path $outputPath 'result.json') -Raw
+        $result = $content | ConvertFrom-Json
+        $result.Phase | Should -BeExactly 'native'
+        $result.Passed | Should -Be 2
+        $result.ErrorType | Should -Not -BeNullOrEmpty
+        $content | Should -Not -Match 'sensitive diagnostic text'
+    }
+}
+
 Describe 'Windows Sandbox cleanup runner' {
     BeforeAll {
         $cleanupRunner = Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1'
