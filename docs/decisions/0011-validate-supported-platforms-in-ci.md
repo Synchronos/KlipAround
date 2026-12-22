@@ -124,9 +124,20 @@ transfers. PowerShell 7.4 is now supported on Windows; at that time 7.1 through
 
 PowerShell 7.3.12 passed the Sandbox suite (261 passed, 0 failed, 20 skipped),
 both guest-local transfers, and four host-to-Sandbox RDP transfers. PowerShell
-7.3 is supported on Windows; 7.1 and 7.2 remain best effort. The suite used
-Pester 5.7.1 rather than CI's version. The operator accepted the inferred
+7.3 is supported on Windows; at that time 7.1 and 7.2 remained best effort.
+The suite used Pester 5.7.1 rather than CI's version. The operator accepted the inferred
 skip breakdown as inapplicable to this environment; those skips do not count
 against the validation requirement and are not passing tests. CI does not pin
 Windows 7.3, and distribution/loading and production gates remain open.
 See the [compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21).
+
+### Subsequent Windows PowerShell 7.2 support update (2026-12-22)
+
+PowerShell 7.2.24 passed the Sandbox suite (261 passed, 0 failed, 20 skipped),
+both guest-local transfers, and four host-to-Sandbox RDP transfers. PowerShell
+7.2 is supported on Windows; 7.1 remains best effort. The suite used Pester
+5.7.1 rather than CI's version. The inferred skips are inapplicable to the
+tested configuration and do not count against validation; they are not
+passing tests. CI does not pin Windows 7.2, and distribution/loading and
+production gates remain open. See the
+[compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21).

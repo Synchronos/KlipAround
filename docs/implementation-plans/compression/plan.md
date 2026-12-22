@@ -2,15 +2,15 @@
 
 ## Purpose
 
-**Status:** PowerShell 7.3 through 7.7 are supported on Windows and Linux, and
-PowerShell 7.1 through 7.2 are supported on Linux but best effort on Windows.
+**Status:** PowerShell 7.2 through 7.7 are supported on Windows and Linux, and
+PowerShell 7.1 is supported on Linux but best effort on Windows.
 PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
 The operator has recorded evidence-backed partial T019 approvals, but the
 overall production decision remains open. T017 remains open for Windows
 package-manager, online installation, and supported-runtime distribution and
-loading validation, including Windows 7.3 through 7.6 and Linux 7.1 through 7.6.
+loading validation, including Windows 7.2 through 7.6 and Linux 7.1 through 7.6.
 Development on the compression branch is authorized;
 production release is not. ADR 0018's GZip
 proposal is rejected.
@@ -40,7 +40,7 @@ replacement of protocol v2, and unrelated compression codecs.
 
 **Constraints and references:** Preserve the 1.0.4 raw wire path, half-duplex
 sequencing, existing authentication policy, supported Windows PowerShell 5.1,
-PowerShell 7.3 through 7.7 on Windows and Linux, PowerShell 7.1 through 7.2
+PowerShell 7.2 through 7.7 on Windows and Linux, PowerShell 7.1
 on Linux, raw-only transfers on PowerShell 7.0 with .NET Core 3.1, and bounded
 resources. Other PowerShell 7 families are best effort. Compare serialized
 sizes and timings without assuming a speed improvement.
@@ -67,7 +67,7 @@ authorizes branch development, not production release.
 - **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to the rejected GZip approach; supported-runtime and dependency requirements are now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime dependency.
 - **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
 - **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
-- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.3
+- **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.2
   through 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux, including reliable
   dependency loading and the supported online and offline installation paths.
   PowerShell 7.0 on .NET Core
@@ -166,7 +166,7 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.3 through 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.2 through 7.7 on Windows, and PowerShell 7.1 through 7.7 on Linux; record unresolved conflicts and a proposed distribution approach for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -258,6 +258,19 @@ Pester 5.7.1 is a deviation from CI's version. The operator-designated Windows
 7.3 support accepts the inferred skips as inapplicable to this configuration;
 they do not count against the validation requirement and are not passing tests.
 The decision does not close T015, T017, or T019 or prove general RDP compatibility.
+
+**Windows Sandbox check (2026-12-22):** PowerShell 7.2.24 with Pester 5.7.1
+ran the unfiltered checkout suite: 261 passed, 0 failed, and 20 skipped.
+Both guest-local raw/compressed transfers and four host-to-Sandbox RDP
+transfers passed with matching hashes and block encodings. Both RDP endpoints
+used PowerShell 7.2.24; clipboard probes passed in both directions. Networking
+was disabled throughout. The separate RDP run overwrote the host clipboard
+without restoring it. The portable archive matched the published SHA-256:
+`A1CCB6D8AD52F917470A136C3752AF4465F261BCBE570CF44F52AA69AE6E867E`.
+The 20 Sandbox skips are inferred to be inapplicable; a separate host run
+confirmed the same individual skip breakdown. Pester 5.7.1 is a deviation
+from CI's version. The support decision does not close T015, T017, or T019
+or prove general RDP compatibility.
 
 * Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
@@ -387,9 +400,8 @@ The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
 version or path. Remaining T017 work includes actual Windows package-manager
 and online distribution validation for the supported runtime matrix.
-The Linux 7.1 through 7.6 and Windows 7.3 through 7.6 support decisions also
-require their distribution and loading coverage; Windows 7.1 through 7.2
-remain best effort.
+The Linux 7.1 through 7.6 and Windows 7.2 through 7.6 support decisions also
+require their distribution and loading coverage; Windows 7.1 remains best effort.
 PowerShell 7.0 on .NET Core 3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
@@ -1231,11 +1243,11 @@ close T014, T015, T017, or T019; the overall production decision remains open.
 
 **5.2 — Release-quality verification** (active requirements). Run focused
 tests first, then the existing unfiltered suite on Windows PowerShell 5.1,
-PowerShell 7.3 through 7.7 on Windows, PowerShell 7.1 through 7.7 on Linux,
+PowerShell 7.2 through 7.7 on Windows, PowerShell 7.1 through 7.7 on Linux,
 and raw-only PowerShell 7.0 on Windows and Linux; capture exact runtime
 versions, commands, pass/fail/skip counts, exit codes, and evidence scope.
-Windows PowerShell 7.1 through 7.2 and other unlisted PowerShell 7 families
-are best effort. Run the contributor-documented
+PowerShell 7.1 on Windows and other unlisted PowerShell 7 families are best
+effort. Run the contributor-documented
 analyzer and package checks. Preserve the remaining Windows-native clipboard
 gap and the limited scope of the Linux and RDP evidence unless separately
 authorized and actually validated. Check local links, examples, and
