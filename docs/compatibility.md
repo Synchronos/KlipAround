@@ -253,6 +253,9 @@ cases and two dependency-conflict cases whose selected runtime asset has no
 packaged `System.Memory.dll`. The operator accepted these as inapplicable to
 the tested Windows/runtime configuration, so they do not count against the
 validation requirement. They are not passing tests or individual result evidence.
+A separate Windows host run on PowerShell 7.3.12 with Pester 5.7.1 reported
+261 passed, 0 failed, and the same 20 skips; its individual test names match
+that breakdown. This does not replace per-test results from the Sandbox.
 
 On PowerShell 7.3.12 for Windows, an initial Sandbox attempt failed during Pester
 6.2.0 initialization, before the module suite or native transfers ran. A
