@@ -84,7 +84,9 @@ design, including protocol compatibility and the lack of resume.
 roles. Its external clipboard environment supplies the communication channel.
 Files are inputs and outputs, not additional applications in this view.
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels,
+subgraphs are id["label"],
+arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
 ```mermaid
 flowchart TD
     BizSender["Person: sender operator"] -->|"selects source files"| BizSystem["Software system: KlipAround"]
@@ -145,7 +147,9 @@ application. The view shows two instances of that same application in sender
 and receiver roles, not two separately shipped products. Both are inside the
 system boundary; the desktop clipboard environment is outside it.
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels,
+subgraphs are id["label"],
+arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
 ```mermaid
 flowchart LR
     ContainerSenderUser["Person: sender operator"]
@@ -175,7 +179,9 @@ Both instances load the same module. Only the command matching the instance's
 role orchestrates a given transfer; showing both commands here describes the
 available code, not a single process running both ends.
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels,
+subgraphs are id["label"],
+arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
 ```mermaid
 flowchart LR
     subgraph BlockModule["Container: PowerShell CLI with KlipAround module"]
@@ -317,7 +323,9 @@ section 5 run in PowerShell processes on desktop endpoints. The processes are
 deployment nodes, not additional application components. The clipboard
 services and redirection channel remain external infrastructure.
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels,
+subgraphs are id["label"],
+arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
 ```mermaid
 flowchart TD
     subgraph DeploySender["Sender host or desktop session"]
@@ -358,7 +366,9 @@ run in that process.
 
 ### 7.2 Distribution and installation
 
-<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels,
+subgraphs are id["label"],
+arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
 ```mermaid
 flowchart LR
     DistRepo["Source checkout"] -->|"stages package files"| DistBuild["Staged package build"]
@@ -404,7 +414,8 @@ checksums provide neither confidentiality nor peer authentication. The
 optional `-AuthKey` mode ([ADR 0016](decisions/0016-add-optional-authkey-authentication-mode.md),
 [protocol](protocol-v2.md#authenticated-mode--authkey)) adds HMAC-SHA256
 message signatures and nonce binding, but it is off by default and does not
-encrypt content. Without it, an actor with clipboard access can observe or replace messages; use only a trusted
+encrypt content. Without it, an actor with clipboard access can observe or
+replace messages; use only a trusted
 clipboard connection and trusted endpoints. Debug output can include raw
 envelopes and thus file content. Treat a generated bootstrap script as
 executable code from its source: its embedded SHA-256 check is not a signature.

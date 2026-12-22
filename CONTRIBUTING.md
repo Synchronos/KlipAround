@@ -163,8 +163,21 @@ Invoke-Pester -Configuration $config
 
 Package tests build under Pester's test directory; they do not publish.
 CI gates analyzer errors, not every warning; the gate is defined by the
-[settings file](PSScriptAnalyzerSettings.psd1) and `-Severity Error`. Do not suppress new warnings
-without understanding them or fix unrelated baseline warnings as incidental work.
+[settings file](PSScriptAnalyzerSettings.psd1) and `-Severity Error`. Do not
+suppress new warnings without understanding them or fix unrelated baseline
+warnings as incidental work.
+
+### Markdown lint
+
+When `markdownlint-cli2` is available, lint the documents you change, for
+example:
+
+```powershell
+npx --no-install markdownlint-cli2 README.md
+```
+
+The repository configuration keeps the 80-column prose limit but exempts
+tables and fenced code blocks.
 
 ### Simulated versus native testing
 
@@ -526,8 +539,9 @@ Wait for both endpoints and check that both exit codes are zero. Compare
 Read `/work/rdpflow/linux-zstd.txt` for the sender's block encodings; it must
 contain `zstd`. Repeat both directions with distinct session IDs, fresh
 destination directories and markers, and `-Mode raw` on both endpoints.
-Each raw marker must be nonempty and contain only `raw`. Record endpoint exit codes, hashes
-matching or not, and marker counts; do not record clipboard contents.
+Each raw marker must be nonempty and contain only `raw`. Record endpoint exit
+codes, hashes matching or not, and marker counts; do not record clipboard
+contents.
 
 The fixture's mock-based checks do not access a clipboard and can be run
 independently in a fresh PowerShell process:
@@ -585,8 +599,9 @@ local work survived; investigate any unexpected differences or conflicts.
 ## Before submitting
 
 Use the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). Report
-vulnerabilities per the [security policy](SECURITY.md). Describe the problem, focused changes, validation command/results, and any
-remaining gap. Exclude credentials, private paths, raw clipboard envelopes,
+vulnerabilities per the [security policy](SECURITY.md). Describe the problem,
+focused changes, validation command/results, and any remaining gap. Exclude
+credentials, private paths, raw clipboard envelopes,
 generated installers, and temporary outputs. Review `git diff --check` and the
 staged diff. Publishing is a separate maintainer action governed by the
 [release checklist](docs/releasing.md).

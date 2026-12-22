@@ -91,16 +91,16 @@ KlipAround is designed to:
 
 The module exports these commands:
 
-- `Send-KlipAround`
-- `Receive-KlipAround`
-- `New-KlipAroundBootstrap`
-- `Test-KlipAroundTransport`
-- `Test-KlipAroundPerformance`
+* `Send-KlipAround`
+* `Receive-KlipAround`
+* `New-KlipAroundBootstrap`
+* `Test-KlipAroundTransport`
+* `Test-KlipAroundPerformance`
 
 It also provides these compatibility aliases:
 
-- `Send-KlipAroundClip` -> `Send-KlipAround`
-- `Receive-KlipAroundClip` -> `Receive-KlipAround`
+* `Send-KlipAroundClip` -> `Send-KlipAround`
+* `Receive-KlipAroundClip` -> `Receive-KlipAround`
 
 ## Protocol summary
 
@@ -114,22 +114,23 @@ KlipAround uses these message types, in order:
 
 Each clipboard message is a text envelope containing:
 
-- `-----BEGIN KLIPAROUND/2-----`
-- JSON content containing Base64-encoded data blocks
-- `-----END KLIPAROUND/2-----`
+* `-----BEGIN KLIPAROUND/2-----`
+* JSON content containing Base64-encoded data blocks
+* `-----END KLIPAROUND/2-----`
 
 To check integrity, KlipAround uses:
 
-- SHA-256 per data block by default (or CRC32C when selected)
-- SHA-256 per file
+* SHA-256 per data block by default (or CRC32C when selected)
+* SHA-256 per file
 
 If data or acknowledgments are missing:
 
-- `ACK_REPORT` includes cumulative `AckNextSeq` and optional `MissingSeqs`.
-- The sender resends the blocks in `MissingSeqs` before sending new blocks.
-- If an acknowledgment is lost, the sender retries the burst up to `MaxRetries` times.
-- After `FIN`, the receiver briefly waits to acknowledge retried completion messages.
-- If a command exits before the transfer finishes, you must restart the transfer.
+* `ACK_REPORT` includes cumulative `AckNextSeq` and optional `MissingSeqs`.
+* The sender resends the blocks in `MissingSeqs` before sending new blocks.
+* If an acknowledgment is lost, the sender retries the burst up to `MaxRetries`
+  times.
+* After `FIN`, the receiver briefly waits to acknowledge retried completion messages.
+* If a command exits before the transfer finishes, you must restart the transfer.
 
 ### Compression branch
 
@@ -276,31 +277,32 @@ Send-KlipAround -Path C:\Temp\A.bin,C:\Temp\B.iso -WindowSize 16 -BlockSize 1310
 
 ### Send-KlipAround
 
-- `-Path`: files to send, including pipeline input. If an existing filename
+* `-Path`: files to send, including pipeline input. If an existing filename
   contains wildcard characters, it takes precedence over wildcard expansion.
-- `-WindowSize` (default `16`): blocks sent before waiting for an acknowledgment
-- `-BlockSize` (default `131072`): bytes per block
-- `-BlockChecksumAlgorithm` (default `SHA256`): per-block checksum (`CRC32C` or `SHA256`)
-- `-PrecomputeHash`: calculate file SHA-256 before transfer, which requires an
+* `-WindowSize` (default `16`): blocks sent before waiting for an acknowledgment
+* `-BlockSize` (default `131072`): bytes per block
+* `-BlockChecksumAlgorithm` (default `SHA256`): per-block checksum (`CRC32C` or
+  `SHA256`)
+* `-PrecomputeHash`: calculate file SHA-256 before transfer, which requires an
   extra file read; by default, KlipAround calculates it during transfer
-- `-TimeoutSeconds` (default `90`): how long to wait for a response
-- `-MaxRetries` (default `5`): retries before the transfer fails
-- `-SessionId`: optional session identifier
-- `-AuthKey`: optional shared key for authenticated messages; both sides must
+* `-TimeoutSeconds` (default `90`): how long to wait for a response
+* `-MaxRetries` (default `5`): retries before the transfer fails
+* `-SessionId`: optional session identifier
+* `-AuthKey`: optional shared key for authenticated messages; both sides must
   use the same key
-- `-NoCompression`: do not offer compression; send raw blocks
-- `-PassThru`: return a transfer summary
+* `-NoCompression`: do not offer compression; send raw blocks
+* `-PassThru`: return a transfer summary
 
 ### Receive-KlipAround
 
-- `-DestinationPath`: existing folder for received files
-- `-TimeoutSeconds` (default `90`): how long to wait for a sender message
-- `-Force`: replace existing files after verifying the received content
-- `-SessionId`: optional session identifier
-- `-AuthKey`: optional shared key; when set, the receiver requires authenticated
+* `-DestinationPath`: existing folder for received files
+* `-TimeoutSeconds` (default `90`): how long to wait for a sender message
+* `-Force`: replace existing files after verifying the received content
+* `-SessionId`: optional session identifier
+* `-AuthKey`: optional shared key; when set, the receiver requires authenticated
   messages and rejects unauthenticated senders
-- `-NoCompression`: do not select compression, even if the sender offers it
-- `-PassThru`: return the received files
+* `-NoCompression`: do not select compression, even if the sender offers it
+* `-PassThru`: return the received files
 
 Authentication is optional and does not encrypt file contents. With matching
 keys, messages use HMAC-SHA256 signatures and session nonces. Use a trusted
@@ -308,11 +310,11 @@ clipboard connection. See the [security policy](SECURITY.md) for details.
 
 ## Diagnostics
 
-- Use `-Verbose` to see transfer status.
-- Use `-Debug` to see raw clipboard messages. These can contain file contents;
+* Use `-Verbose` to see transfer status.
+* Use `-Debug` to see raw clipboard messages. These can contain file contents;
   handle the output carefully.
-- The sender and receiver show progress for the whole transfer and each file.
-- KlipAround warns you if it cannot clean up a clipboard listener or benchmark job.
+* The sender and receiver show progress for the whole transfer and each file.
+* KlipAround warns you if it cannot clean up a clipboard listener or benchmark job.
 
 ## Get-Help topics
 

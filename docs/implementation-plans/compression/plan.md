@@ -54,18 +54,43 @@ authorizes branch development, not production release.
 
 ## Requirements
 
-- **REQ-001**: Capable peers negotiate a session compression format; an absent selection produces raw blocks, an unoffered selection is rejected, and negotiation remains stable through retries.
-- **REQ-002**: The sender chooses compression independently per block only when its complete serialized representation is smaller; otherwise it uses the existing raw format.
-- **REQ-003**: The receiver accepts mixed negotiated compressed and raw blocks, restores original bytes in sequence, and preserves retries and file boundaries.
-- **REQ-004**: Lengths and block/file checksums describe original bytes; an unverified file is never promoted over an existing destination.
-- **REQ-005**: The receiver limits compressed input and declared decompressed output to the negotiated block maximum, and decodes only into a bounded destination. It rejects unsupported dictionaries, malformed, truncated, non-standard, trailing, or concatenated frames, frame windows above the configured 1 MiB limit, unnegotiated compression, and length/checksum mismatches. Document the selected decoder version, any library-supported resource controls, and residual risks. This does not claim a hard limit on total process memory or unrelated clipboard and transfer buffers.
-- **REQ-006**: `-NoCompression` suppresses the sender's offer or the receiver's selection; either endpoint forces a raw session.
-- **REQ-007**: `Test-KlipAroundPerformance -NoCompression` applies the setting to both internal endpoints and identifies the mode in results.
-- **REQ-008**: Existing v2 peers interoperate through raw fallback in both sender/receiver directions, including authentication where supported.
-- **REQ-009**: Compression failures surface explicitly and do not silently masquerade as successful raw fallback.
-- **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to the rejected GZip approach; supported-runtime and dependency requirements are now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime dependency.
-- **REQ-011**: Public help and relevant user, protocol, architecture, and release documentation describe implemented behavior and limitations.
-- **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched inputs and record serialized sizes, end-to-end times, environments, and limitations without asserting an unsupported speed guarantee.
+- **REQ-001**: Capable peers negotiate a session compression format; an absent
+  selection produces raw blocks, an unoffered selection is rejected, and
+  negotiation remains stable through retries.
+- **REQ-002**: The sender chooses compression independently per block only when
+  its complete serialized representation is smaller; otherwise it uses the
+  existing raw format.
+- **REQ-003**: The receiver accepts mixed negotiated compressed and raw blocks,
+  restores original bytes in sequence, and preserves retries and file
+  boundaries.
+- **REQ-004**: Lengths and block/file checksums describe original bytes; an
+  unverified file is never promoted over an existing destination.
+- **REQ-005**: The receiver limits compressed input and declared decompressed
+  output to the negotiated block maximum, and decodes only into a bounded
+  destination. It rejects unsupported dictionaries, malformed, truncated,
+  non-standard, trailing, or concatenated frames, frame windows above the
+  configured 1 MiB limit, unnegotiated compression, and length/checksum
+  mismatches. Document the selected decoder version, any library-supported
+  resource controls, and residual risks. This does not claim a hard limit on
+  total process memory or unrelated clipboard and transfer buffers.
+- **REQ-006**: `-NoCompression` suppresses the sender's offer or the receiver's
+  selection; either endpoint forces a raw session.
+- **REQ-007**: `Test-KlipAroundPerformance -NoCompression` applies the setting
+  to both internal endpoints and identifies the mode in results.
+- **REQ-008**: Existing v2 peers interoperate through raw fallback in both
+  sender/receiver directions, including authentication where supported.
+- **REQ-009**: Compression failures surface explicitly and do not silently
+  masquerade as successful raw fallback.
+- **REQ-010**: [Withdrawn] The no-new-runtime-dependency constraint was tied to
+  the rejected GZip approach; supported-runtime and dependency requirements are
+  now recorded in REQ-013 and REQ-014. Originally: the feature works on Windows
+  PowerShell 5.1 and PowerShell 7 Windows/Linux without a new runtime
+  dependency.
+- **REQ-011**: Public help and relevant user, protocol, architecture, and
+  release documentation describe implemented behavior and limitations.
+- **REQ-012**: Benchmarks compare raw and opportunistic transfers using matched
+  inputs and record serialized sizes, end-to-end times, environments, and
+  limitations without asserting an unsupported speed guarantee.
 - **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.1
   through 7.7 on Windows and Linux, including reliable
   dependency loading and the supported online and offline installation paths.
@@ -73,7 +98,10 @@ authorizes branch development, not production release.
   3.1 supports raw-only transfers; the module warns and negotiates raw blocks
   because Zstandard compression is unavailable. Other PowerShell 7 families
   are best effort and are not part of the compatibility guarantee.
-- **REQ-014**: Before any dependency is approved for shipping, evaluate its provenance, known advisories, maintenance, licensing, transitive dependencies, packaging, and runtime-loading risks; document remaining risks and obtain an explicit decision.
+- **REQ-014**: Before any dependency is approved for shipping, evaluate its
+  provenance, known advisories, maintenance, licensing, transitive dependencies,
+  packaging, and runtime-loading risks; document remaining risks and obtain an
+  explicit decision.
 
 ## Change plan
 
@@ -125,8 +153,16 @@ not required. This supersedes the earlier requirement to prove internal
 decoder allocation bounds; it does not waive the explicit input, output,
 frame, or window limits or claim a process-memory cap.
 
-- [ ] T001 [REQ-005, REQ-010] [Plan:1.1] [Withdrawn] The GZip-specific validation approach and no-dependency constraint were rejected in ADR 0018. Originally: in `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record the actual API behavior and viable validation approach.
-- [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype and run strict single-frame, malformed-input, checksum, boundary, and hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell 7.7 on Windows and Linux; record reproducible methods, limits, outcomes, and gaps.
+- [ ] T001 [REQ-005, REQ-010] [Plan:1.1] [Withdrawn] The GZip-specific
+  validation approach and no-dependency constraint were rejected in ADR 0018.
+  Originally: in `Tests/KlipAround.Tests.ps1`, prototype focused in-memory GZip
+  contract cases and run them on Windows PowerShell 5.1 and PowerShell 7; record
+  the actual API behavior and viable validation approach.
+- [x] T016 [REQ-005, REQ-013] [Plan:1.1] Extend the isolated Zstandard prototype
+  and run strict single-frame, malformed-input, checksum, boundary, and
+  hostile-header resource-bound cases on Windows PowerShell 5.1 and PowerShell
+  7.7 on Windows and Linux; record reproducible methods, limits, outcomes, and
+  gaps.
 
 **1.2 — Interoperability baseline** (REQ-008).
 Use the retained `artifacts/KlipAround.1.0.4.nupkg` if available, verify its
@@ -139,7 +175,10 @@ use the contributor-documented `-RequireLegacyCompatibility` runner mode so
 missing packages, filtered-out cases, and skipped cases cannot be mistaken for
 passing interoperability evidence.
 
-- [x] T002 [REQ-008] [Plan:1.2] Extend the harness in `Tests/KlipAround.Tests.ps1` to exercise an isolated, verified 1.0.4 endpoint alongside the checkout endpoint over shared simulated transport; cover both directions and record package identity.
+- [x] T002 [REQ-008] [Plan:1.2] Extend the harness in
+  `Tests/KlipAround.Tests.ps1` to exercise an isolated, verified 1.0.4 endpoint
+  alongside the checkout endpoint over shared simulated transport; cover both
+  directions and record package identity.
 
 **1.3 — Dependency and deployment evaluation** (REQ-013, REQ-014). Examine
 candidate package provenance, signatures, known advisories, licensing,
@@ -165,7 +204,11 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard candidate's dependency risks and isolated online/offline packaging and loading options on Windows PowerShell 5.1 and PowerShell 7.1 through 7.7 on Windows and Linux; record unresolved conflicts and a proposed distribution approach for decision.
+- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard
+  candidate's dependency risks and isolated online/offline packaging and loading
+  options on Windows PowerShell 5.1 and PowerShell 7.1 through 7.7 on Windows
+  and Linux; record unresolved conflicts and a proposed distribution approach
+  for decision.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -302,14 +345,14 @@ The three findings on changed lines also existed on the corresponding table
 rows or plan task. The operator approved committing with this baseline and
 requested a follow-up to address the findings.
 
-* Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
+- Each of the 13 bundled DLLs matched a cached NuGet asset by SHA-256:
   `ZstdSharp.Port` 0.9.1; `System.Memory`, `System.Buffers`, and
   `System.Numerics.Vectors` 4.6.0; `System.Runtime.CompilerServices.Unsafe`
   6.1.0; and `System.Threading.Tasks.Extensions` 4.5.4. The Zstandard
   package SHA-256 was
   `41620B6EF74E5E474CB73799081636324C668AB58FD126986A769A3B5E1479F6`.
   This compares bytes with the cached packages, not source reproducibility.
-* `dotnet nuget verify --all --verbosity minimal` returned exit 0 for each
+- `dotnet nuget verify --all --verbosity minimal` returned exit 0 for each
   of those six cached packages. Zstandard carried a repository signature;
   the Microsoft packages carried author and repository signatures. Signature
   verification alone does not establish publisher identity or safety.
@@ -319,13 +362,13 @@ requested a follow-up to address the findings.
   The upstream repository was not archived; its latest release was 0.9.1,
   published 2026-11-24, and the declared source commit existed. These are
   point-in-time signals, not a maintenance guarantee or proof of no CVEs.
-* The package metadata identifies the five Microsoft packages as Microsoft
+- The package metadata identifies the five Microsoft packages as Microsoft
   copyrighted and MIT-licensed; Tasks.Extensions 4.5.4 contains a license
   and a separate third-party notices file. The branch's bundled notice names
   ZstdSharp only and does not include those Microsoft notices. Review the
   applicable attribution and third-party notice requirements and correct
   the distribution before shipping; this observation is not a legal opinion.
-* The actual branch package built in session storage without publication.
+- The actual branch package built in session storage without publication.
   All 13 extracted DLLs matched the checkout hashes and its notice file was
   present. Fresh processes imported the extracted module and verified a
   codec round-trip and loaded assembly path/version on Windows PowerShell
@@ -335,7 +378,7 @@ requested a follow-up to address the findings.
   module entry point to the manifest and then failed to pass its path
   argument; correcting the probe produced the results above. These failures
   were in the probe, not evidence that the package loaded successfully.
-* On Ubuntu, `Install-PSResource -Name KlipAround -Version 1.0.4
+- On Ubuntu, `Install-PSResource -Name KlipAround -Version 1.0.4
   -Repository T017Actual -Scope CurrentUser -TrustRepository` installed that
   actual branch package from a local feed into a fresh session-only HOME.
   Its repository configuration and installed module were verified under
@@ -343,7 +386,7 @@ requested a follow-up to address the findings.
   (exit 0). An initial Windows-side setup attempt failed because it tried to
   assign PowerShell's read-only `$HOME`; it made no installation. This
   local-feed test is not an online or Windows package-manager installation.
-* A fresh-process probe preloaded ZstdSharp 0.9.0 and checked the actual
+- A fresh-process probe preloaded ZstdSharp 0.9.0 and checked the actual
   extracted module's loader. Each of the three tested runtimes explicitly
   rejected the conflict (exit 0 for the expected-rejection probe). The
   targeted selector, existing conflict, and actual offline-bootstrap tests
@@ -516,7 +559,10 @@ times for raw and candidate modes, including round-trip byte/hash verification.
 Describe the simulation and its limits; do not imply an implemented protocol,
 real clipboard, or RDP test.
 
-- [x] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard prototype workloads on the originally scoped supported runtimes, recording sizes, end-to-end simulation times, integrity results, settings, and limitations without using a real clipboard.
+- [x] T018 [REQ-012, REQ-013] [Plan:1.4] Measure matched raw and Zstandard
+  prototype workloads on the originally scoped supported runtimes, recording
+  sizes, end-to-end simulation times, integrity results, settings, and
+  limitations without using a real clipboard.
 
 **1.5 — Prototype legacy compatibility** (REQ-008, REQ-013). After T002,
 exercise an isolated candidate negotiation prototype with the verified 1.0.4
@@ -525,7 +571,10 @@ Check the loaded endpoint identity, raw fallback, absence of compressed blocks
 to the legacy peer, and received hashes. Prototype results do not replace the
 post-implementation legacy tests in T009 and T015.
 
-- [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the verified 1.0.4 endpoint in both directions with and without authentication on the originally scoped supported runtime matrix; record case results, loaded identities, and gaps without using a real clipboard.
+- [x] T020 [REQ-008, REQ-013] [Plan:1.5] Run the candidate prototype against the
+  verified 1.0.4 endpoint in both directions with and without authentication on
+  the originally scoped supported runtime matrix; record case results, loaded
+  identities, and gaps without using a real clipboard.
 
 T016, T018, and T020 record their originally scoped completed work, not
 additional Windows 7.6-specific strict-decoding, benchmark, or prototype
@@ -549,8 +598,20 @@ or revised plan for production. T019 remains unchecked. ADR 0022 permits
 implementation on the non-production branch before this gate. Deferred
 evidence must not be reported as passing.
 
-- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Review completed project evidence and record an explicit production decision for the compression design, dependency, protocol, compatibility, and distribution approach. State the resource-safety claim and assumptions: decoder/API and pinned asset, supported runtimes, input/output/window limits, frame and dictionary policy, and known residual risks.
-  Do not infer a hard decoder-internal or process-wide memory bound from wrapper limits or observed peaks. A full third-party source/JIT/stack audit is optional external evaluation, not required project work. Approve production only if revised REQ-005 and the other applicable requirements are substantiated. Otherwise record no-go/defer or select a design whose required controls can be substantiated. Any further change to REQ-005 requires its own explicit revision and approval. A no-go completes only the decision-recording task and does not permit merge to main or deployment.
+- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Review completed
+  project evidence and record an explicit production decision for the
+  compression design, dependency, protocol, compatibility, and distribution
+  approach. State the resource-safety claim and assumptions: decoder/API and
+  pinned asset, supported runtimes, input/output/window limits, frame and
+  dictionary policy, and known residual risks.
+  Do not infer a hard decoder-internal or process-wide memory bound from wrapper
+  limits or observed peaks. A full third-party source/JIT/stack audit is
+  optional external evaluation, not required project work. Approve production
+  only if revised REQ-005 and the other applicable requirements are
+  substantiated. Otherwise record no-go/defer or select a design whose required
+  controls can be substantiated. Any further change to REQ-005 requires its own
+  explicit revision and approval. A no-go completes only the decision-recording
+  task and does not permit merge to main or deployment.
 
 **Operator decision (2026-12-16):** Move the unresolved internal-resource
 bound for the managed decoder from T005 to T019. T019 owns defining the
@@ -595,7 +656,7 @@ a bound, approve a design, or unblock merge or deployment.
 
 **Operator partial approvals (2026-12-18; not a full production GO):**
 
-* **Algorithm and dependency candidate:** Approve Zstandard and the pinned
+- **Algorithm and dependency candidate:** Approve Zstandard and the pinned
   ZstdSharp.Port 0.9.1 as the selected production candidate for Windows
   PowerShell 5.1 and PowerShell 7.7 on Windows and Linux. This approves the
   candidate selection only; it does not authorize publishing or release.
@@ -604,26 +665,27 @@ a bound, approve a design, or unblock merge or deployment.
   no active advisory matches for those exact versions, and the maintainer's
   documented notice assessment and bundled notices. These are point-in-time
   checks, not proof of safety, publisher identity, or future maintenance.
-* **Wire contract and interoperability:** Approve the negotiated Zstandard
+- **Wire contract and interoperability:** Approve the negotiated Zstandard
   contract and raw fallback, including simulated 1.0.4 interoperability in
   both directions with and without authentication on the recorded matrix.
   This does not claim general native clipboard or RDP compatibility.
-* **Decoder controls and integrity:** Approve the tested REQ-005 behavior:
+- **Decoder controls and integrity:** Approve the tested REQ-005 behavior:
   bounded compressed input and declared output, bounded destination, frame,
   dictionary and window checks, and original-byte integrity verification.
   No total decoder-allocation or process-memory bound is claimed.
-* **Selection and performance:** Approve compression only when the complete
+- **Selection and performance:** Approve compression only when the complete
   serialized block is smaller than the raw representation. No general speed
   improvement or optimal compression level is established; level 3 remains
   provisional rather than a performance-approved choice.
-* **Packaging and loading:** Approve the runtime-specific assets and notices
+- **Packaging and loading:** Approve the runtime-specific assets and notices
   for the tested package and offline-bootstrap paths, and accept the observed
   shared-process conflict handling for tested cases. Do not infer safety for
   arbitrary assembly load orders or concurrent loads. Windows
   package-manager and online installation paths remain unapproved pending
   T017.
-* **Scope and remaining gate at the time:** The supported matrix was Windows
-  PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only transfers on
+- **Scope and remaining gate at the time:** The supported matrix was Windows
+  PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only
+  transfers on
   PowerShell 7.0 with .NET Core 3.1. Other PowerShell 7 families were best
   effort.
   These partial approvals do not close T019, approve the
@@ -688,7 +750,7 @@ reports an update to the .NET 11 SDK. The lifecycle page consulted still
 called 7.7 a preview, but the official GitHub release is newer.
 
 | PowerShell family | Associated .NET | Nearest codec asset | Candidate evidence |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 7.0 | .NET Core 3.1 | netcoreapp3.1 | Asset and Unsafe dependency cached; runtime not tested |
 | 7.1 | .NET 5 | net5.0 | Asset cached; runtime not tested |
 | 7.2 | .NET 6 | net6.0 | Asset cached; runtime not tested |
@@ -807,9 +869,19 @@ output length, block size, and original-byte checksum. Include safe cleanup.
 Establish and document a finite input bound compatible with the sender's actual
 selection rule and verify maximum-block cases.
 
-- [x] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size comparison, empty/single-byte/max blocks, both checksums, and mixed data.
-- [x] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement the provisional Zstandard block representation and bounded decoder in `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016. Production approval remains gated by T019.
-- [x] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add and verify malformed, truncated, corrupt frame, trailing/concatenated frame, oversized input/output, length mismatch, unnegotiated format, checksum mismatch, and compressor-failure cases in `Tests/KlipAround.Tests.ps1`; verify rejection and cleanup for the tested invalid inputs.
+- [x] T003 [REQ-002, REQ-003, REQ-004] [Plan:2.1] Add focused codec cases in
+  `Tests/KlipAround.Tests.ps1` for raw fallback, exact serialized-size
+  comparison, empty/single-byte/max blocks, both checksums, and mixed data.
+<!-- markdownlint-disable-next-line MD013 -->
+- [x] T004 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-009, REQ-013] [Plan:2.1] Implement
+  the provisional Zstandard block representation and bounded decoder in
+  `Private/KlipAroundProtocol.ps1`, using the approach evaluated by T016.
+  Production approval remains gated by T019.
+- [x] T005 [REQ-005, REQ-009, REQ-013] [Plan:2.1] Add and verify malformed,
+  truncated, corrupt frame, trailing/concatenated frame, oversized input/output,
+  length mismatch, unnegotiated format, checksum mismatch, and
+  compressor-failure cases in `Tests/KlipAround.Tests.ps1`; verify rejection
+  and cleanup for the tested invalid inputs.
 
 **T005 rejection and cleanup verification (2026-12-16):** Focused Pester
 tests passed on Windows PowerShell 5.1, Windows PowerShell 7, and Ubuntu
@@ -856,7 +928,10 @@ existing packaging and installer behavior.
 If a later approved design does not use a dependency, revise this item and
 retain its ID and rationale rather than silently marking it complete.
 
-- [x] T021 [REQ-013, REQ-014] [Plan:2.2] Implement and test the provisional dependency packaging, offline distribution, and assembly-loading strategy without committing generated packages or temporary outputs. Production approval remains gated by T019.
+- [x] T021 [REQ-013, REQ-014] [Plan:2.2] Implement and test the provisional
+  dependency packaging, offline distribution, and assembly-loading strategy
+  without committing generated packages or temporary outputs. Production
+  approval remains gated by T019.
 
 **Branch implementation started (2026-12-11):** A private selector maps
 explicit runtime versions to the candidate package's framework assets.
@@ -977,8 +1052,15 @@ selection for the entire session and reproduce it on every `HELLO_ACK` path,
 including retries during data and FIN grace. Ensure signed messages cover the
 payload fields.
 
-- [x] T006 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Add tests for the provisional `CompressionOffers`/`Compression` contract, `-NoCompression` separately on each endpoint, legacy-field absence, malformed/unoffered selection, retry consistency, and authenticated handshakes in `Tests/KlipAround.Tests.ps1`.
-- [x] T007 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Implement provisional offer and selection handling in `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`, including all repeated `HELLO_ACK` paths; keep T019 as a production gate.
+- [x] T006 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Add tests for the
+  provisional `CompressionOffers`/`Compression` contract, `-NoCompression`
+  separately on each endpoint, legacy-field absence, malformed/unoffered
+  selection, retry consistency, and authenticated handshakes in
+  `Tests/KlipAround.Tests.ps1`.
+- [x] T007 [REQ-001, REQ-006, REQ-008, REQ-009] [Plan:3.1] Implement provisional
+  offer and selection handling in `Public/Send-KlipAround.ps1` and
+  `Public/Receive-KlipAround.ps1`, including all repeated `HELLO_ACK` paths;
+  keep T019 as a production gate.
 
 **Negotiation continuation:** Added the ADR 0023 branch-only wire contract,
 `-NoCompression` on both commands, strict offer/selection parsing, and
@@ -999,8 +1081,17 @@ recovery while ensuring failure is observable and never counted as successful
 raw decoding. Preserve whole-file SHA-256 verification over original bytes,
 safe staging, explicit overwrite policy, and partial-file cleanup.
 
-- [x] T008 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Wire `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1` and `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated messages, and original-byte hashing.
-- [x] T009 [REQ-001, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Extend `Tests/KlipAround.Tests.ps1` with negotiated mixed-block transfers, SREJ/lost ACK, authenticated transfer and tampering, malformed-block recovery, empty and boundary files, SHA-256 verification, overwrite policy and destination preservation, partial-file cleanup, and both new/1.0.4 peer directions.
+<!-- markdownlint-disable-next-line MD013 -->
+- [x] T008 [REQ-002, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Wire
+  `Private/KlipAroundProtocol.ps1` into `Public/Send-KlipAround.ps1` and
+  `Public/Receive-KlipAround.ps1`; preserve cache, retries, authenticated
+  messages, and original-byte hashing.
+<!-- markdownlint-disable-next-line MD013 -->
+- [x] T009 [REQ-001, REQ-003, REQ-004, REQ-005, REQ-008, REQ-009] [Plan:3.2] Extend
+  `Tests/KlipAround.Tests.ps1` with negotiated mixed-block transfers, SREJ/lost
+  ACK, authenticated transfer and tampering, malformed-block recovery, empty
+  and boundary files, SHA-256 verification, overwrite policy and destination
+  preservation, partial-file cleanup, and both new/1.0.4 peer directions.
 
 **Transfer continuation:** Negotiated blocks are encoded and decoded in the
 transfer path, and retries retain their cached representation. A maximum-size
@@ -1068,8 +1159,12 @@ summary and CSV without mislabeling a raw fallback as observed compression.
 Do not silently change the current random input workload. Verify that comparisons
 use the same bytes, not just the same size or newly generated random files.
 
-- [x] T010 [REQ-006, REQ-007, REQ-012] [Plan:4.1] Add `-NoCompression` propagation and mode labeling to `Public/Test-KlipAroundPerformance.ps1` for both endpoints and output shapes.
-- [x] T011 [REQ-007] [Plan:4.1] Extend benchmark tests in `Tests/KlipAround.Tests.ps1` to assert sender/job switch propagation, default behavior, result/summary/CSV labels, and failure handling.
+- [x] T010 [REQ-006, REQ-007, REQ-012] [Plan:4.1] Add `-NoCompression`
+  propagation and mode labeling to `Public/Test-KlipAroundPerformance.ps1` for
+  both endpoints and output shapes.
+- [x] T011 [REQ-007] [Plan:4.1] Extend benchmark tests in
+  `Tests/KlipAround.Tests.ps1` to assert sender/job switch propagation, default
+  behavior, result/summary/CSV labels, and failure handling.
 
 **Benchmark continuation:** `-NoCompression` reaches both endpoints.
 `RequestedCompression` reports `RawOnly` or `Opportunistic` in the overall
@@ -1101,7 +1196,10 @@ latency. Benchmark compression levels on the supported runtimes before
 selecting a default. Run any actual clipboard benchmark only with explicit
 operator approval and isolated endpoints; record unavailable runtimes as gaps.
 
-- [x] T012 [REQ-012, REQ-013] [Plan:4.2] Use `Tests/KlipAround.Tests.ps1` harness or a task-local measurement script to run matched simulated transfer comparisons of the implemented feature; record measurements and methodology in this plan without committing generated payloads or private data.
+- [x] T012 [REQ-012, REQ-013] [Plan:4.2] Use `Tests/KlipAround.Tests.ps1`
+  harness or a task-local measurement script to run matched simulated transfer
+  comparisons of the implemented feature; record measurements and methodology in
+  this plan without committing generated payloads or private data.
 
 **Matched implementation measurements (2026-12-15 Pacific):** A session-only
 PowerShell harness loaded the implemented sender and receiver in separate
@@ -1126,7 +1224,7 @@ published to the simulated transport, including metadata and acknowledgments.
 No data-burst retries occurred.
 
 | Runtime | Mode | Text: all / data bytes | Random: all / data bytes | GZip: all / data bytes |
-|---|---|---:|---:|---:|
+| --- | --- | ---: | ---: | ---: |
 | Windows PowerShell 5.1 and Windows PowerShell 7 | Raw | 91,234 / 88,062 | 91,236 / 88,062 | 92,678 / 89,148 |
 | Windows PowerShell 5.1 and Windows PowerShell 7 | Levels 1, 3, 6 | 4,468 / 1,246 | 91,286 / 88,062 | 92,313 / 88,733 |
 | Ubuntu PowerShell 7 | Raw | 91,204 / 88,060 | 91,206 / 88,060 | 92,644 / 89,144 |
@@ -1142,7 +1240,7 @@ runs. End-to-end starts before endpoint runspaces launch and ends after the
 receiver's FIN grace period.
 
 | Input | Mode | Windows PowerShell 5.1 | Windows PowerShell 7 | Ubuntu PowerShell 7 |
-|---|---|---:|---:|---:|
+| --- | --- | ---: | ---: | ---: |
 | Text | Raw | 847 / 9,207 | 757 / 9,186 | 827 / 10,778 |
 | Text | Level 1 | 644 / 8,872 | 495 / 8,649 | 727 / 10,644 |
 | Text | Level 3 | 413 / 8,585 | 356 / 8,528 | 544 / 10,340 |
@@ -1208,8 +1306,14 @@ benchmark mode. Preserve rejected ADR 0018 and the scope of ADR 0021; record
 the production decision in a new or superseding ADR. Add an unreleased entry
 to `RELEASE-NOTES.md` without changing a published version's historical notes.
 
-- [x] T013 [REQ-006, REQ-007, REQ-011] [Plan:5.1] Update `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`, `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`, and `README.md` to document actual command behavior.
-- [ ] T014 [REQ-011, REQ-013, REQ-014] [Plan:5.1] Reconcile `docs/protocol-v2.md`, `docs/architecture.md`, `docs/troubleshooting.md`, the production decision record, installation guidance, and `RELEASE-NOTES.md` with verified behavior and pending evidence.
+- [x] T013 [REQ-006, REQ-007, REQ-011] [Plan:5.1] Update
+  `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`,
+  `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`,
+  and `README.md` to document actual command behavior.
+- [ ] T014 [REQ-011, REQ-013, REQ-014] [Plan:5.1] Reconcile
+  `docs/protocol-v2.md`, `docs/architecture.md`, `docs/troubleshooting.md`,
+  the production decision record, installation guidance, and `RELEASE-NOTES.md`
+  with verified behavior and pending evidence.
 
 **T013 documentation verification (2026-12-16):** The updated help and
 README describe provisional negotiation, raw-only overrides, per-block
@@ -1283,7 +1387,12 @@ evidence unless separately authorized and actually validated. Check local
 links, examples, and `git diff --check`. Do not claim completion for
 unavailable runtime or compatibility evidence.
 
-- [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run focused and full checks described in `CONTRIBUTING.md` and `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved dependency loading and online/offline packaging; review benchmark evidence and record results, skips, and limitations in this plan.
+<!-- markdownlint-disable-next-line MD013 -->
+- [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run
+  focused and full checks described in `CONTRIBUTING.md` and
+  `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved
+  dependency loading and online/offline packaging; review benchmark evidence
+  and record results, skips, and limitations in this plan.
 
 **T015 branch verification (2026-12-16):** On checkout commit `933415a`,
 the verified 1.0.4 package matched the previously recorded SHA-256. All runs
@@ -1296,7 +1405,7 @@ failed with `Wsl/E_INVALIDARG`; using the checkout's absolute Windows path
 worked. No test ran in the failed probe.
 
 | Runtime | Focused | Strict legacy | Unfiltered suite |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Windows PowerShell 5.1.26100.10248, .NET Framework 4.8.10011.0 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 254 passed, 0 failed, 11 skipped |
 | Windows PowerShell 7.7.1, .NET 11.0.1 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 255 passed, 0 failed, 10 skipped |
 | Ubuntu PowerShell 7.7.0, .NET 11.0.0 | 86 passed, 0 failed, 0 skipped, 179 not run | 25 passed, 0 failed, 1 skipped, 239 not run | 254 passed, 0 failed, 11 skipped |
@@ -1360,7 +1469,8 @@ checks and unavailable platforms are not claimed as validated.
 
 **Planned:** Use isolated Pester tests and the supported-runtime matrix
 described in the phases above. Required cases cover strict decoding, signed
-and unsigned old/new peer pairings, raw/mixed blocks, retries, malicious inputs, staging
+and unsigned old/new peer pairings, raw/mixed blocks, retries, malicious inputs,
+staging
 safety, benchmark propagation, and matching file hashes. For a required test,
 the named case must run and pass; an exit code alone, a skipped case, or a
 filter that excludes it is not passing evidence. Record exact commands,
@@ -1512,7 +1622,7 @@ parsing, decoding, and verification, but no endpoint handshake, retries,
 simulated transport wait, real clipboard, or RDP.
 
 | Runtime | Mode | Text ms / bytes | Repetitive ms / bytes | Random ms / bytes | Already-compressed-like ms / bytes |
-|---|---|---:|---:|---:|---:|
+| --- | --- | ---: | ---: | ---: | ---: |
 | Windows PowerShell 5.1 | Raw | 54.278 / 175233 | 49.998 / 175233 | 43.976 / 175233 | 44.732 / 175233 |
 | Windows PowerShell 5.1 | Opportunistic | 26.996 / 653 | 26.167 / 556 | 53.238 / 175233 | 49.432 / 175233 |
 | Windows PowerShell 7 | Raw | 28.089 / 175233 | 27.356 / 175233 | 27.507 / 175233 | 25.452 / 175233 |
@@ -1537,7 +1647,8 @@ SHA-256 hashes. It is not an approved wire format or production code.
 Separate endpoint runspaces loaded either a candidate module copy or the
 verified 1.0.4 package and exchanged messages through an in-memory adapter.
 Windows PowerShell 5.1, Windows PowerShell 7 and Ubuntu PowerShell 7
-each exited 0 with 13 of 13 cases passing: four matched raw/candidate fixtures, a signed
+each exited 0 with 13 of 13 cases passing: four matched raw/candidate fixtures,
+a signed
 candidate pair, and signed and unsigned 1.0.4 pairings in both directions.
 The candidate positive controls selected compression for repetitive text
 and repeated bytes; random and previously compressed fixtures selected the
@@ -1546,7 +1657,7 @@ including when the candidate sender offered compression. Every case verified
 the received hash.
 
 | Runtime and fixture (128 KiB) | Raw total envelope bytes | Candidate total envelope bytes | Raw / candidate elapsed ms |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | Windows PowerShell 5.1, text | 178,410 | 3,917 | 9,201 / 8,602 |
 | Windows PowerShell 5.1, repeated bytes | 178,410 | 3,820 | 8,665 / 8,771 |
 | Windows PowerShell 5.1, random | 178,410 | 178,484 | 8,522 / 8,738 |
@@ -2150,7 +2261,8 @@ frames, output limits, and 1-byte and 1-MiB boundaries; it did not prove
 internal decoder/window memory bounds. Length and SHA-256 mismatch cases
 compared the output with an expected fixture in the test harness; they did
 not validate the module's block-checksum or rejection paths. On a 128-KiB
-repetitive text fixture, representative one-block UTF-8 envelope sizes were 175,233 bytes raw,
+repetitive text fixture, representative one-block UTF-8 envelope sizes were
+175,233 bytes raw,
 653 Zstandard, 1,368 LZ4, and 626 Brotli. Random and already-compressed-like
 fixtures favored raw fallback. These are isolated samples, not end-to-end
 transfer or native clipboard measurements.
@@ -2191,9 +2303,13 @@ No native clipboard was used.
 
 **Compatibility-runner validation (2026-12-09 UTC):**
 
-- With `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, ran
-  `.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session report directory>`
-  on Windows PowerShell 5.1.26100.9818 and Windows PowerShell 7.7.1.
+- With `KLIPAROUND_TEST_REAL_CLIPBOARD=0`, ran the following on Windows
+  PowerShell 5.1.26100.9818 and Windows PowerShell 7.7.1:
+
+  ```powershell
+  .\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session report directory>
+  ```
+
   Each filtered run exited 0 with 25 passed, 0 failed, 1 skipped (the
   disabled native Linux case), and 127 not run; all four required 1.0.4
   pairings passed. The report directory above is a sanitized placeholder.
@@ -2385,7 +2501,8 @@ each compression run and six raw blocks in each control. The harness exited
 0. It recorded block encoding metadata, not clipboard envelopes.
 
 This tests one local Windows-client-to-xrdp configuration, without KlipAround
-message authentication, and is not a benchmark, a full runtime matrix, or proof of
+message authentication, and is not a benchmark, a full runtime matrix, or proof
+of
 general RDP compatibility. Windows PowerShell 5.1 and other RDP clients and
 servers were not tested. An initial version-query command had a PowerShell
 quoting error; the corrected query reported the versions above. The RDP
@@ -2397,8 +2514,13 @@ RDP image recipe (subsequently replaced by the
 [unified recipe](../../../Build/LinuxTest.Containerfile)), the
 [endpoint fixture](../../../Build/RdpClipboardEndpoint.ps1), and the
 [operator procedure](../../../CONTRIBUTING.md#windows-to-container-rdp-transfer-test).
-The documented `wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build`
-completed using cached layers. A disposable setup-check container had no
+The documented build completed using cached layers:
+
+```powershell
+wslc build --file .\Build\RdpClipboard.Containerfile --tag kliparound-rdp-test:local .\Build
+```
+
+A disposable setup-check container had no
 configured host mounts, published its RDP port on loopback, started xrdp,
 accepted a loopback TCP connection, imported the copied module, and parsed
 the fixture; it was removed without an RDP login or clipboard access.
@@ -2419,8 +2541,12 @@ focused compression block-size run passed 11 tests with 256 not run; it is
 not full-suite evidence.
 
 **Dual-role RDP image setup (2026-12-19 UTC):** Built
-`kliparound-rdp-golden-pwsh76:local` using
-`wslc build --file .\Build\RdpGolden.Containerfile --build-arg NATIVE_IMAGE=kliparound-pwsh76-test:local --tag kliparound-rdp-golden-pwsh76:local .`.
+`kliparound-rdp-golden-pwsh76:local` using:
+
+```powershell
+wslc build --file .\Build\RdpGolden.Containerfile --build-arg NATIVE_IMAGE=kliparound-pwsh76-test:local --tag kliparound-rdp-golden-pwsh76:local .
+```
+
 The resulting image ID was
 `sha256:cff5cb03f230e63387e4c67c3567b14c70d506af61ebb2d351d2a9e863bd5b60`;
 it used PowerShell 7.6.0, xrdp 0.9.24, xorgxrdp 0.9.19, and FreeRDP 2.11.5.
@@ -2920,8 +3046,12 @@ Invoke-Pester -Configuration $config
 In another fresh process, use the same commands with
 `'*KlipAround automatic raw-only simulated transfer*'` as the filter.
 Omit the filter for the full suite.
-For the combined selection, use
-`@('*KlipAround Zstandard asset selection*', '*KlipAround compression negotiation helpers*', '*KlipAround compression negotiation endpoints*', '*KlipAround automatic raw-only simulated transfer*')`.
+For the combined selection, use:
+
+```powershell
+@('*KlipAround Zstandard asset selection*', '*KlipAround compression negotiation helpers*', '*KlipAround compression negotiation endpoints*', '*KlipAround automatic raw-only simulated transfer*')
+```
+
 If Pester is copied outside the module search path, import its 5.7.1
 manifest explicitly instead. The Linux run used a network-disabled,
 unmounted disposable container based on the 7.0 image and Pester version in
