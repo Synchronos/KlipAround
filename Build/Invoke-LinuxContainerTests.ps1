@@ -24,6 +24,10 @@ transfers. The private clipboard is overwritten and is not restored.
 Optional path to the verified KlipAround 1.0.4 package. Without it, the
 legacy-package cases can be skipped.
 
+.PARAMETER OutputDirectory
+Parent directory for the unique per-run test report directory. Defaults to
+TestResults in the checkout.
+
 .EXAMPLE
 pwsh -NoProfile -File .\Build\Invoke-LinuxContainerTests.ps1 -Image kliparound-linux-pwsh76:local
 
@@ -41,7 +45,10 @@ param(
 
     [switch]$ApproveClipboardUse,
 
-    [string]$LegacyPackagePath
+    [string]$LegacyPackagePath,
+
+    [ValidateNotNullOrEmpty()]
+    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'TestResults')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +76,7 @@ function Invoke-Wslc {
 $root = Split-Path $PSScriptRoot -Parent
 $name = 'kliparound-linux-' + [guid]::NewGuid().ToString('N')
 $containerId = $null
+$retainContainer = $false
 try {
     $created = @(Invoke-Wslc create --name $name --network none --pull never --entrypoint sleep $Image 3600)
     $containerId = $name
@@ -117,13 +125,44 @@ Import-Module Pester -RequiredVersion '{0}' -Force -ErrorAction Stop
 $config = New-PesterConfiguration
 $config.Run.Path = '/work/Tests/KlipAround.Tests.ps1'
 $config.Run.Exit = $true
+$config.TestResult.Enabled = $true
+$config.TestResult.OutputFormat = 'NUnit3'
+$config.TestResult.OutputPath = '/work/test-results.xml'
 Invoke-Pester -Configuration $config
 '@ -f $PesterVersion.ToString()
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($testScript))
-    Invoke-Wslc exec @testEnvironment $containerId pwsh -NoLogo -NoProfile -EncodedCommand $encoded
+    $reportDirectory = Join-Path $OutputDirectory $name
+    [void](New-Item -ItemType Directory -Path $reportDirectory -Force -ErrorAction Stop)
+    $testFailure = $null
+    try {
+        Invoke-Wslc exec @testEnvironment $containerId pwsh -NoLogo -NoProfile -EncodedCommand $encoded
+    }
+    catch {
+        $testFailure = $_
+    }
+    try {
+        Invoke-Wslc cp "${containerId}:/work/test-results.xml" (Join-Path $reportDirectory 'test-results.xml') | Out-Null
+        if (-not (Test-Path -LiteralPath (Join-Path $reportDirectory 'test-results.xml') -PathType Leaf)) {
+            throw 'The copied test results report is missing.'
+        }
+        Write-Host "Linux container test results: $reportDirectory"
+    }
+    catch {
+        $retainContainer = $true
+        if ($testFailure) {
+            Write-Error -ErrorRecord $testFailure -ErrorAction Continue
+        }
+        throw
+    }
+    if ($testFailure) {
+        throw $testFailure
+    }
 }
 finally {
-    if ($containerId) {
+    if ($containerId -and $retainContainer) {
+        Write-Warning "Test report retrieval failed; container $name was retained for inspection and manual cleanup."
+    }
+    elseif ($containerId) {
         & wslc remove --force $containerId | Out-Null
         if ($LASTEXITCODE -ne 0) {
             throw "Failed to remove disposable container $name; remove it manually."

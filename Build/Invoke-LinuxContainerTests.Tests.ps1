@@ -8,7 +8,7 @@ Describe 'Linux container test harness safety' {
 
     AfterAll {
         Remove-Item Function:\global:wslc
-        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId, KlipAroundHarnessFailTests, KlipAroundHarnessFailReport, KlipAroundHarnessTestScript -Scope Global -ErrorAction SilentlyContinue
     }
 
     BeforeEach {
@@ -16,6 +16,9 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessMounts = @()
         $global:KlipAroundHarnessFailCopy = $false
         $global:KlipAroundHarnessInvalidId = $false
+        $global:KlipAroundHarnessFailTests = $false
+        $global:KlipAroundHarnessFailReport = $false
+        $global:KlipAroundHarnessTestScript = $null
         Mock wslc {
             $Arguments = @($args)
             $global:LASTEXITCODE = 0
@@ -34,7 +37,17 @@ Describe 'Linux container test harness safety' {
                     } | ConvertTo-Json -Depth 5
                 }
                 'cp' {
-                    if ($global:KlipAroundHarnessFailCopy) { $global:LASTEXITCODE = 1 }
+                    if ($Arguments[1] -like '*:/work/test-results.xml') {
+                        if ($global:KlipAroundHarnessFailReport) { $global:LASTEXITCODE = 1 }
+                        else { Set-Content -LiteralPath $Arguments[2] -Value '<test-run />' }
+                    }
+                    elseif ($global:KlipAroundHarnessFailCopy) { $global:LASTEXITCODE = 1 }
+                }
+                'exec' {
+                    if ($Arguments -contains '-EncodedCommand') {
+                        $global:KlipAroundHarnessTestScript = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Arguments[-1]))
+                        if ($global:KlipAroundHarnessFailTests) { $global:LASTEXITCODE = 1 }
+                    }
                 }
             }
         }
@@ -78,7 +91,7 @@ Describe 'Linux container test harness safety' {
     It 'passes mkdir flags through when copying the legacy package' {
         $package = Join-Path $TestDrive 'legacy.nupkg'
         Set-Content -LiteralPath $package -Value 'mock package'
-        & $runner -LegacyPackagePath $package
+        & $runner -LegacyPackagePath $package -OutputDirectory $TestDrive
         Should -Invoke wslc -Times 1 -ParameterFilter {
             $args[0] -eq 'exec' -and $args[2] -eq 'mkdir' -and $args[3] -eq '-p'
         }
@@ -89,5 +102,24 @@ Describe 'Linux container test harness safety' {
             $args[0] -eq 'exec' -and $args[4] -eq 'mv -- "$1" "$2"' -and
             $args[6] -eq '/work/artifacts/legacy.nupkg' -and $args[7] -eq '/work/artifacts/KlipAround.1.0.4.nupkg'
         }
+    }
+
+    It 'copies detailed results before removing the container after failed tests' {
+        $global:KlipAroundHarnessFailTests = $true
+        $output = Join-Path $TestDrive 'failed-tests'
+        { & $runner -OutputDirectory $output } | Should -Throw '*wslc exec failed*'
+        $global:KlipAroundHarnessTestScript | Should -Match '\$config\.TestResult\.OutputFormat = ''NUnit3'''
+        $reports = @(Get-ChildItem -LiteralPath $output -Filter 'test-results.xml' -Recurse -File)
+        $reports.Count | Should -Be 1
+        Should -Invoke wslc -Times 1 -ParameterFilter {
+            $args[0] -eq 'cp' -and $args[1] -like '*:/work/test-results.xml'
+        }
+        Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'fails explicitly when the report cannot be retrieved' {
+        $global:KlipAroundHarnessFailReport = $true
+        { & $runner -OutputDirectory (Join-Path $TestDrive 'missing-report') } | Should -Throw '*wslc cp failed*'
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'remove' }
     }
 }

@@ -46,7 +46,16 @@ try {
     $config.Run.PassThru = $true
     $config.Run.Exit = $false
     $config.Run.Throw = $false
+    $testResultsPath = Join-Path $outputPath 'test-results.xml'
+    $config.TestResult.Enabled = $true
+    $config.TestResult.OutputFormat = 'NUnit3'
+    $config.TestResult.OutputPath = $testResultsPath
     $result = Invoke-Pester -Configuration $config
+    $phase = 'report'
+    if (-not (Test-Path -LiteralPath $testResultsPath -PathType Leaf)) {
+        throw 'Pester did not produce the test results report.'
+    }
+    $phase = 'tests'
     $summary = @{
         Status = if ($result.Result -eq 'Passed' -and $result.PassedCount -gt 0 -and $result.FailedCount -eq 0) { 'Passed' } else { 'Failed' }
         Phase = 'tests'

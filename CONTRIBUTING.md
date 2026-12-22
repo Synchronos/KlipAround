@@ -56,13 +56,21 @@ Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
 $config = New-PesterConfiguration
 $config.Run.Path = '.\Tests\KlipAround.Tests.ps1'
 $config.Run.Exit = $true
+New-Item -ItemType Directory -Path '.\TestResults\module' -Force | Out-Null
+$config.TestResult.Enabled = $true
+$config.TestResult.OutputFormat = 'NUnit3'
+$config.TestResult.OutputPath = '.\TestResults\module\test-results.xml'
 Invoke-Pester -Configuration $config
 ```
 
 `Run.Exit` exits that PowerShell process and gives CI a nonzero exit code for
 failures. To inspect results interactively instead, leave `Run.Exit` false,
 set `Run.PassThru` to true, and inspect `FailedCount` and `SkippedCount`.
-Do not treat skipped tests as passed evidence.
+The report is replaced on each run. Pester cannot write it if execution stops
+before reporting; a missing report is not evidence that tests passed.
+Do not treat skipped tests as passed evidence. CI uploads separate module and
+packaging reports for each matrix job, including when a test step fails.
+Reports can contain sensitive failure details; handle them accordingly.
 
 ### Detailed code coverage
 
@@ -147,6 +155,10 @@ Import-Module Pester -RequiredVersion 6.2.0
 $config = New-PesterConfiguration
 $config.Run.Path = '.\Build\New-KlipAroundPackage.Tests.ps1'
 $config.Run.Exit = $true
+New-Item -ItemType Directory -Path '.\TestResults\packaging' -Force | Out-Null
+$config.TestResult.Enabled = $true
+$config.TestResult.OutputFormat = 'NUnit3'
+$config.TestResult.OutputPath = '.\TestResults\packaging\test-results.xml'
 Invoke-Pester -Configuration $config
 ```
 
@@ -220,11 +232,13 @@ clipboard and do not restore it.
     -OutputDirectory C:\path\to\existing\results
 ```
 
-Add `-DisableVGpu` only when software rendering is needed. The runner reports
-test counts and hashes in the run's output directory; a skipped case is not a
-pass. If native transfers fail after the suite, the result retains the suite
-counts and records limited failure details without copying arbitrary exception
-messages. The Sandbox remains open after the run. Staged inputs and results
+Add `-DisableVGpu` only when software rendering is needed. The suite writes
+`test-results.xml` with individual NUnit3 outcomes and `result.json` with counts
+and hashes in the run's output directory; a skipped case is not a pass. If
+Pester cannot produce its report, the run fails. If native transfers fail after
+the suite, the result retains the suite counts and records limited failure
+details without copying arbitrary exception messages. The Sandbox remains open
+after the run. Staged inputs and results
 persist on the host until removed; handle them as potentially sensitive test data.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
 
@@ -330,8 +344,13 @@ copy the optional legacy package unless `-LegacyPackagePath` is supplied.
 The runner copies it into the container's artifacts directory and renames it
 to `KlipAround.1.0.4.nupkg` if necessary; the tests verify its SHA-256.
 Check the reported skips. Use `-PesterVersion` if the image was built with a
-different Pester version. If cleanup reports a failure, remove only the named
-disposable container after inspecting it.
+different Pester version. Before removing the container, the runner copies its
+NUnit3 `test-results.xml` into a unique directory under `TestResults`, including
+after a test failure. Use `-OutputDirectory` to choose another parent directory.
+The runner reports an error if the report cannot be retrieved; failures before
+Pester writes a report cannot produce one. If retrieval fails, the runner
+retains the container for inspection and manual cleanup. If cleanup reports a
+failure, remove only the named disposable container after inspecting it.
 
 Run the probe and transfer cases using that private display, record actual
 pass/fail/skip counts and exit codes, and discard the test container afterward.

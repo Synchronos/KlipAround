@@ -136,6 +136,8 @@ Describe 'Windows Sandbox suite result reporting' {
     BeforeAll {
         $suite = Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1'
         $shell = (Get-Process -Id $PID).Path
+        $realPesterPath = (Get-Module Pester).ModuleBase
+        $realPesterVersion = (Get-Module Pester).Version.ToString()
     }
 
     BeforeEach {
@@ -148,9 +150,16 @@ Describe 'Windows Sandbox suite result reporting' {
         New-ModuleManifest -Path (Join-Path $pesterPath 'Pester.psd1') -RootModule 'Pester.psm1' -ModuleVersion '5.7.1'
         @'
 function New-PesterConfiguration {
-    @{ Run = @{ Path = ''; PassThru = $false; Exit = $false; Throw = $false } }
+    @{ Run = @{ Path = ''; PassThru = $false; Exit = $false; Throw = $false }; TestResult = @{} }
 }
 function Invoke-Pester {
+    param($Configuration)
+    if (-not $Configuration.TestResult.Enabled -or $Configuration.TestResult.OutputFormat -ne 'NUnit3') {
+        throw 'Test result reporting was not configured.'
+    }
+    if (-not $env:KLIP_TEST_OMIT_REPORT) {
+        '<test-run />' | Set-Content -LiteralPath $Configuration.TestResult.OutputPath
+    }
     @{ Result = 'Passed'; PassedCount = 2; FailedCount = 0; SkippedCount = 1 }
 }
 Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
@@ -183,6 +192,7 @@ Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
         $result.Failed | Should -Be 0
         $result.Skipped | Should -Be 1
         $result.NativeError | Should -BeExactly 'Native raw sender endpoint failed with exit code 1.'
+        Test-Path -LiteralPath (Join-Path $outputPath 'test-results.xml') | Should -BeTrue
     }
 
     It 'does not copy arbitrary exception messages into the result' {
@@ -204,6 +214,56 @@ Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
         $result.Passed | Should -Be 2
         $result.ErrorType | Should -Not -BeNullOrEmpty
         $content | Should -Not -Match 'sensitive diagnostic text'
+    }
+
+    It 'fails if Pester does not produce a report' {
+        $originalProfile = $env:USERPROFILE
+        $originalOmit = $env:KLIP_TEST_OMIT_REPORT
+        try {
+            $env:USERPROFILE = $profilePath
+            $env:KLIP_TEST_OMIT_REPORT = '1'
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+            $env:KLIP_TEST_OMIT_REPORT = $originalOmit
+        }
+        $process.ExitCode | Should -Be 1
+        $result = Get-Content -LiteralPath (Join-Path $outputPath 'result.json') -Raw | ConvertFrom-Json
+        $result.Status | Should -BeExactly 'Failed'
+        $result.Phase | Should -BeExactly 'report'
+    }
+
+    It 'writes individual passed, failed, and skipped results with real Pester' {
+        Copy-Item -Path (Join-Path $realPesterPath '*') -Destination $pesterPath -Recurse -Force
+        $settings = Get-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion = $realPesterVersion
+        $settings.NativeClipboard = $false
+        $settings | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json')
+        $testsPath = Join-Path $projectPath 'Tests'
+        [void](New-Item -ItemType Directory -Path $testsPath)
+        @'
+Describe 'Report fixture' {
+    It 'passes' { 1 | Should -Be 1 }
+    It 'fails' { 1 | Should -Be 2 }
+    It 'is skipped' -Skip { throw 'not executed' }
+}
+'@ | Set-Content -LiteralPath (Join-Path $testsPath 'KlipAround.Tests.ps1')
+        $originalProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = $profilePath
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+        }
+        $process.ExitCode | Should -Be 1
+        [xml]$report = Get-Content -LiteralPath (Join-Path $outputPath 'test-results.xml') -Raw
+        @($report.SelectNodes('//test-case[@result="Passed"]')).Count | Should -Be 1
+        @($report.SelectNodes('//test-case[@result="Failed"]')).Count | Should -Be 1
+        @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
     }
 }
 

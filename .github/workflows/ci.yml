@@ -43,6 +43,10 @@ jobs:
           $config = New-PesterConfiguration
           $config.Run.Path = './Tests/KlipAround.Tests.ps1'
           $config.Run.Exit = $true
+          New-Item -ItemType Directory -Path './TestResults/module' -Force | Out-Null
+          $config.TestResult.Enabled = $true
+          $config.TestResult.OutputFormat = 'NUnit3'
+          $config.TestResult.OutputPath = './TestResults/module/test-results.xml'
           Invoke-Pester -Configuration $config
       - name: Analyze and test packaging
         if: matrix.shell == 'pwsh'
@@ -58,4 +62,15 @@ jobs:
           $config = New-PesterConfiguration
           $config.Run.Path = './Build/New-KlipAroundPackage.Tests.ps1'
           $config.Run.Exit = $true
+          New-Item -ItemType Directory -Path './TestResults/packaging' -Force | Out-Null
+          $config.TestResult.Enabled = $true
+          $config.TestResult.OutputFormat = 'NUnit3'
+          $config.TestResult.OutputPath = './TestResults/packaging/test-results.xml'
           Invoke-Pester -Configuration $config
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}-${{ matrix.shell }}
+          path: TestResults/**/test-results.xml
+          if-no-files-found: warn
