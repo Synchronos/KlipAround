@@ -11,9 +11,9 @@ The baseline below describes 1.0.4. The separately identified compression
 extension is implemented on the development branch, not in 1.0.4. Its wire
 contract and bounded-decoder controls have partial approval for the tested
 runtime matrix; the complete feature and distribution are not approved for
-production while validation of the Windows package-manager and online
-installation paths and the overall production review remain incomplete. The
-earlier GZip proposal was rejected.
+production while the overall production review remains incomplete. Offline
+distribution validation is accepted; Gallery installation is a required
+post-deployment check. The earlier GZip proposal was rejected.
 
 ## Transport and compatibility
 
@@ -158,14 +158,15 @@ guarantees.
 
 ## Optional compression extension
 
-**Branch-only implementation; partial approval only:** The GZip-specific design in
+**Branch-only implementation; partial approval only:** The GZip-specific
+design in
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
 records the selected Zstandard candidate and its partial approval. The wire
 contract and bounded-decoder controls are approved for the tested runtime
 matrix; the complete feature and distribution are not approved for production.
-The Windows package-manager and online installation checks and the overall
-production decision remain open.
+The overall production decision remains open. Gallery installation must be
+validated after deployment.
 
 This optional protocol-v2 extension is not present in released KlipAround
 1.0.4. The development branch implements negotiation, a block codec, and

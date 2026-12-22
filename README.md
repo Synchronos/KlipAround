@@ -155,8 +155,9 @@ not cap all decoder-internal or PowerShell process memory. Clipboard ingestion
 and transfer buffers are separate from these per-block limits. The protocol
 and bounded-decoder controls have partial approval for
 the tested runtime matrix, but the complete compression feature and its
-distribution are not approved for production while the Windows
-package-manager and online installation checks remain open.
+distribution are not approved for production. Offline validation is accepted
+for the pre-deployment distribution evaluation; Gallery installation remains
+a required post-deployment check.
 The codec loads in PowerShell's shared process. KlipAround rejects the
 conflicting assembly paths covered by its checks, but does not isolate the
 codec from other modules or guarantee safety for every load order. If a

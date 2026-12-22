@@ -67,3 +67,5 @@ in both directions, with and without authentication. This approval does not
 establish general native clipboard or RDP compatibility, approve the complete
 feature for release, or close T017's Windows package-manager and online
 installation checks. T019 remains open for its overall production decision.
+The later [distribution validation decision](0022-develop-zstandard-on-feature-branch.md#subsequent-distribution-validation-decision-2026-12-22)
+sets Gallery installation validation as a post-deployment gate.

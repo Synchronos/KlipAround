@@ -6,8 +6,9 @@ marked, the compression-branch implementation using the
 [README](../README.md), and [architectural decision records](decisions/README.md).
 The wire contract and bounded-decoder controls have partial approval for the
 tested runtime matrix. The complete branch design and distribution are not
-approved for production while distribution validation and the overall
-production decision remain open.
+approved for production while the overall production decision remains open.
+Offline distribution validation is accepted; Gallery installation requires
+post-deployment validation.
 Where the project has no documented target or guarantee, none is assumed.
 
 The context, container, component, and deployment diagrams use
@@ -448,7 +449,8 @@ bounded-decoder design; full production approval remains open. The revised
 REQ-005 requires finite input, output, frame, and window limits plus
 documentation of available decoder resource controls and residual risks; it
 does not require a complete internal-allocation or process-memory bound.
-Windows package-manager and online distribution validation remain incomplete.
+Offline distribution validation is accepted for the pre-deployment
+evaluation. Gallery installation validation remains a post-deployment gate.
 
 ### Observability and testing
 

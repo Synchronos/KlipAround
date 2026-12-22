@@ -85,8 +85,10 @@
 - This beta prerelease is not approved for production as a complete feature.
   The managed decoder API does not expose an enforced total allocation
   budget, and no process-memory cap is claimed. The branch enforces per-block
-  and frame limits. Windows package-manager and online installation checks
-  and the overall production review remain incomplete. Codec loading shares
+  and frame limits. Offline distribution validation is accepted for the
+  pre-deployment evaluation. Gallery installation is a required
+  post-deployment check, and the overall production review remains incomplete.
+  Codec loading shares
   the PowerShell process:
   detected conflicts fail explicitly, but the codec is not isolated from
   arbitrary modules or load orders. Start a fresh process or use

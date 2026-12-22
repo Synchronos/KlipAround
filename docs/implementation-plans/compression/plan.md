@@ -7,9 +7,9 @@ PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
 The operator has recorded evidence-backed partial T019 approvals, but the
-overall production decision remains open. T017 remains open for Windows
-package-manager, online installation, and supported-runtime distribution and
-loading validation, including Windows and Linux 7.1 through 7.6.
+overall production decision remains open. T017 is complete on the revised
+offline-validation basis. Gallery installation remains untested and is a
+required post-deployment gate under T022.
 Development on the compression branch is authorized;
 production release is not. ADR 0018's GZip
 proposal is rejected.
@@ -94,6 +94,8 @@ authorizes branch development, not production release.
 - **REQ-013**: The feature works on Windows PowerShell 5.1 and PowerShell 7.1
   through 7.7 on Windows and Linux, including reliable
   dependency loading and the supported online and offline installation paths.
+  Offline validation is required before deployment; Gallery installation is
+  validated after deployment before the published release is verified.
   PowerShell 7.0 on .NET Core
   3.1 supports raw-only transfers; the module warns and negotiates raw blocks
   because Zstandard compression is unavailable. Other PowerShell 7 families
@@ -108,8 +110,8 @@ authorizes branch development, not production release.
 Phase 1 evaluation proceeded under ADR 0021. ADR 0022 permits provisional
 Phases 2–5 development on the compression branch while the remaining
 evaluation is deferred. This does not approve a production dependency or
-wire representation; T019 and the deferred checks remain gates for merge
-to main and deployment.
+wire representation; T019 and remaining pre-deployment checks gate merge
+to main and deployment. Gallery installation is a post-deployment gate.
 
 ### Phase 1: Feasibility and baseline
 
@@ -120,8 +122,8 @@ endpoint, then return for a production decision.
 been exercised on the originally scoped runtime matrix. The operator accepted
 the documented evaluation limitations and deferred further T017 and T019
 evaluation to pre-deployment, then requested that T017 resume on 2026-12-16.
-Both tasks remain open; ADR 0022 permits branch development without treating
-those tasks or the production approval gate as complete.
+T017 is complete on the revised offline basis; T019 remains open. ADR 0022
+permits branch development without treating the production gate as complete.
 
 **Dependencies:** None.
 
@@ -204,11 +206,32 @@ untested runtime-specific loading and conflicts, the actual package and
 bootstrap, and online installation. These are not passing results. T017
 remains unchecked because its required evaluation is incomplete.
 
-- [ ] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard
-  candidate's dependency risks and isolated online/offline packaging and loading
-  options on Windows PowerShell 5.1 and PowerShell 7.1 through 7.7 on Windows
-  and Linux; record unresolved conflicts and a proposed distribution approach
-  for decision.
+- [x] T017 [REQ-013, REQ-014] [Plan:1.3] Evaluate and document the Zstandard
+  candidate's dependency risks and offline packaging and loading options on
+  Windows PowerShell 5.1 and PowerShell 7.1 through 7.7 on Windows and Linux;
+  record unresolved conflicts and a proposed distribution approach for decision.
+
+**Operator decision (2026-12-22):** The recorded offline validation is
+sufficient for the pre-deployment distribution evaluation. Gallery installation
+must be validated after deployment under T022; it is not a pre-deployment
+prerequisite or a passing result. This supersedes earlier T017 statements that
+require Windows package-manager and online installation checks before deployment.
+It does not authorize publishing, approve the complete production design, or
+close T019 or T015.
+
+The recorded offline evidence includes actual package extraction and fresh
+codec round-trips on Windows PowerShell 5.1, Windows PowerShell 7.7, and Linux
+PowerShell 7.7, plus isolated bootstrap installation and codec tests and
+subsequent full runtime suites. Detailed reports for Windows and Linux 7.1
+show seven bootstrap tests passed and 27 asset-selection tests passed; the two
+dependency-conflict skips are inapplicable to their selected assets. Earlier
+suite reports retained counts rather than individual outcomes, so per-test
+results are inferred where detailed reports are unavailable. The shared-host
+loading limitation remains accepted for the tested cases; arbitrary
+interleavings are not proven safe.
+
+The dated evidence below records task and approval status at the time; the
+2026-12-22 decision above is the current distribution-validation policy.
 
 **T017 continuation (2026-12-16):** The operator requested resumption of
 T017. The following evaluates checkout commit `4983646`; it does not approve
@@ -471,10 +494,9 @@ validation and dependency/loading work.
 
 The current branch proposal is to bundle runtime-specific managed assets in
 both package and bootstrap and reject an already-loaded codec from a different
-version or path. Remaining T017 work includes actual Windows package-manager
-and online distribution validation for the supported runtime matrix.
-The Linux and Windows 7.1 through 7.6 support decisions also require their
-distribution and loading coverage.
+version or path. At this point, Windows package-manager and online distribution
+validation and the expanded runtime coverage remained open. The later
+2026-12-22 decision above revises the timing and accepts the offline evidence.
 PowerShell 7.0 on .NET Core 3.1 has raw-only support, as recorded below.
 
 **Operator decision (2026-12-17):** For this evaluation branch, accept the
@@ -644,7 +666,7 @@ a bound, approve a design, or unblock merge or deployment.
   evidence; it does not run new decoder, runtime-loading, package-manager,
   online/offline installation, benchmark, compatibility, or full-suite tests.
   Decoder evidence belongs to T016 and implementation tests T005; dependency,
-  distribution, and supported-runtime installation evidence belongs to T017;
+  offline distribution and supported-runtime evidence belongs to T017;
   benchmark evidence belongs to T018; prototype and implemented compatibility
   evidence belongs to T020 and T009; final release-quality checks belong to
   T015. T017 is a prerequisite to a production decision because REQ-013 and
@@ -681,8 +703,8 @@ a bound, approve a design, or unblock merge or deployment.
   for the tested package and offline-bootstrap paths, and accept the observed
   shared-process conflict handling for tested cases. Do not infer safety for
   arbitrary assembly load orders or concurrent loads. Windows
-  package-manager and online installation paths remain unapproved pending
-  T017.
+  package-manager and online installation paths were unapproved at this
+  decision; see the later T022 post-deployment gate.
 - **Scope and remaining gate at the time:** The supported matrix was Windows
   PowerShell 5.1 and PowerShell 7.7 on Windows and Linux, plus raw-only
   transfers on
@@ -839,8 +861,9 @@ internal-allocation, JIT/stack, or process-memory proof. T002 records source
 and package identity, and T020 records all four simulated prototype/legacy
 pairings on the supported matrix.
 
-T017 must complete its required dependency, distribution, and runtime checks
-before T019 can make a production decision. T019 reviews the results from its
+T017 must complete its required dependency, offline distribution, and runtime
+checks before T019 can make a production decision. Gallery installation is
+validated after deployment under T022. T019 reviews the results from its
 evidence-owning tasks and records an explicit production decision; for a go
 decision, it records approval of the production choice and revised design.
 Missing or inconclusive required evidence remains a blocker, not an implicit
@@ -855,7 +878,8 @@ and leaves merge and deployment blocked.
 **Status:** Branch development authorized; production approval remains open.
 
 **Dependencies:** T003 precedes T004, and T005 verifies the implementation.
-T017 and T019 remain open before merge or deployment.
+T017 is complete on the revised offline basis; T019 remains open before merge
+or deployment.
 
 **2.1 — Block representation and bounded decoding** (REQ-002, REQ-003,
 REQ-004, REQ-005, REQ-009, REQ-013). Extend
@@ -1391,7 +1415,7 @@ unavailable runtime or compatibility evidence.
 - [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run
   focused and full checks described in `CONTRIBUTING.md` and
   `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved
-  dependency loading and online/offline packaging; review benchmark evidence
+  dependency loading and offline packaging; review benchmark evidence
   and record results, skips, and limitations in this plan.
 
 **T015 branch verification (2026-12-16):** On checkout commit `933415a`,
@@ -1465,6 +1489,18 @@ unfiltered tests pass on the supported matrix, and analyzer and package checks
 pass. Record commands, counts, skips, and remaining gaps. Required skipped
 checks and unavailable platforms are not claimed as validated.
 
+**5.3 — Post-deployment Gallery verification** (REQ-013). After an explicitly
+authorized publication, validate the exact published package and its online
+installation on the supported runtime matrix. The release is not verified
+until these checks pass. Record failures and do not overwrite the published
+version or move its tag; follow the release checklist.
+
+- [ ] T022 [REQ-013] [Plan:5.3] Verify the published Gallery package and online
+  installation on the supported Windows and Linux runtimes, including
+  package-manager installation, fresh-process import and codec round-trip or
+  the PowerShell 7.0 raw-only fallback. Record the package identity, commands,
+  runtime versions, results, skips, and limitations.
+
 ## Validation and evidence
 
 **Planned:** Use isolated Pester tests and the supported-runtime matrix
@@ -1479,9 +1515,10 @@ runtimes, counts, and limitations.
 The Phase 1 gate requires a verified 1.0.4 package: establish source and
 published-package identity, verify which modules each endpoint loaded, and
 record transfer results separately. Strict decoding and configured
-input/output/frame/window limits, dependency evaluation, packaging/loading,
-and prototype simulation must pass on the supported runtime matrix before
-the explicit production decision. Do not claim a hard process-memory cap.
+input/output/frame/window limits, dependency evaluation, offline
+packaging/loading, and prototype simulation must pass on the supported runtime
+matrix before the explicit production decision. Gallery installation is
+verified after deployment under T022. Do not claim a hard process-memory cap.
 The benchmark currently creates random
 bytes: use a separate matched-input harness for compressible and
 already-compressed data unless the user approves an expanded benchmark
@@ -3158,14 +3195,12 @@ installation remains untested. See the later 7.6 native follow-up above.
 
 ## Decisions, deviations, and open items
 
-- The operator accepted the current T017 and T019 evaluation limitations and
-  deferred further evaluation to pre-deployment. Both remain unchecked;
-  ADR 0022 permits non-production branch work ahead of ADR 0021's original
-  implementation sequence, without changing its production gate. At the deferred
-  checkpoint, verify the unresolved runtime, dependency, packaging, loading,
-  installation, configured input/output/frame/window limits, documented
-  decoder controls and residual risks, and production design rather than
-  treating them as already passed.
+- The operator accepted the T017 offline evidence and moved Gallery
+  installation verification to the post-deployment T022 gate. T019 remains
+  unchecked; ADR 0022 permits non-production branch work without approving the
+  production design. Evaluate the configured input/output/frame/window
+  limits, decoder controls, residual risks, and production design under T019;
+  do not represent the pending Gallery check as passed.
 - [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
   is rejected. [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md)
   approves Zstandard for further testing only. The original GZip task T001

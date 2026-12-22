@@ -143,6 +143,11 @@ instead when one exists.
 
 ## 4. Verify the publication independently
 
+Gallery installation is a required post-deployment gate. Offline validation
+does not establish this path, and the release is not verified until the
+published package passes the checks below. Publication still requires separate
+explicit authorization.
+
 Allow for Gallery indexing delay. Explicitly create the download directory:
 `Save-PSResource -Path` can fail when its target directory does not exist.
 
@@ -162,6 +167,12 @@ if ($downloadHash -ne $candidateHash) { throw 'Published package differs from th
 - [ ] Inspect metadata and contents from the **downloaded** package.
 - [ ] Extract/import it and run its bundled tests in fresh supported
   PowerShell processes. Ensure tests target the download, not the checkout.
+- [ ] Install the exact published version from PowerShell Gallery with the
+  supported package manager in isolated environments for the supported
+  Windows and Linux runtimes. In fresh processes, import the installed module
+  and verify a codec round-trip, or the raw-only fallback on PowerShell 7.0.
+  Record commands, versions, outcomes, skips, and limitations; do not treat
+  unavailable configurations or skipped checks as passes.
 - [ ] Verify normal `Save-PSResource` installation layout in another newly
   created directory, imports, all five functions, both aliases, and help.
 - [ ] Inspect the actual Gallery page: version, README, license, project link,

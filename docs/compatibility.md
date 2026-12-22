@@ -223,7 +223,7 @@ pwsh -NoLogo -NoProfile -File .\Build\Invoke-LinuxRdpTests.ps1 -Image kliparound
 | Windows native two-process file transfer | Verified in seven Sandbox configurations | PowerShell 7.1.7, 7.2.24, 7.3.12, 7.4.22, 7.5.13, 7.6.11, and 7.7.1 each passed raw and compressed guest-local transfers. Other Windows desktops are not established by these tests. |
 | Clipboard-enabled RDP between endpoints | Verified in fifteen configurations | The eight xrdp configurations above and seven Windows host-to-Sandbox configurations each completed four raw/compressed cases in both directions. The 7.1.7 Sandbox used a 7.7.1 host. Hashes matched. None used KlipAround authentication; these were not benchmarks and do not establish general RDP compatibility. |
 | VS Code integrated terminal or PowerShell Integrated Console | No separate certification | Listener fallback is implemented; the record does not establish native end-to-end success for each terminal, extension, or remote-host combination. |
-| Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. This does not establish the online installation path or Windows package-manager behavior; both remain open under T017. |
+| Offline bootstrap payload | Automated coverage | Tests install/import the embedded payload without fetching module files. The operator accepted this offline evidence for pre-deployment evaluation; it does not establish Gallery installation, which remains a required post-deployment check. |
 
 ## Sequential Windows validation (2026-12-21)
 
@@ -252,10 +252,11 @@ its executable had a valid Microsoft signature.
 Networking was disabled throughout. Host clipboard redirection was disabled
 for the suite and guest-local transfers, then enabled for the separate RDP
 run. The RDP test overwrote the host clipboard and did not restore it. The
-20 skipped tests per run are not passes; strict legacy-package, distribution/loading,
-and online-installation checks remain open. CI does not pin Windows 7.1, 7.2,
-7.3, 7.4, or 7.5 jobs. The 7.1, 7.2, and 7.3 runs used Pester 5.7.1 rather
-than CI's Pester 6.2.0.
+20 skipped tests per run are not passes; strict legacy-package checks remain
+open. Offline distribution evidence is accepted for pre-deployment evaluation;
+Gallery installation remains a post-deployment check. CI does not pin Windows
+7.1, 7.2, 7.3, 7.4, or 7.5 jobs. The 7.1, 7.2, and 7.3 runs used Pester 5.7.1
+rather than CI's Pester 6.2.0.
 These results do not establish general RDP compatibility or complete the
 compression feature's production gates.
 

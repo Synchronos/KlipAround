@@ -56,7 +56,10 @@ supersede the rejected GZip decision or grant production approval.
 * T017 remains open for dependency, online/offline distribution, and
   assembly-loading evaluation. T019 owns documenting the available resource
   controls and residual risks and recording the explicit production decision.
-  Merge to main and deployment remain blocked.
+  Merge to main and deployment remain blocked. The later
+  [distribution validation decision](0022-develop-zstandard-on-feature-branch.md#subsequent-distribution-validation-decision-2026-12-22)
+  accepts the offline evidence and moves Gallery installation validation to
+  the post-deployment gate.
 
 ## Confirmation
 
