@@ -75,10 +75,10 @@ compression feature's partial production approvals.
 
 The operator authorized full simulated, private-Xvfb, and Linux-to-Linux RDP
 testing one runtime at a time, with Linux support conditional on passing all
-three tiers. PowerShell 7.1 passed and is now supported on Linux; it remains
-best effort on Windows. These checks used Pester 5.7.1 because CI's Pester
-version did not initialize on this older runtime. This is not a pinned CI
-job or equivalent CI evidence. See the
+three tiers. PowerShell 7.1 passed and is now supported on Linux; at the time
+it remained best effort on Windows. These checks used Pester 5.7.1 because
+CI's Pester version did not initialize on this older runtime. This is not a
+pinned CI job or equivalent CI evidence. See the
 [compatibility record](../compatibility.md#sequential-linux-validation-2026-12-19-utc)
 for exact results, retries, and limits. Distribution/loading validation and
 the compression feature's overall production decision remain open.
@@ -94,7 +94,7 @@ boundaries, tooling deviation, and open gates apply.
 PowerShell 7.4 subsequently passed all three tiers with CI's Pester 6.2.0 and
 is also supported on Linux, with Windows best effort. This completes the
 sequential expansion: PowerShell 7.1 through 7.7 are supported on Linux,
-while 7.1 through 7.6 remain best effort on Windows. The workflow does not
+while 7.1 through 7.6 were then best effort on Windows. The workflow does not
 pin individual runtime-family jobs; the support decision does not close
 distribution/loading or overall production gates.
 
@@ -135,9 +135,19 @@ See the [compatibility record](../compatibility.md#sequential-windows-validation
 
 PowerShell 7.2.24 passed the Sandbox suite (261 passed, 0 failed, 20 skipped),
 both guest-local transfers, and four host-to-Sandbox RDP transfers. PowerShell
-7.2 is supported on Windows; 7.1 remains best effort. The suite used Pester
-5.7.1 rather than CI's version. The inferred skips are inapplicable to the
-tested configuration and do not count against validation; they are not
-passing tests. CI does not pin Windows 7.2, and distribution/loading and
-production gates remain open. See the
+7.2 is supported on Windows; at that time 7.1 remained best effort. The suite
+used Pester 5.7.1 rather than CI's version. The inferred skips are
+inapplicable to the tested configuration and do not count against validation;
+they are not passing tests. CI does not pin Windows 7.2, and
+distribution/loading and production gates remain open. See the
+[compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21).
+
+### Subsequent Windows PowerShell 7.1 support update (2026-12-22)
+
+PowerShell 7.1.7 passed the Sandbox suite (261 passed, 0 failed, 20 skipped),
+both guest-local transfers, and four RDP transfers with a 7.7.1 host. PowerShell
+7.1 is supported on Windows. The detailed suite report identifies 18 Linux-only
+and two inapplicable dependency-conflict skips; these are not passing tests.
+The suite used Pester 5.7.1, not CI's version. CI does not pin Windows 7.1,
+and distribution/loading and production gates remain open. See the
 [compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21).

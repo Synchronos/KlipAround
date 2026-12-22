@@ -57,9 +57,8 @@ as stakeholder-approved priorities or measured service-level objectives. See
 * The clipboard is a shared, text-based, effectively half-duplex channel; other
   applications or users can overwrite its contents.
 * The clipboard's text capacity and update timing vary by environment.
-* Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.6 and 7.7 on
-  Windows, and PowerShell 7.1 through 7.7 on Linux.
-  PowerShell 7.1 through 7.5 on Windows are best effort. PowerShell 7.0 on
+* Supported runtimes are Windows PowerShell 5.1 and PowerShell 7.1 through 7.7
+  on Windows, and PowerShell 7.1 through 7.7 on Linux. PowerShell 7.0 on
   .NET Core 3.1 supports raw-only transfers; the
   module warns and automatically negotiates raw blocks
   because Zstandard compression is unavailable there. Other PowerShell 7

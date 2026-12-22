@@ -10,13 +10,12 @@ context, not current instructions. AI assistants should also read
 
 ## Development setup
 
-Use Windows PowerShell 5.1 or PowerShell 7.6 or 7.7 on Windows. PowerShell
-7.1 through 7.7 are supported on Linux; 7.1 through 7.5 on Windows are best
-effort. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; KlipAround
-warns and automatically negotiates raw blocks because Zstandard compression
-is unavailable there. Other PowerShell 7 versions are best effort and are not
-part of the compatibility guarantee. Keep runtime changes compatible with
-Windows PowerShell 5.1.
+Use Windows PowerShell 5.1 on Windows, or PowerShell 7.1 through 7.7 on
+Windows or Linux. PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers;
+KlipAround warns and automatically negotiates raw blocks because Zstandard
+compression is unavailable there. Other PowerShell 7 versions are best effort
+and are not part of the compatibility guarantee. Keep runtime changes
+compatible with Windows PowerShell 5.1.
 
 The [CI workflow](.github/workflows/ci.yml) is the authoritative dependency and
 validation configuration:

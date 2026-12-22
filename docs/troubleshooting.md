@@ -3,8 +3,7 @@
 Use this guide with the [command help](../README.md#get-help-topics) and
 [compatibility record](compatibility.md). It describes KlipAround 1.0.4,
 with separately marked guidance for compression-branch behavior. PowerShell
-7.6 and 7.7 are supported on Windows and Linux, and PowerShell 7.1 through
-7.5 on Linux. PowerShell 7.1 through 7.5 on Windows are best effort.
+7.1 through 7.7 are supported on Windows and Linux.
 PowerShell 7.0 on .NET Core 3.1
 supports raw-only transfers; when compression is requested, KlipAround warns
 and automatically negotiates raw blocks because Zstandard compression is
