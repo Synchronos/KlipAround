@@ -49,6 +49,10 @@
   raw/compressed transfers, and four host-to-Sandbox RDP transfers with
   matching hashes. The skipped tests remain unverified; this does not establish
   general RDP compatibility or complete the distribution and loading checks.
+- PowerShell 7.4 is now also supported on Windows. PowerShell 7.4.22 passed
+  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
+  raw/compressed transfers, and four host-to-Sandbox RDP transfers with
+  matching hashes. The same skipped-test, RDP, and distribution limits apply.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.

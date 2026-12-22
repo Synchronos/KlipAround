@@ -104,8 +104,18 @@ The operator authorized Windows Sandbox testing one runtime at a time.
 PowerShell 7.5.13 passed the full suite (261 passed, 0 failed, 20 skipped),
 guest-local raw and compressed transfers, and all four host-to-Sandbox RDP
 transfers in both directions. The skipped cases remain unverified. PowerShell
-7.5 is now supported on Windows; 7.1 through 7.4 remain best effort there.
+7.5 is now supported on Windows; at that time 7.1 through 7.4 remained best
+effort there.
 The RDP checks do not establish general RDP compatibility, and the update does
 not close distribution/loading or production gates. CI does not pin a Windows
 7.5 job. See the [compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21)
 for the exact evidence and limits.
+
+### Subsequent Windows PowerShell 7.4 support update (2026-12-21)
+
+PowerShell 7.4.22 passed the Sandbox suite (261 passed, 0 failed, 20 skipped),
+both guest-local raw/compressed transfers, and four host-to-Sandbox RDP
+transfers. PowerShell 7.4 is now supported on Windows; 7.1 through 7.3 remain
+best effort. Skips remain unverified, CI does not pin Windows 7.4, and the
+distribution/loading and production gates remain open. See the
+[compatibility record](../compatibility.md#sequential-windows-validation-2026-12-21).
