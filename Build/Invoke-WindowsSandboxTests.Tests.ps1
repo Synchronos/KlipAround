@@ -196,6 +196,34 @@ Export-ModuleMember -Function New-PesterConfiguration, Invoke-Pester
 }
 
 Describe 'Windows Sandbox native endpoint status' {
+    It 'runs both raw and compressed endpoint phases' {
+        $inputPath = Join-Path $TestDrive 'native-both'
+        [void](New-Item -ItemType Directory -Path $inputPath)
+        @'
+param($Role, $Manifest, $SessionId, $Marker, $Mode, $Path)
+if ($Role -eq 'sender') {
+    $kind = if ($Mode -eq 'raw') { 'raw' } else { 'zstd' }
+    Set-Content -LiteralPath $Marker -Value $kind
+}
+else {
+    Start-Sleep -Seconds 5
+    [IO.File]::WriteAllBytes((Join-Path $Path 'source.bin'), [Text.Encoding]::ASCII.GetBytes(('synthetic-data-' * 1500)))
+}
+'@ | Set-Content -LiteralPath (Join-Path $inputPath 'RdpClipboardEndpoint.ps1')
+        $originalTemp = $env:TEMP
+        try {
+            $env:TEMP = $TestDrive
+            $results = @(& (Join-Path $PSScriptRoot 'WindowsSandboxNative.ps1') -InputPath $inputPath)
+        }
+        finally {
+            $env:TEMP = $originalTemp
+        }
+        $results.Count | Should -Be 2
+        $results[0].Mode | Should -BeExactly 'raw'
+        $results[1].Mode | Should -BeExactly 'compressed'
+        @($results | Where-Object Status -ne 'Passed').Count | Should -Be 0
+    }
+
     It 'reports the exit code when the receiver exits before the sender' {
         $inputPath = Join-Path $TestDrive 'native-input'
         [void](New-Item -ItemType Directory -Path $inputPath)
