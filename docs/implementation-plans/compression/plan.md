@@ -1455,11 +1455,25 @@ before deciding whether any checks need repeating.
 The earlier full suites do not by themselves establish T015's required
 strict legacy-runner result on every runtime. Windows 5.1 and 7.7 passed
 that runner below, and Linux 7.6 has the earlier strict result. Older
-PowerShell 7.0–7.3 runtimes used Pester 5.7.1 where 6.2.0 did not initialize;
-the strict runner currently requires 6.2.0. Other runtimes without a
-strict-runner result also remain to be reconciled. These are outstanding
-evidence or tooling gaps, not reasons to rerun already validated full
-suites automatically. T015 remains open.
+PowerShell 7.0–7.3 runs used Pester 5.7.1; the strict runner currently
+requires 6.2.0. Other runtimes without a strict-runner result also remain to
+be reconciled. These are outstanding evidence or tooling gaps, not reasons to
+rerun already validated full suites automatically. T015 remains open.
+
+**Approved Pester selection (2026-12-22):** Prefer Pester 6.2.0 and use the
+5.7.1 fallback for the older runtimes below. Do not repeat known Pester 6.2.0
+initialization failures.
+
+| Environment | Pester |
+| --- | --- |
+| Windows PowerShell 5.1 | 6.2.0 |
+| PowerShell 7.0–7.3, Windows/Linux | 5.7.1 fallback |
+| PowerShell 7.4–7.7, Windows/Linux | 6.2.0 |
+
+Pester 6.2.0 failed to initialize in the tested Linux 7.0–7.3 environments
+and failed on Windows 7.1 and 7.3. Its behavior on Windows 7.0 and 7.2 was
+not separately verified; the table records the approved fallback choice,
+not observed failures on those two Windows versions.
 
 **T015 post-beta Windows 7.7 verification (2026-12-22):** The checkout at
 `3dcfedb` ran PowerShell 7.7.1 and Pester 6.2.0 in Windows Sandbox using the
