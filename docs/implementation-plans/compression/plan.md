@@ -1466,6 +1466,37 @@ pwsh -NoLogo -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyC
 These are Windows 7.7 results only, not a completed supported-runtime matrix.
 T015 remains open for its remaining checks.
 
+**T015 post-beta Windows PowerShell 5.1 verification (2026-12-22):** The
+checkout at `1b8c172` ran Windows PowerShell 5.1.26100.10248 with Pester
+6.2.0 in Windows Sandbox. The unfiltered suite passed 262, failed 0, and
+skipped 19 (exit 0). The saved NUnit report identifies all 19 as Linux-only;
+all four simulated legacy sender/receiver and authentication cases passed.
+Approved guest-local raw and compressed synthetic transfers passed with
+matching hashes and expected block encodings. Networking and host clipboard
+redirection were disabled; RDP was not repeated. Cleanup removed the staged
+inputs and configuration, released the lock, and preserved the reports.
+
+```powershell
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-WindowsSandboxTests.ps1 -ExpectedVersion 5.1.26100.10248 -PesterDirectory <pester-6.2.0-directory> -PesterVersion 6.2.0 -OutputDirectory <session-reports> -NativeClipboard -ApproveClipboardUse
+```
+
+In fresh host Windows PowerShell 5.1 processes, the same focused selection
+passed 87, failed 0, skipped 0, and did not run 194. The strict legacy run
+passed 25, failed 0, skipped the inapplicable Linux native transfer, and did
+not run 255; all four required legacy cases passed. The runner's own tests
+passed 7 of 7. Each saved an NUnit report and exited 0; none accessed the
+native clipboard. The first strict invocation failed before testing because
+Pester was not found on the child process's module path. Setting the module
+path inside that process produced the passing retry:
+
+```powershell
+$env:PSModulePath = 'C:\Program Files\PowerShell\Modules;' + $env:PSModulePath
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+.\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session-reports>
+```
+
+These results do not complete the remaining runtime matrix; T015 stays open.
+
 **T015 branch verification (2026-12-16):** On checkout commit `933415a`,
 the verified 1.0.4 package matched the previously recorded SHA-256. All runs
 used Pester 6.2.0 and set `KLIPAROUND_TEST_REAL_CLIPBOARD=0`. Each runtime
