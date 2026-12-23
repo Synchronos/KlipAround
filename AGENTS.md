@@ -23,6 +23,9 @@ Follow [the existing checks](CONTRIBUTING.md#run-the-existing-checks) and the [C
 - Run the smallest relevant checks before broader validation.
 - Run PSScriptAnalyzer (errors only) and packaging checks in PowerShell 7.
 - For documentation-only changes, validate links, anchors, and diagrams. Run module tests when executable examples or validation tooling change.
+- Never link from tracked files to Git-ignored files. Use tracked summaries or
+  stable published evidence instead; identify unavailable reports without
+  implying they remain accessible. Check local link targets before committing.
 - Report executed commands, results, skips, failures, and limitations accurately.
 - Never treat skipped, filtered, or simulated tests as evidence of complete validation or native platform support.
 

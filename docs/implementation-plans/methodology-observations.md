@@ -147,13 +147,20 @@ repository-wide constitution.
 - Pester 6.2.0 cannot initialize on some target runtimes; the approved
   compatibility matrix uses Pester 5.7.1 for PowerShell 7.0–7.3. Select
   tooling before testing rather than retrying known incompatibilities.
-- Cleanup removed reports older than the operator's cutoff, including reports
-  referenced by an archived coverage plan. That plan now identifies its
-  unavailable local reports. The planning guide calls for checking references
-  before removal and distinguishes historical summaries from retained evidence.
+- Cleanup removed 39 evidence report files and two smoke outputs older than the
+  operator's cutoff, including reports referenced by an archived coverage plan.
+  That plan now identifies its unavailable local reports. The planning guide
+  calls for checking references before removal and distinguishes historical
+  summaries from retained evidence.
+- A tracked plan linked to Git-ignored local reports that other checkouts
+  could not resolve; cleanup also made them unavailable locally.
+  [AGENTS.md](../../AGENTS.md) now prohibits links from tracked files to
+  Git-ignored files and requires checking local targets; use tracked summaries
+  or stable published evidence.
 - The original Sandbox lock was scoped to one output directory and did not
   coordinate launches from different directories. A process check alone is
-  not an atomic machine-wide lock.
+  not an atomic machine-wide lock. The updated runner uses a shared atomic
+  lock; it cannot coordinate older runners or manually launched Sandboxes.
 - Offline distribution checks do not prove installation from the Gallery or
   how the Gallery renders release notes. The existing
   [release checklist](../releasing.md) requires those checks after publication;
