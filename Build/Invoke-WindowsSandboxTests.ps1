@@ -73,6 +73,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1')
 $recommendedPester = $null
 if ($ExpectedVersion -match '^(\d+)\.(\d+)(?:\.|$)') {
     $runtimeMajor = [int]$Matches[1]
@@ -116,19 +117,32 @@ $root = Split-Path $PSScriptRoot -Parent
 if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
     throw 'OutputDirectory must be an existing directory.'
 }
-if (-not (Test-Path -LiteralPath (Join-Path $PesterDirectory 'Pester.psd1') -PathType Leaf)) {
+$pesterManifestPath = Join-Path $PesterDirectory 'Pester.psd1'
+if (-not (Test-Path -LiteralPath $pesterManifestPath -PathType Leaf)) {
     throw 'PesterDirectory must contain Pester.psd1.'
+}
+$pesterManifest = Import-PowerShellDataFile -LiteralPath $pesterManifestPath -ErrorAction Stop
+$manifestVersion = $null
+if (-not [version]::TryParse([string]$pesterManifest.ModuleVersion, [ref]$manifestVersion)) {
+    throw 'PesterDirectory must contain a manifest with a valid ModuleVersion.'
+}
+if ($manifestVersion -ne $PesterVersion) {
+    throw "PesterDirectory contains version $manifestVersion, but version $PesterVersion was selected."
 }
 if ($RuntimeDirectory -and -not (Test-Path -LiteralPath (Join-Path $RuntimeDirectory 'pwsh.exe') -PathType Leaf)) {
     throw 'RuntimeDirectory must contain pwsh.exe.'
 }
 $outputRoot = (Resolve-Path -LiteralPath $OutputDirectory).Path
-$lockPath = Join-Path $outputRoot '.windows-sandbox.lock'
-if (-not $PrepareOnly -and (Test-Path -LiteralPath $lockPath)) {
-    if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
-        throw "The Sandbox lock path '$lockPath' exists but is not a file. Inspect it and any active Sandbox before continuing."
+$legacyLockPath = Join-Path $outputRoot '.windows-sandbox.lock'
+$lockPath = Get-KlipSandboxMachineLockPath
+if (-not $PrepareOnly -and (Test-Path -LiteralPath $legacyLockPath)) {
+    throw 'A Windows Sandbox run is locked in this output directory. Clean its completed run before starting another.'
+}
+if (-not $PrepareOnly) {
+    Assert-KlipSandboxLockDirectory -LockPath $lockPath
+    if (Test-Path -LiteralPath $lockPath) {
+        throw 'A Windows Sandbox run owns the machine-wide lock. Clean its completed run before starting another.'
     }
-    throw "A Windows Sandbox run is locked at '$lockPath'. Clean its completed run before starting another."
 }
 if (-not $PrepareOnly -and @(Get-Process -Name WindowsSandbox, WindowsSandboxClient, WindowsSandboxRemoteSession, WindowsSandboxServer, vmmemWindowsSandbox -ErrorAction SilentlyContinue).Count -gt 0) {
     throw 'Close the existing Windows Sandbox before starting a new run.'
@@ -194,6 +208,7 @@ $files = @(Get-ChildItem -LiteralPath $project -File -Recurse | ForEach-Object {
     PesterVersion = $PesterVersion.ToString()
     Portable = [bool]$RuntimeDirectory
     NativeClipboard = [bool]$NativeClipboard
+    MachineLock = -not [bool]$PrepareOnly
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Encoding UTF8
 
 $escape = { param($value) [Security.SecurityElement]::Escape([string]$value) }
@@ -236,29 +251,18 @@ $lockInfo = @{
     Mode = if ($RdpClipboard) { 'RdpClipboard' } elseif ($NativeClipboard) { 'NativeClipboard' } else { 'Suite' }
     CreatedUtc = [DateTime]::UtcNow.ToString('o')
 }
-$lockContent = $lockInfo | ConvertTo-Json -Depth 3
-$temporaryLockPath = Join-Path $outputRoot ('.windows-sandbox-lock-' + [guid]::NewGuid().ToString('N') + '.tmp')
 $lockCreated = $false
 try {
-    [IO.File]::WriteAllText($temporaryLockPath, $lockContent, [Text.UTF8Encoding]::new($false))
-    try {
-        [IO.File]::Move($temporaryLockPath, $lockPath)
-        $lockCreated = $true
-    }
-    catch [IO.IOException] {
-        if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
-            throw 'Another Windows Sandbox test run acquired the lock while this run was staging.'
-        }
-        throw
-    }
+    New-KlipSandboxRunLock -LockPath $lockPath -LockInfo $lockInfo
+    $lockCreated = $true
 }
 finally {
-    if (Test-Path -LiteralPath $temporaryLockPath -PathType Leaf) {
-        Remove-Item -LiteralPath $temporaryLockPath -Force -ErrorAction Stop
-    }
     if (-not $lockCreated -and (Test-Path -LiteralPath $run -PathType Container)) {
         Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction Stop
     }
+}
+if (@(Get-Process -Name WindowsSandbox, WindowsSandboxClient, WindowsSandboxRemoteSession, WindowsSandboxServer, vmmemWindowsSandbox -ErrorAction SilentlyContinue).Count -gt 0) {
+    throw 'Windows Sandbox became active while staging. The lock and staged run were retained; inspect both before cleanup.'
 }
 if ($RdpClipboard) {
     Write-Host 'RDP tests overwrite the host clipboard and do not restore it.'

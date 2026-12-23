@@ -2,9 +2,11 @@ Describe 'Windows Sandbox suite configuration' {
     BeforeAll {
         $runner = Join-Path $PSScriptRoot 'Invoke-WindowsSandboxTests.ps1'
         $pester = Join-Path $TestDrive 'pester'
+        $fallbackPester = Join-Path $TestDrive 'fallback-pester'
         $runtime = Join-Path $TestDrive 'runtime'
-        [void](New-Item -ItemType Directory -Path $pester, $runtime)
-        Set-Content -LiteralPath (Join-Path $pester 'Pester.psd1') -Value 'test'
+        [void](New-Item -ItemType Directory -Path $pester, $fallbackPester, $runtime)
+        New-ModuleManifest -Path (Join-Path $pester 'Pester.psd1') -ModuleVersion '6.2.0'
+        New-ModuleManifest -Path (Join-Path $fallbackPester 'Pester.psd1') -ModuleVersion '5.7.1'
         Set-Content -LiteralPath (Join-Path $runtime 'pwsh.exe') -Value 'test'
     }
 
@@ -74,10 +76,19 @@ Describe 'Windows Sandbox suite configuration' {
                 @{ Runtime = '7.3.12'; Pester = '5.7.1' },
                 @{ Runtime = '7.4.22'; Pester = '6.2.0' }
             )) {
-            $prepared = & $runner -ExpectedVersion $case.Runtime -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+            $pesterDirectory = if ($case.Pester -eq '5.7.1') { $fallbackPester } else { $pester }
+            $prepared = & $runner -ExpectedVersion $case.Runtime -PesterDirectory $pesterDirectory -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
             $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
             $settings.PesterVersion | Should -BeExactly $case.Pester
         }
+    }
+
+    It 'rejects a Pester directory that does not match the selected version before staging' {
+        $outputRoot = Join-Path $TestDrive 'mismatched-pester'
+        [void](New-Item -ItemType Directory -Path $outputRoot)
+        { & $runner -ExpectedVersion '7.3.12' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $outputRoot -PrepareOnly } |
+            Should -Throw '*contains version 6.2.0, but version 5.7.1 was selected*'
+        @(Get-ChildItem -LiteralPath $outputRoot -Force).Count | Should -Be 0
     }
 
     It 'requires and records a reason for a different Pester version' {
@@ -120,6 +131,27 @@ Describe 'Windows Sandbox suite configuration' {
         @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'sandbox-*').Count | Should -Be 0
     }
 
+    It 'refuses another output directory when the machine-wide lock is held' {
+        $fixture = Join-Path $TestDrive 'machine-lock-runner'
+        $build = Join-Path $fixture 'Build'
+        $machineBase = Join-Path $fixture 'machine'
+        $lockDirectory = Join-Path $machineBase 'KlipAround\WindowsSandbox'
+        $outputRoot = Join-Path $fixture 'different-output'
+        [void](New-Item -ItemType Directory -Path $build, $lockDirectory, $outputRoot -Force)
+        Copy-Item -LiteralPath $runner -Destination (Join-Path $build 'Invoke-WindowsSandboxTests.ps1')
+        $helper = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Raw
+        $expression = '[Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)'
+        if (-not $helper.Contains($expression)) { throw 'Lock helper fixture no longer matches the shared-path expression.' }
+        $testBase = $machineBase.Replace("'", "''")
+        $helper.Replace($expression, "'$testBase'") |
+            Set-Content -LiteralPath (Join-Path $build 'WindowsSandboxLock.ps1')
+        @{ RunDirectory = (Join-Path $fixture 'other-output\sandbox-11111111111111111111111111111111') } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $lockDirectory 'sandbox.lock')
+        { & (Join-Path $build 'Invoke-WindowsSandboxTests.ps1') -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $outputRoot } |
+            Should -Throw '*owns the machine-wide lock*'
+        @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'sandbox-*').Count | Should -Be 0
+    }
+
     It 'requires explicit approval for native clipboard tests' {
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -NativeClipboard -PrepareOnly } | Should -Throw '*explicit operator approval*'
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -ApproveClipboardUse -PrepareOnly } | Should -Throw '*requires -NativeClipboard*'
@@ -159,12 +191,81 @@ Describe 'Windows Sandbox suite configuration' {
             Set-Content -LiteralPath (Join-Path $root $file) -Value 'test'
         }
         Copy-Item -LiteralPath $runner -Destination (Join-Path $root 'Build')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Destination (Join-Path $root 'Build')
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1') -Destination (Join-Path $root 'Build')
         $prepared = & (Join-Path $root 'Build\Invoke-WindowsSandboxTests.ps1') -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -PrepareOnly
         $project = Join-Path $prepared.RunDirectory 'input\project'
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\codec.dll') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\unrelated.txt') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $project 'Tests\unrelated.txt') | Should -BeFalse
+    }
+}
+
+Describe 'Windows Sandbox machine-wide lock' {
+    BeforeAll {
+        $lockHelper = Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1'
+        . $lockHelper
+    }
+
+    BeforeEach {
+        $lockDirectory = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        [void](New-Item -ItemType Directory -Path $lockDirectory)
+        $lockPath = Join-Path $lockDirectory 'sandbox.lock'
+        $firstRun = Join-Path $TestDrive 'first\sandbox-11111111111111111111111111111111'
+        $secondRun = Join-Path $TestDrive 'second\sandbox-22222222222222222222222222222222'
+    }
+
+    It 'allows only one concurrent run across different output directories' {
+        $jobs = @(
+            Start-Job -ScriptBlock {
+                param($helper, $path, $run)
+                . $helper
+                try {
+                    New-KlipSandboxRunLock -LockPath $path -LockInfo @{ RunDirectory = $run }
+                    'acquired'
+                }
+                catch {
+                    if ($_.Exception.Message -notlike '*owns the machine-wide lock*') { throw }
+                    'blocked'
+                }
+            } -ArgumentList $lockHelper, $lockPath, $firstRun
+            Start-Job -ScriptBlock {
+                param($helper, $path, $run)
+                . $helper
+                try {
+                    New-KlipSandboxRunLock -LockPath $path -LockInfo @{ RunDirectory = $run }
+                    'acquired'
+                }
+                catch {
+                    if ($_.Exception.Message -notlike '*owns the machine-wide lock*') { throw }
+                    'blocked'
+                }
+            } -ArgumentList $lockHelper, $lockPath, $secondRun
+        )
+        try {
+            $results = @($jobs | Wait-Job | Receive-Job -ErrorAction Stop)
+            @($results | Where-Object { $_ -eq 'acquired' }).Count | Should -Be 1
+            @($results | Where-Object { $_ -eq 'blocked' }).Count | Should -Be 1
+            @($firstRun, $secondRun) | Should -Contain (Get-KlipSandboxRunLock -LockPath $lockPath).RunDirectory
+        }
+        finally {
+            $jobs | Remove-Job -Force
+        }
+    }
+
+    It 'does not release another run lock and retains a stale lock until cleanup' {
+        New-KlipSandboxRunLock -LockPath $lockPath -LockInfo @{ RunDirectory = $firstRun }
+        { Remove-KlipSandboxRunLock -LockPath $lockPath -RunDirectory $secondRun } | Should -Throw '*different or invalid run*'
+        { New-KlipSandboxRunLock -LockPath $lockPath -LockInfo @{ RunDirectory = $secondRun } } | Should -Throw '*owns the machine-wide lock*'
+        Remove-KlipSandboxRunLock -LockPath $lockPath -RunDirectory $firstRun
+        New-KlipSandboxRunLock -LockPath $lockPath -LockInfo @{ RunDirectory = $secondRun }
+        (Get-KlipSandboxRunLock -LockPath $lockPath).RunDirectory | Should -BeExactly $secondRun
+    }
+
+    It 'fails closed when the shared lock directory is not provisioned' {
+        { New-KlipSandboxRunLock -LockPath (Join-Path $lockDirectory 'missing\sandbox.lock') -LockInfo @{ RunDirectory = $firstRun } } |
+            Should -Throw '*not provisioned*'
+        Test-Path -LiteralPath (Join-Path $lockDirectory 'missing') | Should -BeFalse
     }
 }
 
@@ -358,12 +459,27 @@ exit 0
 
 Describe 'Windows Sandbox cleanup runner' {
     BeforeAll {
-        $cleanupRunner = Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1'
+        $fixture = Join-Path $TestDrive 'cleanup-fixture'
+        [void](New-Item -ItemType Directory -Path $fixture)
+        $cleanupRunner = Join-Path $fixture 'Invoke-WindowsSandboxCleanup.ps1'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1') -Destination $cleanupRunner
+        $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Raw
+        $expression = '[Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)'
+        if (-not $source.Contains($expression)) { throw 'Lock helper fixture no longer matches the shared-path expression.' }
+        $testBase = $TestDrive.Replace("'", "''")
+        $source.Replace($expression, "'$testBase'") |
+            Set-Content -LiteralPath (Join-Path $fixture 'WindowsSandboxLock.ps1')
+        $machineLockDirectory = Join-Path $TestDrive 'KlipAround\WindowsSandbox'
+        [void](New-Item -ItemType Directory -Path $machineLockDirectory -Force)
+        $machineLockPath = Join-Path $machineLockDirectory 'sandbox.lock'
     }
 
     BeforeEach {
         Mock Get-CimInstance {}
         Mock Get-Process {}
+        if (Test-Path -LiteralPath $machineLockPath) {
+            Remove-Item -LiteralPath $machineLockPath -Force
+        }
         $resultsRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         [void](New-Item -ItemType Directory -Path $resultsRoot)
         $runPath = Join-Path $resultsRoot ('sandbox-' + [guid]::NewGuid().ToString('N'))
@@ -392,6 +508,36 @@ Describe 'Windows Sandbox cleanup runner' {
         Test-Path -LiteralPath (Join-Path $runPath 'sandbox.wsb') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $outputPath 'result.json') | Should -BeTrue
         Test-Path -LiteralPath $lockPath | Should -BeFalse
+    }
+
+    It 'releases the matching machine-wide lock and preserves reports' {
+        @{ RunDirectory = $runPath } | ConvertTo-Json | Set-Content -LiteralPath $machineLockPath
+        @{ MachineLock = $true } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runPath 'input\settings.json')
+        $result = & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot
+        $result.LockReleased | Should -BeTrue
+        Test-Path -LiteralPath $machineLockPath | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $outputPath 'result.json') | Should -BeTrue
+    }
+
+    It 'refuses a missing machine-wide lock for a run that requires one' {
+        @{ MachineLock = $true } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runPath 'input\settings.json')
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*machine-wide lock for this run is missing*'
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
+    }
+
+    It 'does not clean a run while another output directory owns the machine lock' {
+        @{ RunDirectory = (Join-Path $TestDrive 'other\sandbox-11111111111111111111111111111111') } |
+            ConvertTo-Json | Set-Content -LiteralPath $machineLockPath
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*different or invalid run*'
+        Test-Path -LiteralPath $machineLockPath | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
+    }
+
+    It 'does not clean a run when the machine-wide lock is invalid' {
+        Set-Content -LiteralPath $machineLockPath -Value '{}'
+        { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*no run directory*'
+        Test-Path -LiteralPath $machineLockPath | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $runPath 'input\staged.txt') | Should -BeTrue
     }
 
     It 'does not remove a lock owned by a different run' {

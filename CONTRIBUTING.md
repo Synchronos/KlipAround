@@ -236,8 +236,9 @@ virtualization setup.
 Provide a verified portable PowerShell distribution and the Pester directory
 for the approved runtime matrix: Pester 5.7.1 for PowerShell 7.0–7.3, and
 Pester 6.2.0 for Windows PowerShell 5.1 and PowerShell 7.4–7.7. The runner
-selects the expected version from `-ExpectedVersion` and checks it in the
-guest. To use a different version or test a runtime outside that matrix,
+selects the expected version from `-ExpectedVersion`, checks the supplied
+manifest before staging, and checks the loaded version in the guest. To use a
+different version or test a runtime outside that matrix,
 specify `-PesterVersion` and `-PesterOverrideReason`; the reason is retained
 in the input manifest, so do not include sensitive information.
 Omit `-RuntimeDirectory` to use the Sandbox's Windows
@@ -275,13 +276,22 @@ runner. It rejects incomplete runs and paths outside this repository's
     -RunDirectory 'C:\path\to\TestResults\sandbox-<run-guid>\output'
 ```
 
-The test runner holds a lock in the output directory from Sandbox launch until
-cleanup completes. It records the run directory, test mode, expected runtime,
-runner PID and process start time, and creation time. Runners using the same
-output directory refuse to start while that lock exists. A PID alone does not
-prove that a process still owns the lock. The lock is not machine-wide, so
-coordinate manually with other users and runners using different output
-directories. Clean each Sandbox run before starting another.
+Before launching, an administrator must provision the machine-wide
+`KlipAround\WindowsSandbox` directory under the Windows common application data
+directory. Restrict its access to trusted test operators and administrators;
+operators need to read, create, and delete lock files there. The runner fails
+if the directory is absent and does not create it or configure permissions.
+The lock contains the run directory, test mode, expected runtime, runner PID
+and process start time, and creation time; treat it as sensitive.
+
+The runner atomically acquires the machine-wide lock until cleanup completes,
+regardless of the chosen output directory. A PID alone does not prove that a
+process still owns the lock. Do not remove a stale or indeterminate lock until
+the run and all Sandbox processes have been inspected. The lock coordinates
+only runners using this mechanism, not older runners or manually launched
+Sandboxes; continue coordinating with other users. The cleanup runner also
+recognizes the earlier output-directory lock. Clean each run before starting
+another.
 For an abandoned run without a result file, pass `-AllowIncomplete` only after
 you have verified that the run has stopped. Use `-ResultsDirectory` when the
 test runner used a non-default output directory.

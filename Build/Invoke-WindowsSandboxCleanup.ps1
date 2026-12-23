@@ -36,6 +36,7 @@ param(
 
 process {
     $ErrorActionPreference = 'Stop'
+    . (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1')
     $resultsRoot = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $ResultsDirectory).Path).TrimEnd([char[]]@('\', '/'))
     $sandboxProcessNames = @(
         'WindowsSandbox',
@@ -84,19 +85,39 @@ process {
         }
     }
 
-    $lockPath = Join-Path $resultsRoot '.windows-sandbox.lock'
-    $lockInfo = $null
-    if (Test-Path -LiteralPath $lockPath) {
-        $lockItem = Get-Item -LiteralPath $lockPath -Force
-        if ($lockItem.PSIsContainer) {
-            throw 'The Sandbox lock path exists as a directory; inspect it manually before continuing.'
+    $machineLockPath = Get-KlipSandboxMachineLockPath
+    $legacyLockPath = Join-Path $resultsRoot '.windows-sandbox.lock'
+    if (Test-Path -LiteralPath (Split-Path -Parent $machineLockPath)) {
+        Assert-KlipSandboxLockDirectory -LockPath $machineLockPath
+    }
+    $lockPaths = @()
+    foreach ($path in @($machineLockPath, $legacyLockPath)) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            continue
         }
-        if (($lockItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw 'The Sandbox lock cannot be a reparse point.'
-        }
-        $lockInfo = Get-Content -LiteralPath $lockPath -Raw | ConvertFrom-Json
-        if (-not $lockInfo.RunDirectory -or [IO.Path]::GetFullPath($lockInfo.RunDirectory) -ine $runPath) {
+        $lockInfo = Get-KlipSandboxRunLock -LockPath $path
+        if ([IO.Path]::GetFullPath($lockInfo.RunDirectory) -ine $runPath) {
             throw 'The Sandbox lock belongs to a different or invalid run; refusing to remove it.'
+        }
+        $lockPaths += $path
+    }
+    $inputPath = Join-Path $runPath 'input'
+    if (Test-Path -LiteralPath $inputPath -PathType Container) {
+        $inputItem = Get-Item -LiteralPath $inputPath -Force
+        if (($inputItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'The staged input directory cannot be a reparse point.'
+        }
+    }
+    $settingsPath = Join-Path $inputPath 'settings.json'
+    if ((Test-Path -LiteralPath $settingsPath -PathType Leaf) -and
+        $machineLockPath -notin $lockPaths) {
+        $settingsItem = Get-Item -LiteralPath $settingsPath -Force
+        if (($settingsItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'The Sandbox settings cannot be a reparse point.'
+        }
+        $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+        if ($settings.MachineLock) {
+            throw 'The machine-wide lock for this run is missing; inspect the run and Sandbox before cleanup.'
         }
     }
 
@@ -161,7 +182,6 @@ process {
     } while ($true)
 
     $removedPaths = @()
-    $inputPath = Join-Path $runPath 'input'
     if (Test-Path -LiteralPath $inputPath -PathType Container) {
         $inputItem = Get-Item -LiteralPath $inputPath -Force
         if (($inputItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -178,15 +198,15 @@ process {
         Remove-Item -LiteralPath $configuration -Force -ErrorAction Stop
         $removedPaths += $configuration
     }
-    if ($null -ne $lockInfo) {
-        Remove-Item -LiteralPath $lockPath -Force -ErrorAction Stop
+    foreach ($path in $lockPaths) {
+        Remove-KlipSandboxRunLock -LockPath $path -RunDirectory $runPath
     }
 
     [pscustomobject]@{
         RunDirectory = $runPath
         Status = 'Cleaned'
         RemovedPaths = $removedPaths
-        LockReleased = ($null -ne $lockInfo)
+        LockReleased = ($lockPaths.Count -gt 0)
         ReportsPath = $outputPath
     }
 }
