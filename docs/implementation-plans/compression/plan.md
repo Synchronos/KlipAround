@@ -1432,6 +1432,40 @@ unavailable runtime or compatibility evidence.
   dependency loading and offline packaging; review benchmark evidence
   and record results, skips, and limitations in this plan.
 
+**T015 post-beta Windows 7.7 verification (2026-12-22):** The checkout at
+`3dcfedb` ran PowerShell 7.7.1 and Pester 6.2.0 in Windows Sandbox using the
+installed runtime files. The unfiltered suite passed 261, failed 0, and
+skipped 20 (exit 0). Its saved NUnit report identifies 18 Linux-only cases
+and two dependency-conflict cases inapplicable to the selected asset. All
+four simulated legacy sender/receiver and authentication cases passed.
+Separate approved guest-local raw and compressed synthetic transfers passed
+with matching hashes and the expected block encodings. Networking and host
+clipboard redirection were disabled. This run did not repeat RDP tests.
+The cleanup runner removed the Sandbox inputs and configuration, released
+the lock, and preserved the result and NUnit reports.
+
+```powershell
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-WindowsSandboxTests.ps1 -RuntimeDirectory <installed-7.7.1-directory> -ExpectedVersion 7.7.1 -PesterDirectory <pester-6.2.0-directory> -PesterVersion 6.2.0 -OutputDirectory <session-reports> -NativeClipboard -ApproveClipboardUse
+```
+
+In fresh Windows host PowerShell 7.7.1 processes, the focused selection listed
+in the earlier T015 verification below passed 87, failed 0, skipped 0, and
+did not run 194 (exit 0). The strict legacy runner below passed 25, failed 0,
+skipped the inapplicable Linux native transfer, and did not run 255 (exit 0);
+it required all four legacy cases. Both saved NUnit reports. The host ran
+.NET 11.0.1 and used Pester 6.2.0; neither run accessed a native clipboard.
+The runner's own tests passed 7 of 7, packaging passed 2 of 2, and the
+contributor-documented errors-only PSScriptAnalyzer check found zero errors.
+Both test files saved NUnit reports. All three checks exited 0.
+
+```powershell
+$env:KLIPAROUND_TEST_REAL_CLIPBOARD = '0'
+pwsh -NoLogo -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -RequireLegacyCompatibility -FullNameFilter '*Multi-file transfer*' -OutputDirectory <session-reports>
+```
+
+These are Windows 7.7 results only, not a completed supported-runtime matrix.
+T015 remains open for its remaining checks.
+
 **T015 branch verification (2026-12-16):** On checkout commit `933415a`,
 the verified 1.0.4 package matched the previously recorded SHA-256. All runs
 used Pester 6.2.0 and set `KLIPAROUND_TEST_REAL_CLIPBOARD=0`. Each runtime
