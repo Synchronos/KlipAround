@@ -49,11 +49,11 @@ to obtain a passing run.
 
 ## Evidence and status at completion
 
-Reviewed on **2026-12-01**. The retained Phase 2 baseline reports are:
-
-- [JaCoCo coverage](../../../TestResults/phase2-final/coverage.xml).
-- [Missed commands](../../../TestResults/phase2-final/missed-commands.csv).
-- [NUnit3 results](../../../TestResults/phase2-final/test-results.xml).
+Reviewed on **2026-12-01**. The Phase 2 baseline reports were
+`TestResults/phase2-final/coverage.xml`, `missed-commands.csv`, and
+`test-results.xml`. They were removed during the operator-directed cleanup
+on 2026-12-23; the summary below is historical and the reports are no longer
+available for independent case-level verification.
 
 These Phase 2 artifacts are ignored, replaceable local files, not committed
 release evidence. The full baseline run used **PowerShell 7.7.0 on Windows /
@@ -129,17 +129,12 @@ cmdlet/listener cases. Native X11 clipboard transfers remain opt-in and were
 skipped; no native clipboard or RDP endpoint was exercised. Linux xclip
 unavailable/display/timeout subprocess tests did run on Ubuntu/WSL, which
 validates those subprocess error cases but does not certify native clipboard
-integration. These reports are ignored local artifacts under `TestResults`:
-
-- [Windows PowerShell 5.1 coverage](../../../TestResults/phase4-windows-pwsh51-final-rerun/coverage.xml),
-  [missed commands](../../../TestResults/phase4-windows-pwsh51-final-rerun/missed-commands.csv),
-  [NUnit results](../../../TestResults/phase4-windows-pwsh51-final-rerun/test-results.xml).
-- [Windows PowerShell 7 coverage](../../../TestResults/phase4-windows-pwsh7-final/coverage.xml),
-  [missed commands](../../../TestResults/phase4-windows-pwsh7-final/missed-commands.csv),
-  [NUnit results](../../../TestResults/phase4-windows-pwsh7-final/test-results.xml).
-- [Ubuntu PowerShell 7 coverage](../../../TestResults/phase4-linux-pwsh7-final/coverage.xml),
-  [missed commands](../../../TestResults/phase4-linux-pwsh7-final/missed-commands.csv),
-  [NUnit results](../../../TestResults/phase4-linux-pwsh7-final/test-results.xml).
+integration. The ignored local coverage, missed-command, and NUnit reports
+under `TestResults/phase4-windows-pwsh51-final-rerun`,
+`TestResults/phase4-windows-pwsh7-final`, and
+`TestResults/phase4-linux-pwsh7-final` were removed during the
+operator-directed cleanup on 2026-12-23. The results here are historical
+summaries, not retained reports.
 
 | Phase | Status at completion |
 | --- | --- |
@@ -150,10 +145,10 @@ integration. These reports are ignored local artifacts under `TestResults`:
 
 ## Coverage goals
 
-1. Every auth-enforcement throw path (nonce validation, mixed-mode, rebinding) has a direct
-   negative test.
-2. The sender retransmission/ACK state machine has in-process assertions on published message
-   order and retry behavior.
+1. Every auth-enforcement throw path (nonce validation, mixed-mode, rebinding)
+   has a direct negative test.
+2. The sender retransmission/ACK state machine has in-process assertions on
+   published message order and retry behavior.
 3. Documented user entry points (session-less receiver start) are tested.
 4. Remaining regions are classified as testable gaps, measurement limitations,
    pending platform checks, or explicit deferrals with rationale.
@@ -191,8 +186,9 @@ review below distinguishes delivery from remaining assertions.
 
 1. **Sender full state machine with mocked waits**
    ([`Send-KlipAround`](../../../Public/Send-KlipAround.ps1))
-   - Extend the existing mocked `Wait-KlipAroundMessage`/`Publish-KlipAroundMessage` harness
-     to script a complete transfer: `HELLO_ACK` → `FILE_META_ACK` → partial `ACK_REPORT`
+   - Extend the existing mocked
+     `Wait-KlipAroundMessage`/`Publish-KlipAroundMessage` harness to script a
+     complete transfer: `HELLO_ACK` → `FILE_META_ACK` → partial `ACK_REPORT`
      with `MissingSeqs` → completing `ACK_REPORT` → `FILE_EOF_ACK` → `FIN_ACK`.
    - Assert published message-type order, SREJ resend of exactly the missing sequences,
      window advance, final `PassThru` file/block totals, and streamed hash.
@@ -202,20 +198,20 @@ review below distinguishes delivery from remaining assertions.
 2. **Auth assertion negative paths**
    ([sender](../../../Public/Send-KlipAround.ps1),
    [receiver](../../../Public/Receive-KlipAround.ps1))
-   - Sender: mocked `HELLO_ACK` with wrong/missing `AuthSenderNonce` → throws sender nonce
-     validation error; mocked follow-up message with changed `AuthReceiverNonce` → throws
-     receiver nonce validation error.
-   - Receiver: mocked second sender message with a different `AuthSenderNonce` → throws
-     rebinding rejection; mocked authenticated `HELLO` with `AuthRequired` absent/false →
-     throws auth-required-HELLO error.
+   - Sender: mocked `HELLO_ACK` with wrong/missing `AuthSenderNonce` → throws
+     sender nonce validation error; mocked follow-up message with changed
+     `AuthReceiverNonce` → throws receiver nonce validation error.
+   - Receiver: mocked second sender message with a different `AuthSenderNonce`
+     → throws rebinding rejection; mocked authenticated `HELLO` with
+     `AuthRequired` absent/false → throws auth-required-HELLO error.
 
 3. **Session-less receiver start**
    ([`Receive-KlipAround`](../../../Public/Receive-KlipAround.ps1))
-   - Mock `Get-KlipAroundClipboardText` to serve a valid sender `HELLO` envelope; call
-     `Receive-KlipAround` without `-SessionId`; assert session binding to the HELLO's
-     session and normal progression to `HELLO_ACK`.
-   - Negative case: malformed clipboard payloads first, then a valid HELLO — assert the
-     malformed-payload warning counter does not abort discovery.
+   - Mock `Get-KlipAroundClipboardText` to serve a valid sender `HELLO`
+     envelope; call `Receive-KlipAround` without `-SessionId`; assert session
+     binding to the HELLO's session and normal progression to `HELLO_ACK`.
+   - Negative case: malformed clipboard payloads first, then a valid HELLO —
+     assert the malformed-payload warning counter does not abort discovery.
 
 4. **[`Expand-KlipAroundDataBlock`](../../../Private/KlipAroundProtocol.ps1) error branches**
    - Single `-TestCases` table: checksum mismatch, declared-length vs actual mismatch,
@@ -249,16 +245,19 @@ review below distinguishes delivery from remaining assertions.
 
 #### Phase 1 deviations from original plan
 
-- **Production fix (strict-mode safe property access):** The auth assertion scriptblocks in
-  `Send-KlipAround.ps1` and `Receive-KlipAround.ps1` read `AuthSenderNonce`/`AuthReceiverNonce`
-  directly; under `Set-StrictMode`, messages genuinely missing those properties threw
-  `PropertyNotFound` instead of the intended diagnostic errors, making the friendly
-  "missing nonce" paths unreachable. Changed to guarded `PSObject.Properties.Name` lookups so
-  the documented validation errors fire. Behavior for well-formed messages is unchanged.
+- **Production fix (strict-mode safe property access):** The auth assertion
+  scriptblocks in `Send-KlipAround.ps1` and `Receive-KlipAround.ps1` read
+  `AuthSenderNonce`/`AuthReceiverNonce` directly; under `Set-StrictMode`,
+  messages genuinely missing those properties threw `PropertyNotFound` instead
+  of the intended diagnostic errors, making the friendly "missing nonce" paths
+  unreachable. Changed to guarded `PSObject.Properties.Name` lookups so the
+  documented validation errors fire. Behavior for well-formed messages is
+  unchanged.
 
 #### Phase 1 validation evidence
 
-- Full Pester suite after Phase 1: **92 passed, 0 failed, 5 skipped** (previously 77 passed).
+- Full Pester suite after Phase 1: **92 passed, 0 failed, 5 skipped**
+  (previously 77 passed).
 
 ### Phase 2 — Remaining protocol assertions and focused unit tests
 

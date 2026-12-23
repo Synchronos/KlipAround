@@ -48,8 +48,9 @@ change the methodology.
   blocked until a strict approach is tested on both runtime families.
   **Addressed in process, not in implementation:** The planning guide and
   compression plan record the gate and dependency. The GZip proposal was
-  later rejected; strict Zstandard feasibility remains open under
-  [ADR 0021](../decisions/0021-evaluate-compression-algorithms.md).
+  later rejected. The operator subsequently approved Zstandard for beta under
+  [ADR 0026](../decisions/0026-approve-compression-for-beta.md), with
+  documented limits; stable production approval remains separate.
 - Test success needs evidence of the required cases, not just an exit code.
   The compatibility runner requires each legacy pairing to pass and verifies
   the package identity. Filtered runs, skipped cases, and simulated transport
@@ -132,3 +133,29 @@ repository-wide constitution.
   preservation of unrelated work. Existing authorization and validation
   requirements still apply. The guidance is not an automated enforcement
   mechanism and does not resolve the earlier uncommitted work by itself.
+
+## Follow-up — 2026-12-23 UTC
+
+- A Windows PowerShell 7.6 Sandbox run was repeated before existing evidence
+  was reconciled. The [planning guide](README.md) now calls for comparing
+  evidence and recording the reason for an intentional rerun before testing.
+- The operator accepted aggregate full-suite results for T015 where individual
+  legacy-case outcomes were not independently established. This is a scoped
+  exception, not evidence that skipped or unknown individual cases passed.
+  The [compression plan](compression/plan.md) records the affected runs and
+  limits; the planning guide requires such exceptions to remain explicit.
+- Pester 6.2.0 cannot initialize on some target runtimes; the approved
+  compatibility matrix uses Pester 5.7.1 for PowerShell 7.0–7.3. Select
+  tooling before testing rather than retrying known incompatibilities.
+- Cleanup removed reports older than the operator's cutoff, including reports
+  referenced by an archived coverage plan. That plan now identifies its
+  unavailable local reports. The planning guide calls for checking references
+  before removal and distinguishes historical summaries from retained evidence.
+- The original Sandbox lock was scoped to one output directory and did not
+  coordinate launches from different directories. A process check alone is
+  not an atomic machine-wide lock.
+- Offline distribution checks do not prove installation from the Gallery or
+  how the Gallery renders release notes. The existing
+  [release checklist](../releasing.md) requires those checks after publication;
+  [ADR 0020](../decisions/0020-use-tagged-release-notes-page.md) records the
+  tagged release-notes page decision.

@@ -86,8 +86,13 @@ each phase rather than repeating it in a second place.
    as the work where practical. Record deviations and new decisions rather than
    rewriting history. Do not mark a task complete when a required check is
    skipped or blocked.
-4. Before validation, identify the required cases, environments, inputs,
-   safety restrictions, and pass conditions. Record commands, actual case
+4. Before validation, reconcile existing evidence with the required cases,
+   source revision and worktree state, runtime, tooling, inputs, filters, and
+   transport mode. Reuse applicable evidence where the plan permits; record
+   the reason for an intentional rerun. Missing or aggregate-only reports do
+   not establish individual case outcomes. Record any authorized exception
+   and its limits rather than treating skips or unknown outcomes as passes.
+   Identify safety restrictions and pass conditions. Record commands, actual case
    counts and outcomes, skips, and limitations appropriate to the work.
    Distinguish planned checks from results and simulated evidence from native
    integration evidence. When using an external artifact, record separately
@@ -168,6 +173,16 @@ snapshot directory; consult the original plan. An external gate may
 also require an applicable constitution and additional specification or test
 strategy details. Review the content and inputs before relying on its output.
 Nothing automatically refreshes snapshots or runs this generator in CI.
+
+## Evidence retention
+
+Before removing test evidence, preview the exact files and check plans and
+other records for references. Respect the approved retention and cleanup
+scope. Record what was removed and annotate affected records so historical
+summaries are not mistaken for available reports. Do not copy sensitive
+report contents or private paths into permanent records. Where reports are
+unavailable, retain the recorded outcomes as historical claims, not independently
+verifiable case-level evidence.
 
 ## Snapshot lifecycle and archive
 
