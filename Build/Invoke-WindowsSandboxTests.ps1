@@ -20,7 +20,11 @@ Exact PowerShell version expected inside the Sandbox.
 Directory containing the selected Pester module.
 
 .PARAMETER PesterVersion
-Expected Pester version. Defaults to the CI version, 6.2.0.
+Expected Pester version. Defaults to the approved version for the runtime.
+
+.PARAMETER PesterOverrideReason
+Reason for using a different version or testing a runtime outside the approved
+matrix. Recorded in the run's input manifest; do not include sensitive data.
 
 .PARAMETER OutputDirectory
 Existing parent directory in which a unique run directory will be created.
@@ -53,7 +57,8 @@ param(
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
     [string]$PesterDirectory,
-    [version]$PesterVersion = '6.2.0',
+    [version]$PesterVersion,
+    [string]$PesterOverrideReason,
     [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
     [string]$OutputDirectory,
@@ -68,6 +73,30 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$recommendedPester = $null
+if ($ExpectedVersion -match '^(\d+)\.(\d+)(?:\.|$)') {
+    $runtimeMajor = [int]$Matches[1]
+    $runtimeMinor = [int]$Matches[2]
+    if ($runtimeMajor -eq 5 -and $runtimeMinor -eq 1) {
+        $recommendedPester = [version]'6.2.0'
+    }
+    elseif ($runtimeMajor -eq 7 -and $runtimeMinor -le 3) {
+        $recommendedPester = [version]'5.7.1'
+    }
+    elseif ($runtimeMajor -eq 7 -and $runtimeMinor -le 7) {
+        $recommendedPester = [version]'6.2.0'
+    }
+}
+if (-not $PSBoundParameters.ContainsKey('PesterVersion')) {
+    if ($null -eq $recommendedPester) {
+        throw 'The runtime is outside the approved Pester matrix; specify -PesterVersion and -PesterOverrideReason.'
+    }
+    $PesterVersion = $recommendedPester
+}
+if (($null -eq $recommendedPester -or $PesterVersion -ne $recommendedPester) -and
+    [string]::IsNullOrWhiteSpace($PesterOverrideReason)) {
+    throw 'Using a Pester version outside the approved matrix requires -PesterOverrideReason.'
+}
 if ($NativeClipboard -and $RdpClipboard) {
     throw 'Native and RDP clipboard modes require separate Sandbox runs.'
 }
@@ -158,7 +187,7 @@ $files = @(Get-ChildItem -LiteralPath $project -File -Recurse | ForEach-Object {
             SHA256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
         }
     })
-@{ ProjectFiles = $files } | ConvertTo-Json -Depth 5 |
+@{ ProjectFiles = $files; PesterOverrideReason = $PesterOverrideReason } | ConvertTo-Json -Depth 5 |
     Set-Content -LiteralPath (Join-Path $outputPath 'inputs.json') -Encoding UTF8
 @{
     ExpectedVersion = $ExpectedVersion

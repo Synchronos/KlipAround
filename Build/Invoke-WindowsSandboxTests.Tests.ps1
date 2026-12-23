@@ -67,10 +67,37 @@ Describe 'Windows Sandbox suite configuration' {
         $settings.PesterVersion | Should -BeExactly '6.2.0'
     }
 
-    It 'stages the explicitly selected Pester version' {
-        $prepared = & $runner -ExpectedVersion '7.3.12' -PesterDirectory $pester -PesterVersion '5.7.1' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+    It 'selects the approved Pester version at runtime matrix boundaries' {
+        foreach ($case in @(
+                @{ Runtime = '5.1.26100.1'; Pester = '6.2.0' },
+                @{ Runtime = '7.0.13'; Pester = '5.7.1' },
+                @{ Runtime = '7.3.12'; Pester = '5.7.1' },
+                @{ Runtime = '7.4.22'; Pester = '6.2.0' }
+            )) {
+            $prepared = & $runner -ExpectedVersion $case.Runtime -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+            $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
+            $settings.PesterVersion | Should -BeExactly $case.Pester
+        }
+    }
+
+    It 'requires and records a reason for a different Pester version' {
+        { & $runner -ExpectedVersion '7.3.12' -PesterDirectory $pester -PesterVersion '6.2.0' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly } |
+            Should -Throw '*requires -PesterOverrideReason*'
+        $prepared = & $runner -ExpectedVersion '7.3.12' -PesterDirectory $pester -PesterVersion '6.2.0' -PesterOverrideReason 'compatibility investigation' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
         $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
-        $settings.PesterVersion | Should -BeExactly '5.7.1'
+        $manifest = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'output\inputs.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion | Should -BeExactly '6.2.0'
+        $manifest.PesterOverrideReason | Should -BeExactly 'compatibility investigation'
+    }
+
+    It 'requires an explicit version and reason outside the runtime matrix' {
+        { & $runner -ExpectedVersion '7.8.0' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly } |
+            Should -Throw '*outside the approved Pester matrix*'
+        { & $runner -ExpectedVersion '7.8.0' -PesterDirectory $pester -PesterVersion '6.2.0' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly } |
+            Should -Throw '*requires -PesterOverrideReason*'
+        $prepared = & $runner -ExpectedVersion '7.8.0' -PesterDirectory $pester -PesterVersion '6.2.0' -PesterOverrideReason 'new runtime trial' -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+        $manifest = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'output\inputs.json') -Raw | ConvertFrom-Json
+        $manifest.PesterOverrideReason | Should -BeExactly 'new runtime trial'
     }
 
     It 'disables the GPU only when requested' {
