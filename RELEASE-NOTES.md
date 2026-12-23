@@ -1,79 +1,20 @@
 # KlipAround release notes
 
-## 1.0.5-beta (beta prerelease; compression development branch only)
+## 1.0.5-beta (beta prerelease)
 
 - Added Zstandard negotiation and per-block compression, with raw
   fallback when no codec is selected or a compressed block is not smaller.
   `-NoCompression` requests raw blocks on the sender, receiver, or both
   benchmark endpoints. Benchmark results label the requested mode, not
   observed compression.
-- The wire contract and bounded-decoder controls have partial approval for the
-  tested runtime matrix: Windows PowerShell 5.1 and PowerShell 7.7 on Windows
-  and Linux. PowerShell 7.7.1 was tested on Windows and 7.7.0 on Linux.
-  At that decision, PowerShell 7.1–7.6 were best effort. A Linux PowerShell
-  7.5.0 container run is evidence for that configuration only.
-- The operator subsequently designated PowerShell 7.6 on Linux supported;
-  at that time, PowerShell 7.6 on Windows remained best effort. The Linux
-  7.6.0 checks included simulated transfers and one private-Xvfb native
-  transfer. This support decision does not extend the earlier partial
-  production approvals.
-- PowerShell 7.5 is also supported on Linux.
-  The Linux 7.5.0 validation passed full simulated and private-Xvfb suites,
-  including native file transfer, and raw/compressed RDP transfers in both
-  directions. That Linux evidence did not establish Windows behavior or
-  general RDP support; Windows support is based on the separate 7.5.13 run
-  below.
-- PowerShell 7.1 is supported on Linux after full simulated/private-Xvfb
-  suites and all four Linux-to-Linux RDP transfers passed. At that time it
-  remained best effort on Windows. The RDP harness now discovers the actual
-  Xorg process rather than depending on version-specific xrdp log wording.
-  These checks used Pester 5.7.1, not CI's Pester version; skipped tests are
-  not passes.
-- PowerShell 7.2 is also supported on Linux after both full suites and all
-  four RDP transfers passed with Pester 5.7.1. At that time Windows remained
-  best effort; this does not extend production approvals or establish general
-  RDP support.
-- PowerShell 7.3 is also supported on Linux after both full suites and all
-  four RDP transfers passed with Pester 5.7.1. At that time Windows remained
-  best effort; the same evidence limits and open production gates apply.
-- PowerShell 7.4 is also supported on Linux after both full suites and all
-  four RDP transfers passed with CI's Pester 6.2.0. This completes sequential
-  validation of the remaining Linux families: 7.1 through 7.7 are supported
-  on Linux; at that time, 7.1 through 7.6 remained best effort on Windows.
-  Raw-only 7.0 support and the open production gates were unchanged.
-- PowerShell 7.6 is now also supported on Windows. PowerShell 7.6.11 passed
-  the Sandbox suite (261 passed, 20 skipped), guest-local raw/compressed
-  transfers, and four host-to-Sandbox RDP transfers. This does not establish
-  general RDP compatibility, extend the partial compression production
-  approvals, or complete the remaining distribution and loading checks.
-- PowerShell 7.5 is now also supported on Windows. PowerShell 7.5.13 passed
-  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
-  raw/compressed transfers, and four host-to-Sandbox RDP transfers with
-  matching hashes. The skipped tests remain unverified; this does not establish
-  general RDP compatibility or complete the distribution and loading checks.
-- PowerShell 7.4 is now also supported on Windows. PowerShell 7.4.22 passed
-  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
-  raw/compressed transfers, and four host-to-Sandbox RDP transfers with
-  matching hashes. The same skipped-test, RDP, and distribution limits apply.
-- PowerShell 7.3 is now also supported on Windows. PowerShell 7.3.12 passed
-  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
-  raw/compressed transfers, and four host-to-Sandbox RDP transfers. The suite
-  used Pester 5.7.1 rather than CI's version. The operator accepted the
-  inferred skips as inapplicable; they are not passing tests. The same RDP
-  and distribution limits apply.
-- PowerShell 7.2 is now also supported on Windows. PowerShell 7.2.24 passed
-  the Sandbox suite (261 passed, 0 failed, 20 skipped), guest-local
-  raw/compressed transfers, and four host-to-Sandbox RDP transfers. The suite
-  used Pester 5.7.1; the inferred skips and evidence limits match the 7.3 run.
-- PowerShell 7.1 is now also supported on Windows. PowerShell 7.1.7 passed
-  the Sandbox suite (261 passed, 0 failed, 20 inapplicable skips), guest-local
-  raw/compressed transfers, and four RDP transfers with a 7.7.1 host.
-  The suite used Pester 5.7.1, not CI's version. Skips are not passes; general
-  RDP compatibility and the distribution and production gates remain open.
+- Windows PowerShell 5.1 and PowerShell 7.1 through 7.7 on Windows and Linux
+  are supported. See the [compatibility record](docs/compatibility.md) for
+  tested versions, commands, results, skips, and limitations. Some older
+  runtime tests used Pester 5.7.1 rather than CI's Pester 6.2.0.
 - PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers. Zstandard
   compression is unavailable there, so KlipAround warns and automatically
   negotiates raw blocks when compression is requested.
-- Bundled branch-only codec runtime assets and notices in package and offline
+- Bundled codec runtime assets and notices in package and offline
   bootstrap payloads, including the upstream Tasks.Extensions notice,
   consistent with the maintainer's current applicability assessment.
   Simulated tests exercised raw fallback with a verified 1.0.4 peer in both
@@ -82,12 +23,13 @@
   error when the X11 display is inaccessible.
 - Applied the Linux clipboard timeout while waiting for the `xclip` input
   pipe to close, and stop the stalled child when that timeout expires.
-- This beta prerelease is not approved for production as a complete feature.
+- The design is approved for beta, not stable production. Release validation
+  remains open.
   The managed decoder API does not expose an enforced total allocation
   budget, and no process-memory cap is claimed. The branch enforces per-block
   and frame limits. Offline distribution validation is accepted for the
   pre-deployment evaluation. Gallery installation is a required
-  post-deployment check, and the overall production review remains incomplete.
+  post-deployment check.
   Codec loading shares
   the PowerShell process:
   detected conflicts fail explicitly, but the codec is not isolated from

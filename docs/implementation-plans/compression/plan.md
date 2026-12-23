@@ -6,24 +6,23 @@
 PowerShell 7.0 on .NET Core 3.1 supports raw-only transfers; the module warns
 and automatically negotiates raw blocks because Zstandard compression is
 unavailable there. Other PowerShell 7 families are best effort.
-The operator has recorded evidence-backed partial T019 approvals, but the
-overall production decision remains open. T017 is complete on the revised
-offline-validation basis. Gallery installation remains untested and is a
-required post-deployment gate under T022.
-Development on the compression branch is authorized;
-production release is not. ADR 0018's GZip
+The operator authorized the compression design for beta under
+[ADR 0026](../../decisions/0026-approve-compression-for-beta.md). Stable
+production approval remains separate. T017 is complete on the revised
+offline-validation basis; T015 release checks remain open. Gallery installation
+remains untested and is a required post-deployment gate under T022.
+ADR 0018's GZip
 proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
 the Zstandard selection and its later partial production approval.
 [ADR 0022](../../decisions/0022-develop-zstandard-on-feature-branch.md)
-permits branch implementation before its production gate. An explicit
-production decision and design/plan approval remain required before merge
-to main or deployment.
+permitted branch implementation before its decision gate. The beta decision
+does not authorize publishing or waive the remaining release checks.
 
 The branch implements negotiated, independent Zstandard-compressed blocks
 with raw fallback. The wire contract and bounded-decoder controls have
-partial approval for the tested runtime matrix; the complete feature and its
-distribution are not approved for production.
+approval for beta on the documented runtime matrix; the complete feature and
+its distribution are not approved for stable production.
 
 ## Scope
 
@@ -108,10 +107,9 @@ authorizes branch development, not production release.
 ## Change plan
 
 Phase 1 evaluation proceeded under ADR 0021. ADR 0022 permits provisional
-Phases 2–5 development on the compression branch while the remaining
-evaluation is deferred. This does not approve a production dependency or
-wire representation; T019 and remaining pre-deployment checks gate merge
-to main and deployment. Gallery installation is a post-deployment gate.
+Phases 2–5 development on the compression branch. ADR 0026 records the later
+beta decision; T015 and the release checklist remain pre-deployment checks.
+Gallery installation is a post-deployment gate.
 
 ### Phase 1: Feasibility and baseline
 
@@ -122,8 +120,8 @@ endpoint, then return for a production decision.
 been exercised on the originally scoped runtime matrix. The operator accepted
 the documented evaluation limitations and deferred further T017 and T019
 evaluation to pre-deployment, then requested that T017 resume on 2026-12-16.
-T017 is complete on the revised offline basis; T019 remains open. ADR 0022
-permits branch development without treating the production gate as complete.
+T017 is complete on the revised offline basis; ADR 0026 records the later
+beta decision. Stable production approval remains separate.
 
 **Dependencies:** None.
 
@@ -607,11 +605,11 @@ T015, T017, and T019 before production.
 T016–T018, T020, and T017 are complete, present their recorded evidence and
 gaps for an explicit decision on the production algorithm, dependency,
 loading and distribution, wire format, compatibility, and revised plan.
-T019 is the decision gate, not an evidence-generation task. T014 records the
-approved design in the protocol, architecture, and decision documentation;
-T015 performs final release-quality validation after the production decision.
-Obtain production approval before merge to main or deployment; do not infer
-approval from successful tests.
+T019 is the decision gate, not an evidence-generation task. The later
+operator decision below limits its approval to beta. T014 records that design
+in the protocol, architecture, and decision documentation; T015 performs
+final release-quality validation after the decision. Stable production needs
+separate approval; do not infer it from successful tests.
 
 **Operator decision (2026-12-11):** Accept the current T019 evaluation
 limitations and defer further evaluation to pre-deployment as well. This
@@ -620,7 +618,7 @@ or revised plan for production. T019 remains unchecked. ADR 0022 permits
 implementation on the non-production branch before this gate. Deferred
 evidence must not be reported as passing.
 
-- [ ] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Review completed
+- [x] T019 [REQ-005, REQ-008, REQ-013, REQ-014] [Plan:1.6] Review completed
   project evidence and record an explicit production decision for the
   compression design, dependency, protocol, compatibility, and distribution
   approach. State the resource-safety claim and assumptions: decoder/API and
@@ -634,6 +632,15 @@ evidence must not be reported as passing.
   controls can be substantiated. Any further change to REQ-005 requires its own
   explicit revision and approval. A no-go completes only the decision-recording
   task and does not permit merge to main or deployment.
+
+**Operator beta decision (2026-12-22):** The operator authorized the beta
+release. [ADR 0026](../../decisions/0026-approve-compression-for-beta.md)
+records the approved beta design, distribution, limits, and residual risks.
+The decision is not a stable-production GO and does not authorize publishing.
+It permits beta release preparation subject to T015 and the release checklist;
+T022 remains a required post-publication gate. This explicitly supersedes
+the beta scope of the earlier branch-only deployment restriction, not the
+requirement for a separate stable-production decision.
 
 **Operator decision (2026-12-16):** Move the unresolved internal-resource
 bound for the managed decoder from T005 to T019. T019 owns defining the
@@ -861,25 +868,23 @@ internal-allocation, JIT/stack, or process-memory proof. T002 records source
 and package identity, and T020 records all four simulated prototype/legacy
 pairings on the supported matrix.
 
-T017 must complete its required dependency, offline distribution, and runtime
-checks before T019 can make a production decision. Gallery installation is
-validated after deployment under T022. T019 reviews the results from its
-evidence-owning tasks and records an explicit production decision; for a go
-decision, it records approval of the production choice and revised design.
-Missing or inconclusive required evidence remains a blocker, not an implicit
-risk acceptance. T014 documents the approved decision, and T015 validates the
-final release candidate. A no-go completes only the decision-recording task
-and leaves merge and deployment blocked.
+T017 completed its accepted offline evaluation before the beta decision.
+Gallery installation is validated after deployment under T022. T019 reviews
+the evidence and records the explicit beta decision; stable production
+requires a separate decision. Missing or inconclusive required evidence remains
+a blocker, not an implicit risk acceptance. T014 documents the approved beta
+design, and T015 validates the final release candidate.
 
 ### Phase 2: Foundational block codec
 
 **Goal:** Encode and decode independently validated raw or approved compressed blocks.
 
-**Status:** Branch development authorized; production approval remains open.
+**Status:** The implemented design is approved for beta; stable production
+approval remains separate.
 
 **Dependencies:** T003 precedes T004, and T005 verifies the implementation.
-T017 is complete on the revised offline basis; T019 remains open before merge
-or deployment.
+T017 is complete on the revised offline basis; T019 records the beta decision.
+T015 remains a release gate.
 
 **2.1 — Block representation and bounded decoding** (REQ-002, REQ-003,
 REQ-004, REQ-005, REQ-009, REQ-013). Extend
@@ -1046,17 +1051,16 @@ production gates also remained open.
 **Acceptance criteria:** Focused codec tests pass with their runtimes and
 outcomes recorded, provisional dependency packaging and loading work on the
 supported matrix, the raw default remains compatible, and malformed or
-unnegotiated input is rejected within bounds. Production approval remains
-gated by T017/T019.
+unnegotiated input is rejected within bounds. T015 remains a beta release gate;
+stable production approval is separate.
 
 ### Phase 3: Session negotiation and transfer (P1)
 
 **Goal:** Negotiate once and preserve integrity, retries, and legacy behavior.
 
-**Status:** Provisional integration, focused simulated tests, and T005's
-rejection and cleanup verification are complete. The T017/T019 production
-gates remain open; T019 owns documenting the configured resource controls,
-residual risks, and production decision.
+**Status:** Integration, focused simulated tests, and T005's rejection and
+cleanup verification are complete. T019 records the beta decision and risks;
+T015 remains open.
 
 **Dependencies:** T004 and T021 before codec integration;
 T002 before legacy-pair tests; T006 before T007; T007 and T004 before T008;
@@ -1069,8 +1073,8 @@ Add `[switch]$NoCompression` to `Public/Send-KlipAround.ps1` and
 locally enabled. The branch-only provisional contract from
 [ADR 0023](../../decisions/0023-provisional-zstandard-wire-contract.md) uses
 `CompressionOffers: ["zstd"]` in `HELLO` and `Compression: "zstd"` in
-`HELLO_ACK`; an absent selection means raw. T019 production design approval
-remains required before merge or deployment. Guard missing properties under
+`HELLO_ACK`; an absent selection means raw. ADR 0026 records beta approval;
+stable production approval remains separate. Guard missing properties under
 strict mode. Reject malformed or unoffered selections. Bind the first
 selection for the entire session and reproduce it on every `HELLO_ACK` path,
 including retries during data and FIN grace. Ensure signed messages cover the
@@ -1169,7 +1173,8 @@ sending compressed blocks to the old peer.
 **Goal:** Make raw-only benchmarking selectable and compare matched workloads.
 
 **Status:** Benchmark override, focused tests, and matched simulated
-measurements are complete. Production decisions remain open.
+measurements are complete. ADR 0026 retains level 3 for beta without a
+general performance claim.
 
 **Dependencies:** Endpoint overrides in T007 precede T010; completed
 transfer integration and benchmark propagation precede T012. Use T018's
@@ -1311,10 +1316,9 @@ gap.
 **Goal:** Publish accurate usage and complete supported-runtime verification.
 
 **Status:** T013 public help and README updates are complete. Module help
-focuses on command usage; project documentation records the partial T019
-approvals, supported runtime matrix, and remaining distribution and transport
-gaps. T014 remains open for final validation and the overall T019 decision;
-T015 remains open.
+focuses on command usage; project documentation records the T019 beta
+decision, supported runtime matrix, and remaining distribution and transport
+gaps. T014 is complete; T015 remains open.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -1334,10 +1338,20 @@ to `RELEASE-NOTES.md` without changing a published version's historical notes.
   `Public/Send-KlipAround.ps1`, `Public/Receive-KlipAround.ps1`,
   `Public/Test-KlipAroundPerformance.ps1`, `en-US/about_KlipAround.help.txt`,
   and `README.md` to document actual command behavior.
-- [ ] T014 [REQ-011, REQ-013, REQ-014] [Plan:5.1] Reconcile
+- [x] T014 [REQ-011, REQ-013, REQ-014] [Plan:5.1] Reconcile
   `docs/protocol-v2.md`, `docs/architecture.md`, `docs/troubleshooting.md`,
   the production decision record, installation guidance, and `RELEASE-NOTES.md`
   with verified behavior and pending evidence.
+
+**T014 beta documentation (2026-12-22):** ADR 0026 records the operator's
+beta decision and limitations. The README, protocol, architecture,
+troubleshooting, installation guidance, and prerelease notes distinguish
+beta approval from stable production and retain the T015 and T022 gates.
+A local Markdown link and anchor check passed for 171 links and images.
+The plan traceability generator completed without errors; no external quality
+gate was run. Markdown lint reported the previously accepted MD033 finding
+for the protocol's existing compatibility anchor and no other findings.
+No executable examples changed, and no clipboard operation was performed.
 
 **T013 documentation verification (2026-12-16):** The updated help and
 README describe provisional negotiation, raw-only overrides, per-block
@@ -3196,25 +3210,21 @@ installation remains untested. See the later 7.6 native follow-up above.
 ## Decisions, deviations, and open items
 
 - The operator accepted the T017 offline evidence and moved Gallery
-  installation verification to the post-deployment T022 gate. T019 remains
-  unchecked; ADR 0022 permits non-production branch work without approving the
-  production design. Evaluate the configured input/output/frame/window
-  limits, decoder controls, residual risks, and production design under T019;
-  do not represent the pending Gallery check as passed.
+  installation verification to the post-deployment T022 gate. ADR 0026
+  records the beta decision and residual risks. T015 remains open; do not
+  represent the pending Gallery check as passed.
 - [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
   is rejected. [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md)
   approves Zstandard for further testing only. The original GZip task T001
   and no-new-dependency requirement REQ-010 are withdrawn.
-- T019 must obtain explicit approval of the production design and this revised
-  plan before merge to main or deployment. Decide whether and how to ship a dependency;
-  address packaging, offline installation, security, maintenance, and the
-  documented, accepted loading limitations in that design.
+- T019 records a beta decision, not stable production approval. Complete T015
+  and the release checklist before beta deployment; publication requires
+  separate authorization.
 - The operator accepted T016's unproved initialization and generated-stack
   bounds for the feasibility evaluation. Revised REQ-005 does not require a
-  complete internal or process-memory bound. T019 must document the selected
-  decoder's available resource controls and residual risks and decide whether
-  the production design meets the revised requirement; do not claim a bound
-  that the evidence does not establish.
+  complete internal or process-memory bound. ADR 0026 records the available
+  controls and residual risks for beta; do not claim a bound that the
+  evidence does not establish.
 - **Managed codec API change (2026-12-15):** The module now calls
   `ZstdSharp.Compressor` and `ZstdSharp.Decompressor` through their managed
   byte-array APIs instead of invoking `ZstdSharp.Unsafe.Methods` and marshalling
@@ -3253,8 +3263,8 @@ installation remains untested. See the later 7.6 native follow-up above.
 - The PowerShell 5.1 prototype crash was isolated to the full
   script-resolver/runspace setup, but its exact recursive call chain remains
   unknown.
-- Level 3 remains the provisional branch default after T012; the production
-  level remains subject to T019.
+- Level 3 remains the beta default after T012; no general performance advantage
+  has been established.
 - **Proposed RDP test host (2026-12-18 UTC):** The maintainer waives this
   plan's isolated-Windows-endpoint requirement for the specific proposed RDP
   transfer between the current Windows host and a disposable xrdp container.

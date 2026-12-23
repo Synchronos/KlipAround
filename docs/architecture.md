@@ -4,11 +4,9 @@ This document describes the KlipAround 1.0.4 architecture and, where explicitly
 marked, the compression-branch implementation using the
 [arc42](https://arc42.org/) structure. It is based on the source, tests,
 [README](../README.md), and [architectural decision records](decisions/README.md).
-The wire contract and bounded-decoder controls have partial approval for the
-tested runtime matrix. The complete branch design and distribution are not
-approved for production while the overall production decision remains open.
-Offline distribution validation is accepted; Gallery installation requires
-post-deployment validation.
+The branch design and distribution are approved for beta, not stable
+production. Release validation remains open. Offline distribution validation
+is accepted; Gallery installation requires post-deployment validation.
 Where the project has no documented target or guarantee, none is assumed.
 
 The context, container, component, and deployment diagrams use
@@ -71,8 +69,8 @@ as stakeholder-approved priorities or measured service-level objectives. See
   Microsoft.PowerShell.PSResourceGet 1.1.0 or later. These are build-time
   dependencies, not prerequisites for running the installed module.
 * On the compression branch, the codec uses bundled ZstdSharp.Port 0.9.1
-  runtime assets. Production dependency, loading, and distribution approval
-  remain open.
+  runtime assets. [ADR 0026](decisions/0026-approve-compression-for-beta.md)
+  records the beta decision and remaining release checks.
 
 See [section 11](#11-risks-and-technical-debt) for limitations of the current
 design, including protocol compatibility and the lack of resume.
@@ -126,17 +124,18 @@ and installation are shown separately in [section 7](#7-deployment-view).
 
 The GZip compression proposal in [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-records the initial Zstandard evaluation decision; a later operator decision
-partially approves the Zstandard wire contract and bounded-decoder controls.
+records the initial Zstandard evaluation decision.
 Compression is not part of released KlipAround 1.0.4 or the deployed
 architecture described here.
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
-non-production development on the compression branch before that decision's
-production gate is complete; it does not change this deployed baseline.
+non-production development on the compression branch; it does not change this
+deployed baseline.
 [ADR 0023](decisions/0023-provisional-zstandard-wire-contract.md) records
-the partially approved wire contract, and
+the initially provisional wire contract, and
 [ADR 0024](decisions/0024-provisional-compression-architecture.md) records
-the branch architecture and its remaining distribution gate.
+the branch architecture.
+[ADR 0026](decisions/0026-approve-compression-for-beta.md) records the later
+beta decision and its remaining gates.
 
 ## 5. Building block view
 
@@ -392,8 +391,8 @@ flowchart LR
   Release-notes metadata links to the tagged GitHub page, as recorded in
   [ADR 0020](decisions/0020-use-tagged-release-notes-page.md).
 * The compression-branch package and bootstrap bundle framework-specific
-  codec assemblies and notices. Their branch tests are not production
-  approval or proof of every online installation and assembly-loading case.
+  codec assemblies and notices. Beta approval does not prove every online
+  installation and assembly-loading case.
 
 See [installation and platform instructions](../README.md#installation) and
 the [release checklist](releasing.md). The repository documentation under
@@ -444,8 +443,8 @@ codec loads bundled, runtime-specific managed assemblies when needed.
 Strict decoding tests led to rejection of
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md).
 [ADR 0022](decisions/0022-develop-zstandard-on-feature-branch.md) permits
-this branch work. The operator has partially approved the tested wire and
-bounded-decoder design; full production approval remains open. The revised
+this branch work. The operator approved the design for beta; stable production
+approval remains separate. The revised
 REQ-005 requires finite input, output, frame, and window limits plus
 documentation of available decoder resource controls and residual risks; it
 does not require a complete internal-allocation or process-memory bound.
@@ -472,8 +471,8 @@ dated results. For operator recovery, see [troubleshooting](troubleshooting.md).
 The [MADR decision index](decisions/README.md) records the historical
 decisions, including the clipboard transport, platform adapters, safe staging,
 retry protocol, v2 framing, offline installation, Gallery packaging, consent
-for clipboard probes, CI, and release metadata, plus the partially approved
-branch compression records. The index notes where historical ordering is approximate.
+for clipboard probes, CI, and release metadata, plus the beta compression
+decision. The index notes where historical ordering is approximate.
 [Section 4](#4-solution-strategy) links individual decisions to the goals and
 constraints they address.
 
@@ -539,10 +538,9 @@ original bytes. The branch implementation exercises these cases
 and raw fallback against a verified 1.0.4 peer in both directions, with and
 without authentication, over simulated transport. It does not establish
 general native clipboard or RDP compatibility, or a total bound on
-allocations within the managed decoder. The operator has partially approved
-the wire contract and bounded-decoder controls for the tested runtime matrix;
-the complete feature and distribution are not approved for production while
-distribution validation remains incomplete. `-NoCompression` on either
+allocations within the managed decoder. The design is approved for beta, not
+stable production; release validation and post-deployment Gallery checks
+remain open. `-NoCompression` on either
 transfer endpoint keeps the
 session raw; the benchmark applies it to both endpoints and labels the
 requested mode.
@@ -562,7 +560,7 @@ These are in suggested priority order by consequence.
 | --- | --- | --- |
 | Another clipboard participant observes or replaces messages. | File content can be exposed or a transfer can be altered or disrupted. | Use trusted endpoints and clipboard connections only. Checksums are not protection against a malicious peer; there is no encryption, and peer authentication exists only when both sides opt in with `-AuthKey`. See [security and trust](#security-and-trust). |
 | Clipboard size limits, unrelated writes, or redirector behavior interrupt a transfer. | Transfers may slow down or fail and require a restart. | Use the authorized probe and tune block and window settings on representative endpoints. Retry behavior is simulated in tests; native redirection remains an evidence gap ([Q1](#q1-reliability), [Q5](#q5-portability)). |
-| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame, window, length, and checksum and retains whole-file verification. The managed API does not expose an enforced total decoder-allocation budget, and no process-memory cap is claimed. The overall production review must document available controls and residual risks under revised REQ-005. See [Q7](#q7-compression-branch) and [ADR 0024](decisions/0024-provisional-compression-architecture.md). |
+| Compressed input expands excessively or is malformed. | Decompression can consume memory/CPU or produce invalid file bytes. | The branch checks input, output, frame, window, length, and checksum and retains whole-file verification. The managed API does not expose an enforced total decoder-allocation budget, and no process-memory cap is claimed. See [Q7](#q7-compression-branch) and [ADR 0026](decisions/0026-approve-compression-for-beta.md). |
 | A dirty checkout or mismatched tag produces inaccurate package provenance. | Package metadata can point to source that does not match the shipped bytes. | Verify the working tree is clean and the version tag resolves to the build commit before publishing. The builder does not enforce these checks ([ADR 0012](decisions/0012-publish-versioned-documentation-and-provenance.md)). |
 | The Gallery renders metadata differently from the generated nuspec. | Users may see missing or incorrect release information. | Check the actual Gallery listing when metadata changes; package tests alone do not verify its rendering. |
 

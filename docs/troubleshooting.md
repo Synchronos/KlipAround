@@ -85,10 +85,9 @@ operating-system close cannot itself be forcibly cancelled.
 
 ### Provisional compression branch
 
-Compression is not part of 1.0.4. The wire contract and bounded-decoder
-controls have partial approval for the tested runtime matrix, but the full
-compression feature and distribution are not approved for production. The
-branch offers Zstandard by default. If a compressed transfer fails:
+Compression is not part of 1.0.4. The design is approved for beta, not stable
+production, and release validation remains open. The branch offers Zstandard
+by default. If a compressed transfer fails:
 
 * Check the first error on both endpoints. A missing runtime asset or a
   conflicting already-loaded assembly can prevent the codec from loading.
@@ -113,8 +112,7 @@ limits the frame window to 1 MiB. The selected managed decoder API does not
 expose an enforced total decoder-allocation budget, and these checks do not
 cap all PowerShell process memory. See the
 [compression plan](implementation-plans/compression/plan.md) for the
-documented resource controls, residual risks, and open production and
-distribution gates.
+documented resource controls, residual risks, and remaining release gates.
 
 ### Conservative transfer settings
 
@@ -155,8 +153,8 @@ Use platform-appropriate existing paths on Linux.
 * **Compression-branch runtime assets are missing:** generate a new bootstrap
   from a complete, trusted branch installation, or reinstall a complete branch
   package. The branch bootstrap bundles its codec assets and notices; it does
-  not fetch them during installation. These assets remain unapproved for
-  production.
+  not fetch them during installation. The design is approved for beta, not
+  stable production.
 
 ## Reporting a reproducible issue
 

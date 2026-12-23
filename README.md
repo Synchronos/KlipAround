@@ -152,12 +152,10 @@ block size, at most 1 MiB, and limits the Zstandard frame window to 1 MiB.
 The branch uses ZstdSharp.Port 0.9.1 through its managed byte-array API; this
 API does not expose an enforced total decoder-allocation budget. The limits do
 not cap all decoder-internal or PowerShell process memory. Clipboard ingestion
-and transfer buffers are separate from these per-block limits. The protocol
-and bounded-decoder controls have partial approval for
-the tested runtime matrix, but the complete compression feature and its
-distribution are not approved for production. Offline validation is accepted
-for the pre-deployment distribution evaluation; Gallery installation remains
-a required post-deployment check.
+and transfer buffers are separate from these per-block limits. The design is
+approved for beta, not stable production. Release validation remains open;
+offline distribution evidence is accepted for the pre-deployment evaluation,
+and Gallery installation remains a required post-deployment check.
 The codec loads in PowerShell's shared process. KlipAround rejects the
 conflicting assembly paths covered by its checks, but does not isolate the
 codec from other modules or guarantee safety for every load order. If a
@@ -197,6 +195,9 @@ files can prevent compressed transfers. If a loaded-assembly conflict is
 reported, use a fresh PowerShell process or request a raw-only session with
 `-NoCompression`. The build does not publish the package or overwrite an
 existing one. Use `-OutputDirectory` to choose another location.
+For a release, follow the additional provenance and validation requirements in
+the [release checklist](docs/releasing.md); a local build alone does not meet
+those requirements.
 
 ### Offline bootstrap
 

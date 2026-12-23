@@ -9,11 +9,10 @@ in the [arc42](architecture.md) and [ADRs](decisions/README.md).
 
 The baseline below describes 1.0.4. The separately identified compression
 extension is implemented on the development branch, not in 1.0.4. Its wire
-contract and bounded-decoder controls have partial approval for the tested
-runtime matrix; the complete feature and distribution are not approved for
-production while the overall production review remains incomplete. Offline
-distribution validation is accepted; Gallery installation is a required
-post-deployment check. The earlier GZip proposal was rejected.
+contract and distribution design are approved for beta, not stable production.
+Release validation remains open. Offline distribution validation is accepted;
+Gallery installation is a required post-deployment check. The earlier GZip
+proposal was rejected.
 
 ## Transport and compatibility
 
@@ -158,15 +157,14 @@ guarantees.
 
 ## Optional compression extension
 
-**Branch-only implementation; partial approval only:** The GZip-specific
+**Beta design:** The GZip-specific
 design in
 [ADR 0018](decisions/0018-negotiate-optional-per-block-gzip-compression.md)
 was rejected. [ADR 0021](decisions/0021-evaluate-compression-algorithms.md)
-records the selected Zstandard candidate and its partial approval. The wire
-contract and bounded-decoder controls are approved for the tested runtime
-matrix; the complete feature and distribution are not approved for production.
-The overall production decision remains open. Gallery installation must be
-validated after deployment.
+records the initial Zstandard evaluation.
+[ADR 0026](decisions/0026-approve-compression-for-beta.md) approves the design
+for beta, subject to release validation; stable production approval remains
+separate. Gallery installation must be validated after deployment.
 
 This optional protocol-v2 extension is not present in released KlipAround
 1.0.4. The development branch implements negotiation, a block codec, and
@@ -270,9 +268,8 @@ which does not expose an enforced total decoder-allocation budget. The
 receiver's input, output, frame, and window checks are the configured
 per-block controls; they do not cap all decoder-internal allocations or
 total process memory. Document these residual risks without claiming a
-process-memory guarantee. The operator has partially approved the tested
-controls, but the overall production decision remains open. See
-[ADR 0024](decisions/0024-provisional-compression-architecture.md) and the
+process-memory guarantee. The operator approved these controls for beta; see
+[ADR 0026](decisions/0026-approve-compression-for-beta.md) and the
 [compression plan](implementation-plans/compression/plan.md) for evidence
 and open loading and distribution limitations.
 
