@@ -49,11 +49,10 @@ to obtain a passing run.
 
 ## Evidence and status at completion
 
-Reviewed on **2026-12-01**. The Phase 2 baseline reports were
-`TestResults/phase2-final/coverage.xml`, `missed-commands.csv`, and
-`test-results.xml`. They were removed during the operator-directed cleanup
-on 2026-12-23; the summary below is historical and the reports are no longer
-available for independent case-level verification.
+Reviewed on **2026-12-01**. The local Phase 2 baseline reports were removed
+during the operator-directed cleanup on 2026-12-23; the summary below is
+historical and the reports are no longer available for independent case-level
+verification.
 
 These Phase 2 artifacts are ignored, replaceable local files, not committed
 release evidence. The full baseline run used **PowerShell 7.7.0 on Windows /
@@ -129,12 +128,9 @@ cmdlet/listener cases. Native X11 clipboard transfers remain opt-in and were
 skipped; no native clipboard or RDP endpoint was exercised. Linux xclip
 unavailable/display/timeout subprocess tests did run on Ubuntu/WSL, which
 validates those subprocess error cases but does not certify native clipboard
-integration. The ignored local coverage, missed-command, and NUnit reports
-under `TestResults/phase4-windows-pwsh51-final-rerun`,
-`TestResults/phase4-windows-pwsh7-final`, and
-`TestResults/phase4-linux-pwsh7-final` were removed during the
-operator-directed cleanup on 2026-12-23. The results here are historical
-summaries, not retained reports.
+integration. The local Phase 4 coverage, missed-command, and NUnit reports
+were removed during the operator-directed cleanup on 2026-12-23. The results
+here are historical summaries, not retained reports.
 
 | Phase | Status at completion |
 | --- | --- |
