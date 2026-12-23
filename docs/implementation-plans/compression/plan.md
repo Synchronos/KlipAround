@@ -9,8 +9,9 @@ unavailable there. Other PowerShell 7 families are best effort.
 The operator authorized the compression design for beta under
 [ADR 0026](../../decisions/0026-approve-compression-for-beta.md). Stable
 production approval remains separate. T017 is complete on the revised
-offline-validation basis; T015 release checks remain open. Gallery installation
-remains untested and is a required post-deployment gate under T022.
+offline-validation basis; T015 is complete within the evidence limits below.
+Gallery installation remains untested and is a required post-deployment gate
+under T022.
 ADR 0018's GZip
 proposal is rejected.
 [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md) records
@@ -108,7 +109,7 @@ authorizes branch development, not production release.
 
 Phase 1 evaluation proceeded under ADR 0021. ADR 0022 permits provisional
 Phases 2–5 development on the compression branch. ADR 0026 records the later
-beta decision; T015 and the release checklist remain pre-deployment checks.
+beta decision; T015 is complete and the release checklist remains applicable.
 Gallery installation is a post-deployment gate.
 
 ### Phase 1: Feasibility and baseline
@@ -884,7 +885,7 @@ approval remains separate.
 
 **Dependencies:** T003 precedes T004, and T005 verifies the implementation.
 T017 is complete on the revised offline basis; T019 records the beta decision.
-T015 remains a release gate.
+T015's release checks are complete within the recorded evidence limits.
 
 **2.1 — Block representation and bounded decoding** (REQ-002, REQ-003,
 REQ-004, REQ-005, REQ-009, REQ-013). Extend
@@ -1051,8 +1052,8 @@ production gates also remained open.
 **Acceptance criteria:** Focused codec tests pass with their runtimes and
 outcomes recorded, provisional dependency packaging and loading work on the
 supported matrix, the raw default remains compatible, and malformed or
-unnegotiated input is rejected within bounds. T015 remains a beta release gate;
-stable production approval is separate.
+unnegotiated input is rejected within bounds. T015's beta checks are complete
+within the recorded evidence limits; stable production approval is separate.
 
 ### Phase 3: Session negotiation and transfer (P1)
 
@@ -1060,7 +1061,7 @@ stable production approval is separate.
 
 **Status:** Integration, focused simulated tests, and T005's rejection and
 cleanup verification are complete. T019 records the beta decision and risks;
-T015 remains open.
+T015 is complete within the recorded evidence limits.
 
 **Dependencies:** T004 and T021 before codec integration;
 T002 before legacy-pair tests; T006 before T007; T007 and T004 before T008;
@@ -1318,7 +1319,7 @@ gap.
 **Status:** T013 public help and README updates are complete. Module help
 focuses on command usage; project documentation records the T019 beta
 decision, supported runtime matrix, and remaining distribution and transport
-gaps. T014 is complete; T015 remains open.
+gaps. T014 and T015 are complete within their recorded evidence limits.
 
 **Dependencies:** Implemented and tested behavior precedes documentation;
 T015 follows implementation, benchmarks, and documentation.
@@ -1426,7 +1427,7 @@ links, examples, and `git diff --check`. Do not claim completion for
 unavailable runtime or compatibility evidence.
 
 <!-- markdownlint-disable-next-line MD013 -->
-- [ ] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run
+- [x] T015 [REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, REQ-011, REQ-012, REQ-013, REQ-014] [Plan:5.2] Run
   focused and full checks described in `CONTRIBUTING.md` and
   `.github/workflows/ci.yml`, including both legacy endpoint pairings, approved
   dependency loading and offline packaging; review benchmark evidence
@@ -1435,8 +1436,9 @@ unavailable runtime or compatibility evidence.
 **Evidence reconciliation (2026-12-22):** The retained Windows 7.1–7.7
 Sandbox suite input manifests each contain 28 project files; every recorded
 file hash matches the current checkout. These earlier full-suite and native
-results are relevant to the unchanged inputs; whether their timing satisfies
-T015's post-decision sequencing remains unresolved. The older 7.1 report
+results are relevant to the unchanged inputs. The operator approved reusing
+applicable pre-decision evidence within its recorded limits rather than
+repeating it solely for post-decision sequencing. The older 7.1 report
 includes NUnit case results; the older 7.2–7.7 reports record counts rather
 than individual outcomes. The operator accepted the
 inferred environment-inapplicable skips; they are not passing cases.
@@ -1455,10 +1457,10 @@ before deciding whether any checks need repeating.
 The earlier full suites do not by themselves establish T015's required
 strict legacy-runner result on every runtime. Windows 5.1 and 7.7 passed
 that runner below, and Linux 7.6 has the earlier strict result. Older
-PowerShell 7.0–7.3 runs used Pester 5.7.1; the strict runner currently
-requires 6.2.0. Other runtimes without a strict-runner result also remain to
-be reconciled. These are outstanding evidence or tooling gaps, not reasons to
-rerun already validated full suites automatically. T015 remains open.
+PowerShell 7.0–7.3 runs used Pester 5.7.1; the operator approved adapting
+the strict runner to accept that fallback. Other runtimes without a
+strict-runner result also remained to be reconciled. See the subsequent
+operator-approved reconciliation below.
 
 **Approved Pester selection (2026-12-22):** Prefer Pester 6.2.0 and use the
 5.7.1 fallback for the older runtimes below. Do not repeat known Pester 6.2.0
@@ -1474,6 +1476,54 @@ Pester 6.2.0 failed to initialize in the tested Linux 7.0–7.3 environments
 and failed on Windows 7.1 and 7.3. Its behavior on Windows 7.0 and 7.2 was
 not separately verified; the table records the approved fallback choice,
 not observed failures on those two Windows versions.
+
+**T015 reconciliation and tooling verification (2026-12-22):** The operator
+directed reuse of valid runs with expected pass counts instead of repeating
+strict checks. The recorded full suites cover Windows PowerShell 5.1 and
+PowerShell 7.0–7.7 on Windows and Linux. PowerShell 7.0 is raw-only.
+Windows 7.2–7.5 retained aggregate counts rather than individual Sandbox
+outcomes; their input manifests include the verified 1.0.4 package. Their
+20 skips were accepted as inapplicable based on the recorded conditions.
+Linux 7.1–7.7 full-suite results and their staged 1.0.4 package are recorded
+in the compatibility record; their documented source revisions differ from
+the current module and tests only in comment-based help. The copied checkout
+was not independently identified for every historical container. Aggregate
+counts do not independently prove individual legacy-case results, and these
+reuse decisions do not turn skipped tests into passes.
+
+The previously started Windows 7.6.11 Sandbox run passed 261, failed 0, and
+skipped 20 with Pester 6.2.0; its NUnit report identifies all four legacy
+cases as passed. The 20 skips were 18 Linux-only and two dependency-conflict
+cases inapplicable to the selected asset. Guest-local raw and compressed
+synthetic transfers also passed with matching hashes and encodings. The
+cleanup runner removed its inputs and lock and preserved the reports. This
+redundant run does not replace the earlier RDP result.
+
+The updated coverage runner defaults to Pester 6.2.0 and accepts the approved
+5.7.1 fallback. Its eight configuration and failure-handling tests passed
+without skips on Windows PowerShell 7.7.1 with Pester 6.2.0 and in a
+network-disabled, unmounted Linux PowerShell 7.1.0 container with Pester
+5.7.1. Each real runner invocation selected the Zstandard asset tests:
+27 passed, 0 failed, 2 inapplicable dependency-conflict cases skipped, and
+252 not run. Both produced nonempty JaCoCo, NUnit3, and missed-command CSV
+reports; these filtered checks do not replace full-suite or native evidence.
+An initial report-inspection check read an XML `name` attribute instead of
+the element name and failed; the corrected check passed. The disposable
+Linux container was removed. Neither invocation used a native clipboard.
+The runner checks used `Invoke-Pester -Path
+.\Build\Invoke-KlipAroundTests.Tests.ps1 -CI` and
+`.\Build\Invoke-KlipAroundTests.ps1 -FullNameFilter
+'*KlipAround Zstandard asset selection*' -OutputDirectory <session-reports>`.
+The Linux invocation used the copied `/work/Build` paths and added
+`-PesterVersion 5.7.1`. They ran in fresh processes, with native clipboard
+opt-in disabled.
+
+PowerShell 7.7.1 packaging tests passed 2 of 2; errors-only PSScriptAnalyzer
+1.25.0 reported zero errors. Markdown lint and plan traceability generation
+passed; no external quality gate was run. The earlier T012 benchmark review
+and the accepted T017 offline evidence remain unchanged. No online Gallery
+installation was run; it remains T022. T015 is complete under the operator's
+reuse decision, with the aggregate-result and transport limitations above.
 
 **T015 post-beta Windows 7.7 verification (2026-12-22):** The checkout at
 `3dcfedb` ran PowerShell 7.7.1 and Pester 6.2.0 in Windows Sandbox using the
@@ -1627,12 +1677,13 @@ version or move its tag; follow the release checklist.
 
 **Planned:** Use isolated Pester tests and the supported-runtime matrix
 described in the phases above. Required cases cover strict decoding, signed
-and unsigned old/new peer pairings, raw/mixed blocks, retries, malicious inputs,
-staging
-safety, benchmark propagation, and matching file hashes. For a required test,
-the named case must run and pass; an exit code alone, a skipped case, or a
-filter that excludes it is not passing evidence. Record exact commands,
-runtimes, counts, and limitations.
+and unsigned old/new peer pairings, raw/mixed blocks, retries, malicious
+inputs, staging safety, benchmark propagation, and matching file hashes. For a
+required test, the named case must run and pass; an exit code alone, a skipped
+case, or a filter that excludes it is not individual passing evidence.
+For T015 only, the operator accepted valid full-suite aggregate counts instead
+of repeating strict checks; counts do not prove unretained individual outcomes.
+Record exact commands, runtimes, counts, and limitations.
 
 The Phase 1 gate requires a verified 1.0.4 package: establish source and
 published-package identity, verify which modules each endpoint loaded, and
@@ -3319,8 +3370,8 @@ installation remains untested. See the later 7.6 native follow-up above.
 
 - The operator accepted the T017 offline evidence and moved Gallery
   installation verification to the post-deployment T022 gate. ADR 0026
-  records the beta decision and residual risks. T015 remains open; do not
-  represent the pending Gallery check as passed.
+  records the beta decision and residual risks. T015 is complete within its
+  recorded evidence limits; do not represent the pending Gallery check as passed.
 - [ADR 0018](../../decisions/0018-negotiate-optional-per-block-gzip-compression.md)
   is rejected. [ADR 0021](../../decisions/0021-evaluate-compression-algorithms.md)
   approves Zstandard for further testing only. The original GZip task T001

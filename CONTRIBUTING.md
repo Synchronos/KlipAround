@@ -82,6 +82,12 @@ pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
 powershell.exe -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
 ```
 
+For PowerShell 7.0–7.3, use the approved Pester 5.7.1 fallback and pass
+`-PesterVersion 5.7.1`. Install that exact version in the process's module
+search path. Pester 5.7.1 produces the same report types, but its JaCoCo
+report can use absolute source paths rather than repository-relative paths;
+handle reports as sensitive. Record the fallback as a tooling deviation.
+
 The runner uses detailed console output (including missed commands) and full
 failure stack traces. It runs the module suite, including the transfer matrix,
 and measures only the module entry point and public/private source scripts;

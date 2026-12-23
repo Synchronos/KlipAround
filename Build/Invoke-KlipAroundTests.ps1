@@ -1,11 +1,15 @@
 <#
 .SYNOPSIS
-Runs the module tests with Pester 6.2.0 and detailed code coverage.
+Runs the module tests with detailed code coverage.
 
 .DESCRIPTION
 Measures module source only and writes JaCoCo coverage, NUnit3 test results,
 and a CSV of missed commands. Run in a fresh PowerShell process. Test failures,
 empty selections, and missing coverage data raise terminating errors.
+
+.PARAMETER PesterVersion
+Pester version to use. Defaults to 6.2.0; specify 5.7.1 for the approved
+fallback on PowerShell 7.0 through 7.3.
 
 .PARAMETER OutputDirectory
 Report directory. Defaults to TestResults in the checkout. Reports are replaced
@@ -41,11 +45,14 @@ param(
 
     [string[]]$FullNameFilter = @(),
 
-    [switch]$RequireLegacyCompatibility
+    [switch]$RequireLegacyCompatibility,
+
+    [ValidateSet('6.2.0', '5.7.1')]
+    [string]$PesterVersion = '6.2.0'
 )
 
 $ErrorActionPreference = 'Stop'
-Import-Module Pester -RequiredVersion 6.2.0 -ErrorAction Stop
+Import-Module Pester -RequiredVersion $PesterVersion -ErrorAction Stop
 
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
@@ -53,8 +60,11 @@ $null = New-Item -ItemType Directory -Path $outputPath -Force -ErrorAction Stop
 
 $config = New-PesterConfiguration
 $config.Run.Path = @(Join-Path $projectRoot 'Tests\KlipAround.Tests.ps1')
-$config.Run.RepoRoot = $projectRoot
-$config.Run.Parallel = $false
+if ($PesterVersion -eq '6.2.0') {
+    $config.Run.RepoRoot = $projectRoot
+    $config.Run.Parallel = $false
+    $config.CodeCoverage.ReportRoot = $projectRoot
+}
 $config.Run.PassThru = $true
 $config.Run.Exit = $false
 $config.Run.Throw = $false
@@ -71,7 +81,6 @@ $config.CodeCoverage.Path = @(
 )
 $config.CodeCoverage.ExcludeTests = $true
 $config.CodeCoverage.UseBreakpoints = $false
-$config.CodeCoverage.ReportRoot = $projectRoot
 $config.CodeCoverage.OutputFormat = 'JaCoCo'
 $config.CodeCoverage.OutputPath = Join-Path $outputPath 'coverage.xml'
 $config.TestResult.Enabled = $true
