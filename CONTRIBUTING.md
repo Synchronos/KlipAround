@@ -276,11 +276,27 @@ runner. It rejects incomplete runs and paths outside this repository's
     -RunDirectory 'C:\path\to\TestResults\sandbox-<run-guid>\output'
 ```
 
-Before launching, an administrator must provision the machine-wide
-`KlipAround\WindowsSandbox` directory under the Windows common application data
-directory. Restrict its access to trusted test operators and administrators;
-operators need to read, create, and delete lock files there. The runner fails
-if the directory is absent and does not create it or configure permissions.
+Before launching, an administrator must provision the machine-wide lock
+directory. From the same Windows account that runs the agent, first identify
+the account in the agent's command process with `whoami`. In an elevated
+PowerShell process, preview and then run the
+[setup script](Build/Initialize-WindowsSandboxLockDirectory.ps1):
+
+```powershell
+.\Build\Initialize-WindowsSandboxLockDirectory.ps1 -WhatIf
+.\Build\Initialize-WindowsSandboxLockDirectory.ps1
+```
+
+Confirm that the account shown matches the agent. If elevation uses a
+different account, supply the agent's account name or SID with `-AgentAccount`
+on both commands. The script grants that account modify access only to the
+lock directory; it does not elevate the account or change group memberships.
+The Administrators group owns the directories, and Administrators and SYSTEM
+receive full control. The script refuses to alter an existing KlipAround
+application-data directory; inspect it and provision manually if needed. If
+setup is interrupted, inspect the directories before retrying. The runner
+fails if the lock directory is absent.
+
 The lock contains the run directory, test mode, expected runtime, runner PID
 and process start time, and creation time; treat it as sensitive.
 
