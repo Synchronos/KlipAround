@@ -1432,6 +1432,35 @@ unavailable runtime or compatibility evidence.
   dependency loading and offline packaging; review benchmark evidence
   and record results, skips, and limitations in this plan.
 
+**Evidence reconciliation (2026-12-22):** The retained Windows 7.1–7.7
+Sandbox suite input manifests each contain 28 project files; every recorded
+file hash matches the current checkout. These earlier full-suite and native
+results are relevant to the unchanged inputs; whether their timing satisfies
+T015's post-decision sequencing remains unresolved. The older 7.1 report
+includes NUnit case results; the older 7.2–7.7 reports record counts rather
+than individual outcomes. The operator accepted the
+inferred environment-inapplicable skips; they are not passing cases.
+The retained 7.3 native failures preceded a later successful run and are
+not erased by it. Windows 5.1 and 7.7 have additional post-decision detailed
+results below; a redundant Windows 7.6 rerun was started before this
+reconciliation.
+
+The documented Linux test subjects at commits `12bccd2`, `6213739`,
+`b207e93`, and `e6f90ef` differ from the current module and test sources only
+in comment-based help in the three public command files. This comparison
+does not independently establish the exact copied checkout for every earlier
+container run. Consider the recorded Linux results within their stated scope
+before deciding whether any checks need repeating.
+
+The earlier full suites do not by themselves establish T015's required
+strict legacy-runner result on every runtime. Windows 5.1 and 7.7 passed
+that runner below, and Linux 7.6 has the earlier strict result. Older
+PowerShell 7.0–7.3 runtimes used Pester 5.7.1 where 6.2.0 did not initialize;
+the strict runner currently requires 6.2.0. Other runtimes without a
+strict-runner result also remain to be reconciled. These are outstanding
+evidence or tooling gaps, not reasons to rerun already validated full
+suites automatically. T015 remains open.
+
 **T015 post-beta Windows 7.7 verification (2026-12-22):** The checkout at
 `3dcfedb` ran PowerShell 7.7.1 and Pester 6.2.0 in Windows Sandbox using the
 installed runtime files. The unfiltered suite passed 261, failed 0, and
