@@ -8,7 +8,7 @@ Describe 'Linux container test harness safety' {
 
     AfterAll {
         Remove-Item Function:\global:wslc
-        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId, KlipAroundHarnessFailTests, KlipAroundHarnessFailReport, KlipAroundHarnessTestScript -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId, KlipAroundHarnessFailTests, KlipAroundHarnessFailReport, KlipAroundHarnessTestScript, KlipAroundHarnessReport, KlipAroundHarnessRuntime -Scope Global -ErrorAction SilentlyContinue
     }
 
     BeforeEach {
@@ -19,6 +19,8 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessFailTests = $false
         $global:KlipAroundHarnessFailReport = $false
         $global:KlipAroundHarnessTestScript = $null
+        $global:KlipAroundHarnessReport = '<test-run><test-case result="Passed" /><test-case result="Skipped" /></test-run>'
+        $global:KlipAroundHarnessRuntime = '7.6.0'
         Mock wslc {
             $Arguments = @($args)
             $global:LASTEXITCODE = 0
@@ -39,7 +41,7 @@ Describe 'Linux container test harness safety' {
                 'cp' {
                     if ($Arguments[1] -like '*:/work/test-results.xml') {
                         if ($global:KlipAroundHarnessFailReport) { $global:LASTEXITCODE = 1 }
-                        else { Set-Content -LiteralPath $Arguments[2] -Value '<test-run />' }
+                        else { Set-Content -LiteralPath $Arguments[2] -Value $global:KlipAroundHarnessReport }
                     }
                     elseif ($global:KlipAroundHarnessFailCopy) { $global:LASTEXITCODE = 1 }
                 }
@@ -47,6 +49,9 @@ Describe 'Linux container test harness safety' {
                     if ($Arguments -contains '-EncodedCommand') {
                         $global:KlipAroundHarnessTestScript = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Arguments[-1]))
                         if ($global:KlipAroundHarnessFailTests) { $global:LASTEXITCODE = 1 }
+                    }
+                    elseif ($Arguments -contains '-Command') {
+                        $global:KlipAroundHarnessRuntime
                     }
                 }
             }
@@ -115,6 +120,57 @@ Describe 'Linux container test harness safety' {
             $args[0] -eq 'cp' -and $args[1] -like '*:/work/test-results.xml'
         }
         Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'preserves individual skipped cases when at least one test passes' {
+        $output = Join-Path $TestDrive 'mixed-results'
+        & $runner -OutputDirectory $output
+        $reportPath = @(Get-ChildItem -LiteralPath $output -Filter 'test-results.xml' -Recurse -File)[0].FullName
+        (Split-Path (Split-Path $reportPath -Parent) -Leaf) |
+            Should -Match '^[0-9]{8}T[0-9]{6}Z-linux-container-suite-ps7\.6\.0-[0-9a-f]{32}$'
+        [xml]$report = Get-Content -LiteralPath $reportPath -Raw
+        @($report.SelectNodes('//test-case[@result="Passed"]')).Count | Should -Be 1
+        @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
+    }
+
+    It 'rejects unsafe runtime versions before creating a report directory' {
+        $global:KlipAroundHarnessRuntime = '7.6.0/invalid'
+        $output = Join-Path $TestDrive 'unsafe-runtime'
+        { & $runner -OutputDirectory $output } | Should -Throw '*safe PowerShell version*'
+        Test-Path -LiteralPath $output | Should -BeFalse
+        Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'names native runs with their runtime and mode' {
+        $output = Join-Path $TestDrive 'native-results'
+        & $runner -OutputDirectory $output -NativeClipboard -ApproveClipboardUse
+        $run = @(Get-ChildItem -LiteralPath $output -Directory)
+        $run.Count | Should -Be 1
+        $run[0].Name | Should -Match '^[0-9]{8}T[0-9]{6}Z-linux-container-native-ps7\.6\.0-[0-9a-f]{32}$'
+    }
+
+    It 'fails and preserves the report when every test is skipped' {
+        $global:KlipAroundHarnessReport = '<test-run><test-case result="Skipped" /></test-run>'
+        $output = Join-Path $TestDrive 'skipped-results'
+        { & $runner -OutputDirectory $output } | Should -Throw '*No tests passed*'
+        $reports = @(Get-ChildItem -LiteralPath $output -Filter 'test-results.xml' -Recurse -File)
+        $reports.Count | Should -Be 1
+        [xml]$report = Get-Content -LiteralPath $reports[0].FullName -Raw
+        @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
+        Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'fails and preserves a report with no test cases' {
+        $global:KlipAroundHarnessReport = '<test-run />'
+        $output = Join-Path $TestDrive 'empty-results'
+        { & $runner -OutputDirectory $output } | Should -Throw '*No tests passed*'
+        @(Get-ChildItem -LiteralPath $output -Filter 'test-results.xml' -Recurse -File).Count | Should -Be 1
+    }
+
+    It 'fails and retains the container when the report is not an NUnit3 run' {
+        $global:KlipAroundHarnessReport = '<not-a-test-run />'
+        { & $runner -OutputDirectory (Join-Path $TestDrive 'invalid-report') } | Should -Throw '*not an NUnit3 test run*'
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'remove' }
     }
 
     It 'fails explicitly when the report cannot be retrieved' {

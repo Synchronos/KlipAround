@@ -251,8 +251,7 @@ clipboard and do not restore it.
 .\Build\Invoke-WindowsSandboxTests.ps1 `
     -RuntimeDirectory C:\path\to\portable-powershell `
     -ExpectedVersion '7.7.1' `
-    -PesterDirectory C:\path\to\Pester\6.2.0 `
-    -OutputDirectory C:\path\to\existing\results
+    -PesterDirectory C:\path\to\Pester\6.2.0
 ```
 
 Add `-DisableVGpu` only when software rendering is needed. The suite writes
@@ -263,7 +262,18 @@ the suite, the result retains the suite counts and records limited failure
 details without copying arbitrary exception messages. The Sandbox remains open
 after the run. Staged inputs and results
 persist on the host until removed; handle them as potentially sensitive test data.
+The run directory defaults to the checkout's `TestResults` directory. Pass an
+existing directory with `-OutputDirectory` to use another location.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
+
+Sandbox and Linux container report directories use
+`<UTC timestamp>-<platform>-<mode>-ps<PowerShell version>-<run ID>`. The UTC
+timestamp uses `yyyyMMddTHHmmssZ`, and the run ID is a 32-character GUID.
+For example, `20261224T052109Z-windows-sandbox-suite-ps7.7.1-<run ID>`.
+Modes are `suite`, `native`, and, for Sandbox, `rdp`. The Sandbox name uses
+the requested version, which the guest checks; the Linux container name uses
+the version read from the container. A name alone is not evidence that a test
+passed. The Sandbox cleanup runner also accepts its earlier directory names.
 
 After a run completes, use the cleanup runner to close its Sandbox, remove the
 staged inputs and configuration, and preserve the output reports. It accepts
@@ -273,7 +283,7 @@ runner. It rejects incomplete runs and paths outside this repository's
 
 ```powershell
 .\Build\Invoke-WindowsSandboxCleanup.ps1 `
-    -RunDirectory 'C:\path\to\TestResults\sandbox-<run-guid>\output'
+    -RunDirectory 'C:\path\to\TestResults\<run-directory>\output'
 ```
 
 Before launching, an administrator must provision the machine-wide lock
@@ -395,10 +405,13 @@ Check the reported skips. Use `-PesterVersion` if the image was built with a
 different Pester version. Before removing the container, the runner copies its
 NUnit3 `test-results.xml` into a unique directory under `TestResults`, including
 after a test failure. Use `-OutputDirectory` to choose another parent directory.
-The runner reports an error if the report cannot be retrieved; failures before
-Pester writes a report cannot produce one. If retrieval fails, the runner
-retains the container for inspection and manual cleanup. If cleanup reports a
-failure, remove only the named disposable container after inspecting it.
+The runner fails if no test passed; review individual skipped cases against the
+applicable evaluation criteria before treating the run as complete.
+The runner reports an error if the report cannot be retrieved or is not an
+NUnit3 test run; failures before Pester writes a report cannot produce one.
+If retrieval or validation fails, the runner retains the container for
+inspection and manual cleanup. If cleanup reports a failure, remove only the
+named disposable container after inspecting it.
 
 Run the probe and transfer cases using that private display, record actual
 pass/fail/skip counts and exit codes, and discard the test container afterward.

@@ -8,8 +8,8 @@ staged input and configuration, and preserves the output reports. A run must
 have a completed suite or RDP result before cleanup.
 
 .PARAMETER RunDirectory
-Path to a sandbox-<guid> run directory under TestResults, or its output
-subdirectory.
+Path to a Sandbox run directory under TestResults, or its output subdirectory.
+Both current and earlier sandbox-<guid> names are accepted.
 
 .PARAMETER ResultsDirectory
 Directory that contains the Sandbox run directory and lock file. Defaults to
@@ -37,6 +37,7 @@ param(
 process {
     $ErrorActionPreference = 'Stop'
     . (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1')
+    . (Join-Path $PSScriptRoot 'TestRunNaming.ps1')
     $resultsRoot = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $ResultsDirectory).Path).TrimEnd([char[]]@('\', '/'))
     $sandboxProcessNames = @(
         'WindowsSandbox',
@@ -59,8 +60,8 @@ process {
     $runItem = Get-Item -LiteralPath $runPath -Force
     $runName = [IO.Path]::GetFileName($runPath)
     if ([IO.Path]::GetDirectoryName($runPath) -ine $resultsRoot -or
-        $runName -notmatch '^sandbox-[0-9a-f]{32}$') {
-        throw 'RunDirectory must be a direct sandbox-<guid> child of ResultsDirectory.'
+        -not (Test-KlipSandboxRunName -Name $runName)) {
+        throw 'RunDirectory must be a direct, recognized Sandbox run child of ResultsDirectory.'
     }
     if (($runItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw 'RunDirectory cannot be a reparse point.'

@@ -27,7 +27,8 @@ Reason for using a different version or testing a runtime outside the approved
 matrix. Recorded in the run's input manifest; do not include sensitive data.
 
 .PARAMETER OutputDirectory
-Existing parent directory in which a unique run directory will be created.
+Parent directory in which a unique run directory will be created. Defaults to
+TestResults in the checkout; an explicitly supplied directory must exist.
 
 .PARAMETER DisableVGpu
 Disable the virtual GPU. By default the Sandbox setting is unchanged.
@@ -59,9 +60,8 @@ param(
     [string]$PesterDirectory,
     [version]$PesterVersion,
     [string]$PesterOverrideReason,
-    [Parameter(Mandatory)]
     [ValidateNotNullOrEmpty()]
-    [string]$OutputDirectory,
+    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'TestResults'),
     [ValidateRange(60, 7200)]
     [int]$TimeoutSeconds = 1800,
     [switch]$DisableVGpu,
@@ -74,6 +74,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1')
+. (Join-Path $PSScriptRoot 'TestRunNaming.ps1')
+if (-not (Test-KlipTestRunVersion -Version $ExpectedVersion)) {
+    throw 'ExpectedVersion is not safe for a test run directory name.'
+}
 $recommendedPester = $null
 if ($ExpectedVersion -match '^(\d+)\.(\d+)(?:\.|$)') {
     $runtimeMajor = [int]$Matches[1]
@@ -114,6 +118,10 @@ if ($ApproveHostClipboardUse -and -not $RdpClipboard) {
     throw '-ApproveHostClipboardUse requires -RdpClipboard.'
 }
 $root = Split-Path $PSScriptRoot -Parent
+if (-not $PSBoundParameters.ContainsKey('OutputDirectory') -and
+    -not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
+    [void](New-Item -ItemType Directory -Path $OutputDirectory -Force)
+}
 if (-not (Test-Path -LiteralPath $OutputDirectory -PathType Container)) {
     throw 'OutputDirectory must be an existing directory.'
 }
@@ -148,7 +156,8 @@ if (-not $PrepareOnly -and @(Get-Process -Name WindowsSandbox, WindowsSandboxCli
     throw 'Close the existing Windows Sandbox before starting a new run.'
 }
 
-$run = Join-Path $outputRoot ('sandbox-' + [guid]::NewGuid().ToString('N'))
+$mode = if ($RdpClipboard) { 'rdp' } elseif ($NativeClipboard) { 'native' } else { 'suite' }
+$run = Join-Path $outputRoot (New-KlipTestRunName -Platform 'windows-sandbox' -Mode $mode -Version $ExpectedVersion)
 $inputPath = Join-Path $run 'input'
 $outputPath = Join-Path $run 'output'
 [void](New-Item -ItemType Directory -Path $inputPath, $outputPath)

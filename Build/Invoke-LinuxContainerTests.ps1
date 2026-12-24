@@ -52,6 +52,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'TestRunNaming.ps1')
 if ($NativeClipboard -and -not $ApproveClipboardUse) {
     throw 'Native clipboard tests require explicit operator approval for probes and real synthetic transfers. Supply -ApproveClipboardUse only after obtaining it.'
 }
@@ -97,6 +98,12 @@ try {
 
     Invoke-Wslc start $containerId | Out-Null
     Invoke-Wslc exec $containerId sh -c 'set -e; test -z "$DISPLAY$WAYLAND_DISPLAY$WSL_DISTRO_NAME"; test ! -e /mnt/wslg; test ! -e /tmp/.X11-unix; mkdir -p /work' | Out-Null
+    $runtimeVersions = @(Invoke-Wslc exec $containerId pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()')
+    if ($runtimeVersions.Count -ne 1 -or -not (Test-KlipTestRunVersion -Version $runtimeVersions[0])) {
+        throw 'Could not determine a safe PowerShell version for the test run directory.'
+    }
+    $mode = if ($NativeClipboard) { 'native' } else { 'suite' }
+    $reportName = New-KlipTestRunName -Platform 'linux-container' -Mode $mode -Version $runtimeVersions[0]
     foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'Private', 'Public', 'lib', 'Tests', 'en-US', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt')) {
         Invoke-Wslc cp (Join-Path $root $item) "${containerId}:/work/" | Out-Null
     }
@@ -131,7 +138,7 @@ $config.TestResult.OutputPath = '/work/test-results.xml'
 Invoke-Pester -Configuration $config
 '@ -f $PesterVersion.ToString()
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($testScript))
-    $reportDirectory = Join-Path $OutputDirectory $name
+    $reportDirectory = Join-Path $OutputDirectory $reportName
     [void](New-Item -ItemType Directory -Path $reportDirectory -Force -ErrorAction Stop)
     $testFailure = $null
     try {
@@ -145,6 +152,10 @@ Invoke-Pester -Configuration $config
         if (-not (Test-Path -LiteralPath (Join-Path $reportDirectory 'test-results.xml') -PathType Leaf)) {
             throw 'The copied test results report is missing.'
         }
+        [xml]$report = Get-Content -LiteralPath (Join-Path $reportDirectory 'test-results.xml') -Raw
+        if ($null -eq $report.DocumentElement -or $report.DocumentElement.LocalName -ne 'test-run') {
+            throw 'The copied test results report is not an NUnit3 test run.'
+        }
         Write-Host "Linux container test results: $reportDirectory"
     }
     catch {
@@ -156,6 +167,9 @@ Invoke-Pester -Configuration $config
     }
     if ($testFailure) {
         throw $testFailure
+    }
+    if (@($report.SelectNodes('//test-case[@result="Passed"]')).Count -eq 0) {
+        throw "No tests passed. Inspect the test results and skips in '$reportDirectory'."
     }
 }
 finally {

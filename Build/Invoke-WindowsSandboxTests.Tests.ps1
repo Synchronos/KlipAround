@@ -59,6 +59,8 @@ Describe 'Windows Sandbox suite configuration' {
 
     It 'creates an isolated configuration without changing the default GPU' {
         $prepared = & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly
+        (Split-Path $prepared.RunDirectory -Leaf) |
+            Should -Match '^[0-9]{8}T[0-9]{6}Z-windows-sandbox-suite-ps7\.7\.1-[0-9a-f]{32}$'
         [xml]$config = Get-Content -LiteralPath $prepared.Configuration -Raw
         $config.Configuration.Networking | Should -BeExactly 'Disable'
         $config.Configuration.ClipboardRedirection | Should -BeExactly 'Disable'
@@ -121,6 +123,14 @@ Describe 'Windows Sandbox suite configuration' {
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory (Join-Path $TestDrive 'missing') -OutputDirectory $TestDrive -PrepareOnly } | Should -Throw '*pwsh.exe*'
     }
 
+    It 'rejects an unsafe version before staging' {
+        $outputRoot = Join-Path $TestDrive 'unsafe-version'
+        [void](New-Item -ItemType Directory -Path $outputRoot)
+        { & $runner -ExpectedVersion '7.7.1/invalid' -PesterDirectory $pester -OutputDirectory $outputRoot -PrepareOnly } |
+            Should -Throw '*not safe for a test run directory name*'
+        @(Get-ChildItem -LiteralPath $outputRoot).Count | Should -Be 0
+    }
+
     It 'refuses to start while another run owns the Sandbox lock' {
         $outputRoot = Join-Path $TestDrive 'locked-output'
         [void](New-Item -ItemType Directory -Path $outputRoot)
@@ -128,7 +138,7 @@ Describe 'Windows Sandbox suite configuration' {
         Set-Content -LiteralPath $lockPath -Value (@{ RunDirectory = 'C:\TestResults\sandbox-00000000000000000000000000000000' } | ConvertTo-Json)
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $outputRoot } | Should -Throw '*run is locked*'
         Test-Path -LiteralPath $lockPath | Should -BeTrue
-        @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'sandbox-*').Count | Should -Be 0
+        @(Get-ChildItem -LiteralPath $outputRoot -Directory).Count | Should -Be 0
     }
 
     It 'refuses another output directory when the machine-wide lock is held' {
@@ -139,6 +149,7 @@ Describe 'Windows Sandbox suite configuration' {
         $outputRoot = Join-Path $fixture 'different-output'
         [void](New-Item -ItemType Directory -Path $build, $lockDirectory, $outputRoot -Force)
         Copy-Item -LiteralPath $runner -Destination (Join-Path $build 'Invoke-WindowsSandboxTests.ps1')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TestRunNaming.ps1') -Destination $build
         $helper = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Raw
         $expression = '[Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)'
         if (-not $helper.Contains($expression)) { throw 'Lock helper fixture no longer matches the shared-path expression.' }
@@ -149,7 +160,7 @@ Describe 'Windows Sandbox suite configuration' {
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $lockDirectory 'sandbox.lock')
         { & (Join-Path $build 'Invoke-WindowsSandboxTests.ps1') -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $outputRoot } |
             Should -Throw '*owns the machine-wide lock*'
-        @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'sandbox-*').Count | Should -Be 0
+        @(Get-ChildItem -LiteralPath $outputRoot -Directory).Count | Should -Be 0
     }
 
     It 'requires explicit approval for native clipboard tests' {
@@ -159,6 +170,8 @@ Describe 'Windows Sandbox suite configuration' {
 
     It 'keeps host clipboard redirection disabled during approved native tests' {
         $prepared = & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly -NativeClipboard -ApproveClipboardUse
+        (Split-Path $prepared.RunDirectory -Leaf) |
+            Should -Match '^[0-9]{8}T[0-9]{6}Z-windows-sandbox-native-ps7\.7\.1-[0-9a-f]{32}$'
         [xml]$config = Get-Content -LiteralPath $prepared.Configuration -Raw
         $config.Configuration.ClipboardRedirection | Should -BeExactly 'Disable'
         $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
@@ -172,6 +185,8 @@ Describe 'Windows Sandbox suite configuration' {
 
     It 'enables redirection only for the separately approved RDP run' {
         $prepared = & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly -RdpClipboard -ApproveHostClipboardUse
+        (Split-Path $prepared.RunDirectory -Leaf) |
+            Should -Match '^[0-9]{8}T[0-9]{6}Z-windows-sandbox-rdp-ps7\.7\.1-[0-9a-f]{32}$'
         [xml]$config = Get-Content -LiteralPath $prepared.Configuration -Raw
         $config.Configuration.ClipboardRedirection | Should -BeExactly 'Enable'
         $config.Configuration.Networking | Should -BeExactly 'Disable'
@@ -191,6 +206,7 @@ Describe 'Windows Sandbox suite configuration' {
             Set-Content -LiteralPath (Join-Path $root $file) -Value 'test'
         }
         Copy-Item -LiteralPath $runner -Destination (Join-Path $root 'Build')
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TestRunNaming.ps1') -Destination (Join-Path $root 'Build')
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Destination (Join-Path $root 'Build')
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1') -Destination (Join-Path $root 'Build')
         $prepared = & (Join-Path $root 'Build\Invoke-WindowsSandboxTests.ps1') -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -PrepareOnly
@@ -198,6 +214,9 @@ Describe 'Windows Sandbox suite configuration' {
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\codec.dll') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $project 'lib\net9.0\unrelated.txt') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $project 'Tests\unrelated.txt') | Should -BeFalse
+        $defaultRun = & (Join-Path $root 'Build\Invoke-WindowsSandboxTests.ps1') -ExpectedVersion '7.7.1' -PesterDirectory $pester -PrepareOnly
+        (Split-Path -Parent $defaultRun.RunDirectory) | Should -BeExactly (Join-Path $root 'TestResults')
+        Test-Path -LiteralPath (Join-Path $defaultRun.RunDirectory 'output') -PathType Container | Should -BeTrue
     }
 }
 
@@ -402,6 +421,33 @@ Describe 'Report fixture' {
         @($report.SelectNodes('//test-case[@result="Failed"]')).Count | Should -Be 1
         @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
     }
+
+    It 'fails and retains individual results when all cases are skipped' {
+        Copy-Item -Path (Join-Path $realPesterPath '*') -Destination $pesterPath -Recurse -Force
+        $settings = Get-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion = $realPesterVersion
+        $settings.NativeClipboard = $false
+        $settings | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json')
+        $testsPath = Join-Path $projectPath 'Tests'
+        [void](New-Item -ItemType Directory -Path $testsPath)
+        "Describe 'Skipped fixture' { It 'is skipped' -Skip { throw 'not executed' } }" |
+            Set-Content -LiteralPath (Join-Path $testsPath 'KlipAround.Tests.ps1')
+        $originalProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = $profilePath
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+        }
+        $process.ExitCode | Should -Be 1
+        $result = Get-Content -LiteralPath (Join-Path $outputPath 'result.json') -Raw | ConvertFrom-Json
+        $result.Status | Should -BeExactly 'Failed'
+        $result.Passed | Should -Be 0
+        [xml]$report = Get-Content -LiteralPath (Join-Path $outputPath 'test-results.xml') -Raw
+        @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
+    }
 }
 
 Describe 'Windows Sandbox native endpoint status' {
@@ -463,6 +509,7 @@ Describe 'Windows Sandbox cleanup runner' {
         [void](New-Item -ItemType Directory -Path $fixture)
         $cleanupRunner = Join-Path $fixture 'Invoke-WindowsSandboxCleanup.ps1'
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Invoke-WindowsSandboxCleanup.ps1') -Destination $cleanupRunner
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TestRunNaming.ps1') -Destination $fixture
         $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxLock.ps1') -Raw
         $expression = '[Environment]::GetFolderPath([Environment+SpecialFolder]::CommonApplicationData)'
         if (-not $source.Contains($expression)) { throw 'Lock helper fixture no longer matches the shared-path expression.' }
@@ -519,6 +566,21 @@ Describe 'Windows Sandbox cleanup runner' {
         Test-Path -LiteralPath (Join-Path $outputPath 'result.json') | Should -BeTrue
     }
 
+    It 'cleans a current-format run while preserving its report' {
+        $currentPath = Join-Path $resultsRoot '20261224T052109Z-windows-sandbox-suite-ps7.7.1-0123456789abcdef0123456789abcdef'
+        Move-Item -LiteralPath $runPath -Destination $currentPath
+        $result = & $cleanupRunner -RunDirectory $currentPath -ResultsDirectory $resultsRoot
+        $result.Status | Should -BeExactly 'Cleaned'
+        Test-Path -LiteralPath (Join-Path $currentPath 'output\result.json') | Should -BeTrue
+    }
+
+    It 'rejects a malformed current-format run directory' {
+        $invalidPath = Join-Path $resultsRoot '20261224T052109Z-windows-sandbox-suite-psbad-0123456789abcdef0123456789abcdef'
+        Move-Item -LiteralPath $runPath -Destination $invalidPath
+        { & $cleanupRunner -RunDirectory $invalidPath -ResultsDirectory $resultsRoot } |
+            Should -Throw '*recognized Sandbox run*'
+        Test-Path -LiteralPath (Join-Path $invalidPath 'input\staged.txt') | Should -BeTrue
+    }
     It 'refuses a missing machine-wide lock for a run that requires one' {
         @{ MachineLock = $true } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runPath 'input\settings.json')
         { & $cleanupRunner -RunDirectory $runPath -ResultsDirectory $resultsRoot } | Should -Throw '*machine-wide lock for this run is missing*'
