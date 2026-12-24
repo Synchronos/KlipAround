@@ -69,6 +69,8 @@ Describe 'Windows Sandbox suite configuration' {
         @($config.Configuration.MappedFolders.MappedFolder | Where-Object { $_.ReadOnly -eq 'true' }).Count | Should -Be 1
         $settings = Get-Content -LiteralPath (Join-Path $prepared.RunDirectory 'input\settings.json') -Raw | ConvertFrom-Json
         $settings.PesterVersion | Should -BeExactly '6.2.0'
+        $settings.CodeCoverage | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $prepared.RunDirectory 'input\TestCoverage.ps1') | Should -BeFalse
     }
 
     It 'selects the approved Pester version at runtime matrix boundaries' {
@@ -193,6 +195,16 @@ Describe 'Windows Sandbox suite configuration' {
         $config.Configuration.LogonCommand.Command | Should -Match 'WindowsSandboxRdpGuest.ps1'
     }
 
+    It 'stages coverage support only for suite runs when requested' {
+        $prepared = & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -RuntimeDirectory $runtime -OutputDirectory $TestDrive -PrepareOnly -CodeCoverage
+        $inputPath = Join-Path $prepared.RunDirectory 'input'
+        $settings = Get-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Raw | ConvertFrom-Json
+        $settings.CodeCoverage | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $inputPath 'TestCoverage.ps1') | Should -BeTrue
+        { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -PrepareOnly -CodeCoverage -RdpClipboard -ApproveHostClipboardUse } |
+            Should -Throw '*Code coverage requires a suite run*'
+    }
+
     It 'rejects combining native and redirected clipboard modes' {
         { & $runner -ExpectedVersion '7.7.1' -PesterDirectory $pester -OutputDirectory $TestDrive -NativeClipboard -RdpClipboard -PrepareOnly } | Should -Throw '*separate Sandbox runs*'
     }
@@ -303,6 +315,7 @@ Describe 'Windows Sandbox suite result reporting' {
         $pesterPath = Join-Path $inputPath 'Pester'
         $projectPath = Join-Path $inputPath 'project'
         [void](New-Item -ItemType Directory -Path $pesterPath, $projectPath, $outputPath -Force)
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TestCoverage.ps1') -Destination $inputPath
         New-ModuleManifest -Path (Join-Path $pesterPath 'Pester.psd1') -RootModule 'Pester.psm1' -ModuleVersion '5.7.1'
         @'
 function New-PesterConfiguration {
@@ -420,6 +433,58 @@ Describe 'Report fixture' {
         @($report.SelectNodes('//test-case[@result="Passed"]')).Count | Should -Be 1
         @($report.SelectNodes('//test-case[@result="Failed"]')).Count | Should -Be 1
         @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
+    }
+
+    It 'retains requested coverage reports when a real Pester test fails' {
+        Copy-Item -Path (Join-Path $realPesterPath '*') -Destination $pesterPath -Recurse -Force
+        $settings = Get-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Raw | ConvertFrom-Json
+        $settings.PesterVersion = $realPesterVersion
+        $settings.NativeClipboard = $false
+        $settings | Add-Member -NotePropertyName CodeCoverage -NotePropertyValue $true
+        $settings | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json')
+        New-ModuleManifest -Path (Join-Path $projectPath 'KlipAround.psd1') -RootModule 'KlipAround.psm1' -ModuleVersion '1.0.0'
+        foreach ($directory in @('Private', 'Public')) {
+            $source = Join-Path $projectPath $directory
+            [void](New-Item -ItemType Directory -Path $source)
+            'function Get-UnusedFixture { return 0 }' | Set-Content -LiteralPath (Join-Path $source 'Fixture.ps1')
+        }
+        @'
+function Get-FixtureValue {
+    if ($true) { return 1 }
+    return 2
+}
+Export-ModuleMember -Function Get-FixtureValue
+'@ | Set-Content -LiteralPath (Join-Path $projectPath 'KlipAround.psm1')
+        $testsPath = Join-Path $projectPath 'Tests'
+        [void](New-Item -ItemType Directory -Path $testsPath)
+        @'
+BeforeAll { Import-Module (Join-Path $PSScriptRoot '..\KlipAround.psd1') -Force }
+Describe 'Coverage fixture' {
+    It 'executes source' { Get-FixtureValue | Should -Be 1 }
+    It 'fails' { 1 | Should -Be 2 }
+}
+'@ | Set-Content -LiteralPath (Join-Path $testsPath 'KlipAround.Tests.ps1')
+        $originalProfile = $env:USERPROFILE
+        try {
+            $env:USERPROFILE = $profilePath
+            $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-File', "`"$suite`"", '-RunSuite') -Wait -PassThru `
+                -RedirectStandardOutput (Join-Path $TestDrive 'suite.out') -RedirectStandardError (Join-Path $TestDrive 'suite.err')
+        }
+        finally {
+            $env:USERPROFILE = $originalProfile
+        }
+        $process.ExitCode | Should -Be 1
+        if (-not (Test-Path -LiteralPath (Join-Path $outputPath 'test-results.xml'))) {
+            throw "Pester did not write the fixture report: $(Get-Content -LiteralPath (Join-Path $TestDrive 'suite.err') -Raw)"
+        }
+        $result = Get-Content -LiteralPath (Join-Path $outputPath 'result.json') -Raw | ConvertFrom-Json
+        $result.Status | Should -BeExactly 'Failed'
+        $result.Phase | Should -BeExactly 'tests'
+        [xml]$coverage = Get-Content -LiteralPath (Join-Path $outputPath 'coverage.xml') -Raw
+        $coverage.DocumentElement.LocalName | Should -BeExactly 'report'
+        Test-Path -LiteralPath (Join-Path $outputPath 'missed-commands.csv') | Should -BeTrue
+        @(Import-Csv -LiteralPath (Join-Path $outputPath 'missed-commands.csv')).Count | Should -BeGreaterThan 0
+        Test-Path -LiteralPath (Join-Path $outputPath 'test-results.xml') | Should -BeTrue
     }
 
     It 'fails and retains individual results when all cases are skipped' {

@@ -73,13 +73,14 @@ Reports can contain sensitive failure details; handle them accordingly.
 
 ### Detailed code coverage
 
-From a source checkout, run the [coverage runner](Build/Invoke-KlipAroundTests.ps1)
-in a fresh process with Pester 6.2.0 installed:
+Coverage is off by default. From a source checkout, add `-CodeCoverage` to the
+[host test runner](Build/Invoke-KlipAroundTests.ps1) in a fresh process with
+Pester 6.2.0 installed:
 
 ```powershell
-pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
+pwsh -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -CodeCoverage
 # Windows PowerShell 5.1:
-powershell.exe -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1
+powershell.exe -NoProfile -File .\Build\Invoke-KlipAroundTests.ps1 -CodeCoverage
 ```
 
 For PowerShell 7.0–7.3, use the approved Pester 5.7.1 fallback and pass
@@ -88,13 +89,14 @@ search path. Pester 5.7.1 produces the same report types, but its JaCoCo
 report can use absolute source paths rather than repository-relative paths;
 handle reports as sensitive. Record the fallback as a tooling deviation.
 
-The runner uses detailed console output (including missed commands) and full
-failure stack traces. It runs the module suite, including the transfer matrix,
-and measures only the module entry point and public/private source scripts;
+The runner uses detailed console output and full failure stack traces. It runs
+the module suite, including the transfer matrix. When requested, coverage
+measures only the module entry point and public/private source scripts;
 build tooling and tests are not included in the coverage denominator.
 Packaging tests remain a separate check below.
 
-Reports are written to the ignored `TestResults` directory:
+Reports are written to the ignored `TestResults` directory. Coverage reports
+are available only when requested and Pester produces coverage data:
 
 | Report | Contents |
 | --- | --- |
@@ -102,18 +104,20 @@ Reports are written to the ignored `TestResults` directory:
 | `test-results.xml` | NUnit3 test outcomes, including failures and skips. |
 | `missed-commands.csv` | Uncovered commands with file, function, line, and column locations. |
 
-Use `-OutputDirectory` to preserve separate runs; otherwise these reports are
-replaced. `-TagFilter`, `-ExcludeTagFilter`, and `-FullNameFilter` support focused
-runs, for example:
+Use `-OutputDirectory` to preserve separate runs. Pester can replace reports in
+the same directory, and older coverage files may remain if a later run does not
+produce them. `-TagFilter`, `-ExcludeTagFilter`, and `-FullNameFilter` support
+focused runs, for example:
 
 ```powershell
 .\Build\Invoke-KlipAroundTests.ps1 -FullNameFilter '*authenticated*' -OutputDirectory .\TestResults\auth
 ```
 
 Filtered runs are partial evidence, not full-suite coverage. The runner throws
-on test/discovery failures, no runnable tests, or absent coverage data; with
-`-File`, this gives a nonzero process exit code. Pester's displayed coverage
-target (75% by default) is informational, not an enforced threshold.
+on test/discovery failures or no runnable tests; with `-File`, this gives a
+nonzero process exit code. A missing coverage report is not evidence of
+coverage. Pester's displayed coverage target (75% by default) is informational,
+not an enforced threshold.
 
 For the compression workstream's simulated 1.0.4 interoperability checks,
 place the independently verified release package at
@@ -265,6 +269,9 @@ persist on the host until removed; handle them as potentially sensitive test dat
 The run directory defaults to the checkout's `TestResults` directory. Pass an
 existing directory with `-OutputDirectory` to use another location.
 `-PrepareOnly` creates the configuration without starting a Sandbox.
+Add `-CodeCoverage` to a suite run to preserve `coverage.xml` and
+`missed-commands.csv` in the same output directory when generated. RDP-only
+runs do not run the suite and cannot request coverage.
 
 Sandbox and Linux container report directories use
 `<UTC timestamp>-<platform>-<mode>-ps<PowerShell version>-<run ID>`. The UTC
@@ -405,6 +412,8 @@ Check the reported skips. Use `-PesterVersion` if the image was built with a
 different Pester version. Before removing the container, the runner copies its
 NUnit3 `test-results.xml` into a unique directory under `TestResults`, including
 after a test failure. Use `-OutputDirectory` to choose another parent directory.
+Add `-CodeCoverage` to preserve `coverage.xml` and `missed-commands.csv` in
+that directory when generated, including after test failures.
 The runner fails if no test passed; review individual skipped cases against the
 applicable evaluation criteria before treating the run as complete.
 The runner reports an error if the report cannot be retrieved or is not an

@@ -8,7 +8,7 @@ Describe 'Linux container test harness safety' {
 
     AfterAll {
         Remove-Item Function:\global:wslc
-        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId, KlipAroundHarnessFailTests, KlipAroundHarnessFailReport, KlipAroundHarnessTestScript, KlipAroundHarnessReport, KlipAroundHarnessRuntime -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name KlipAroundHarnessId, KlipAroundHarnessMounts, KlipAroundHarnessFailCopy, KlipAroundHarnessInvalidId, KlipAroundHarnessFailTests, KlipAroundHarnessFailReport, KlipAroundHarnessTestScript, KlipAroundHarnessReport, KlipAroundHarnessRuntime, KlipAroundHarnessCoverageExists, KlipAroundHarnessFailCoverageCopy -Scope Global -ErrorAction SilentlyContinue
     }
 
     BeforeEach {
@@ -21,6 +21,8 @@ Describe 'Linux container test harness safety' {
         $global:KlipAroundHarnessTestScript = $null
         $global:KlipAroundHarnessReport = '<test-run><test-case result="Passed" /><test-case result="Skipped" /></test-run>'
         $global:KlipAroundHarnessRuntime = '7.6.0'
+        $global:KlipAroundHarnessCoverageExists = $true
+        $global:KlipAroundHarnessFailCoverageCopy = $false
         Mock wslc {
             $Arguments = @($args)
             $global:LASTEXITCODE = 0
@@ -43,15 +45,25 @@ Describe 'Linux container test harness safety' {
                         if ($global:KlipAroundHarnessFailReport) { $global:LASTEXITCODE = 1 }
                         else { Set-Content -LiteralPath $Arguments[2] -Value $global:KlipAroundHarnessReport }
                     }
+                    elseif ($Arguments[1] -like '*:/work/coverage.xml') {
+                        if ($global:KlipAroundHarnessFailCoverageCopy) { $global:LASTEXITCODE = 1 }
+                        else { Set-Content -LiteralPath $Arguments[2] -Value '<report />' }
+                    }
+                    elseif ($Arguments[1] -like '*:/work/missed-commands.csv') {
+                        Set-Content -LiteralPath $Arguments[2] -Value 'File,Line'
+                    }
                     elseif ($global:KlipAroundHarnessFailCopy) { $global:LASTEXITCODE = 1 }
                 }
                 'exec' {
-                    if ($Arguments -contains '-EncodedCommand') {
-                        $global:KlipAroundHarnessTestScript = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Arguments[-1]))
+                    if ($Arguments[-1] -match "FromBase64String\('([A-Za-z0-9+/=]+)'\)") {
+                        $global:KlipAroundHarnessTestScript = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1]))
                         if ($global:KlipAroundHarnessFailTests) { $global:LASTEXITCODE = 1 }
                     }
                     elseif ($Arguments -contains '-Command') {
                         $global:KlipAroundHarnessRuntime
+                    }
+                    elseif ($Arguments -contains 'for f in coverage.xml missed-commands.csv; do if [ -f "/work/$f" ]; then printf "%s\n" "$f"; fi; done') {
+                        if ($global:KlipAroundHarnessCoverageExists) { 'coverage.xml'; 'missed-commands.csv' }
                     }
                 }
             }
@@ -131,6 +143,38 @@ Describe 'Linux container test harness safety' {
         [xml]$report = Get-Content -LiteralPath $reportPath -Raw
         @($report.SelectNodes('//test-case[@result="Passed"]')).Count | Should -Be 1
         @($report.SelectNodes('//test-case[@result="Skipped"]')).Count | Should -Be 1
+        $global:KlipAroundHarnessTestScript | Should -Match 'if \(\$false\)'
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'cp' -and $args[1] -like '*:/work/coverage.xml' }
+    }
+
+    It 'preserves requested coverage reports even when tests fail' {
+        $global:KlipAroundHarnessFailTests = $true
+        $output = Join-Path $TestDrive 'failed-coverage'
+        { & $runner -OutputDirectory $output -CodeCoverage } | Should -Throw '*wslc exec failed*'
+        $null = [scriptblock]::Create($global:KlipAroundHarnessTestScript)
+        $global:KlipAroundHarnessTestScript | Should -Match 'if \(\$true\)'
+        $global:KlipAroundHarnessTestScript | Should -Match 'Set-KlipTestCoverageConfiguration'
+        $global:KlipAroundHarnessTestScript | Should -Match 'Export-KlipTestMissedCommands'
+        Should -Invoke wslc -Times 1 -ParameterFilter {
+            $args[0] -eq 'exec' -and $args -contains '-Command' -and $args[-1] -match 'FromBase64String'
+        }
+        foreach ($name in @('test-results.xml', 'coverage.xml', 'missed-commands.csv')) {
+            @(Get-ChildItem -LiteralPath $output -Filter $name -Recurse -File).Count | Should -Be 1
+        }
+        Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'does not fail when Pester did not generate a requested coverage report' {
+        $global:KlipAroundHarnessCoverageExists = $false
+        & $runner -OutputDirectory (Join-Path $TestDrive 'no-coverage') -CodeCoverage
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'cp' -and $args[1] -like '*:/work/coverage.xml' }
+        Should -Invoke wslc -Times 1 -ParameterFilter { $args[0] -eq 'remove' }
+    }
+
+    It 'retains the container when a generated coverage report cannot be retrieved' {
+        $global:KlipAroundHarnessFailCoverageCopy = $true
+        { & $runner -OutputDirectory (Join-Path $TestDrive 'failed-coverage-copy') -CodeCoverage } | Should -Throw '*wslc cp failed*'
+        Should -Invoke wslc -Times 0 -ParameterFilter { $args[0] -eq 'remove' }
     }
 
     It 'rejects unsafe runtime versions before creating a report directory' {

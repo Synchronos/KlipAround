@@ -13,6 +13,9 @@ Locally built Linux test image.
 .PARAMETER PesterVersion
 Pester version installed in the image.
 
+.PARAMETER CodeCoverage
+Measure module source and retain coverage.xml and missed-commands.csv when available.
+
 .PARAMETER NativeClipboard
 Run the opt-in native clipboard tests on a private Xvfb display.
 
@@ -40,6 +43,8 @@ param(
     [string]$Image = 'kliparound-linux-pwsh76:local',
 
     [version]$PesterVersion = '6.2.0',
+
+    [switch]$CodeCoverage,
 
     [switch]$NativeClipboard,
 
@@ -107,6 +112,9 @@ try {
     foreach ($item in @('KlipAround.psd1', 'KlipAround.psm1', 'Private', 'Public', 'lib', 'Tests', 'en-US', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.System.Threading.Tasks.Extensions.txt')) {
         Invoke-Wslc cp (Join-Path $root $item) "${containerId}:/work/" | Out-Null
     }
+    if ($CodeCoverage) {
+        Invoke-Wslc cp (Join-Path $PSScriptRoot 'TestCoverage.ps1') "${containerId}:/work/" | Out-Null
+    }
     if ($LegacyPackagePath) {
         Invoke-Wslc exec $containerId mkdir -p /work/artifacts | Out-Null
         Invoke-Wslc cp $LegacyPackagePath "${containerId}:/work/artifacts/" | Out-Null
@@ -135,22 +143,43 @@ $config.Run.Exit = $true
 $config.TestResult.Enabled = $true
 $config.TestResult.OutputFormat = 'NUnit3'
 $config.TestResult.OutputPath = '/work/test-results.xml'
-Invoke-Pester -Configuration $config
-'@ -f $PesterVersion.ToString()
+if (${1}) {{
+    . /work/TestCoverage.ps1
+    Set-KlipTestCoverageConfiguration -Configuration $config -ProjectRoot /work -OutputDirectory /work -PesterVersion '{0}'
+    $config.Run.Exit = $false
+    $config.Run.PassThru = $true
+    $config.Run.Throw = $false
+    $result = Invoke-Pester -Configuration $config
+    Export-KlipTestMissedCommands -Result $result -OutputDirectory /work
+    if ($result.Result -eq 'Failed' -or $result.FailedCount -ne 0) {{ exit 1 }}
+}}
+else {{
+    Invoke-Pester -Configuration $config
+}}
+'@ -f $PesterVersion.ToString(), ([string][bool]$CodeCoverage).ToLowerInvariant()
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($testScript))
+    # EncodedCommand serializes diagnostic streams as CLIXML across WSLC.
+    $command = '. ([scriptblock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(''{0}''))))' -f $encoded
     $reportDirectory = Join-Path $OutputDirectory $reportName
     [void](New-Item -ItemType Directory -Path $reportDirectory -Force -ErrorAction Stop)
     $testFailure = $null
     try {
-        Invoke-Wslc exec @testEnvironment $containerId pwsh -NoLogo -NoProfile -EncodedCommand $encoded
+        Invoke-Wslc exec @testEnvironment $containerId pwsh -NoLogo -NoProfile -Command $command
     }
     catch {
         $testFailure = $_
     }
     try {
-        Invoke-Wslc cp "${containerId}:/work/test-results.xml" (Join-Path $reportDirectory 'test-results.xml') | Out-Null
-        if (-not (Test-Path -LiteralPath (Join-Path $reportDirectory 'test-results.xml') -PathType Leaf)) {
-            throw 'The copied test results report is missing.'
+        $reports = @('test-results.xml')
+        if ($CodeCoverage) {
+            $reports += @(Invoke-Wslc exec $containerId sh -c 'for f in coverage.xml missed-commands.csv; do if [ -f "/work/$f" ]; then printf "%s\n" "$f"; fi; done')
+        }
+        foreach ($reportName in $reports) {
+            $destination = Join-Path $reportDirectory $reportName
+            Invoke-Wslc cp "${containerId}:/work/$reportName" $destination | Out-Null
+            if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
+                throw "The copied report '$reportName' is missing."
+            }
         }
         [xml]$report = Get-Content -LiteralPath (Join-Path $reportDirectory 'test-results.xml') -Raw
         if ($null -eq $report.DocumentElement -or $report.DocumentElement.LocalName -ne 'test-run') {

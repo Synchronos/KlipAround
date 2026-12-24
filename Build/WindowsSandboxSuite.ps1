@@ -50,7 +50,14 @@ try {
     $config.TestResult.Enabled = $true
     $config.TestResult.OutputFormat = 'NUnit3'
     $config.TestResult.OutputPath = $testResultsPath
+    if ($settings.CodeCoverage) {
+        . (Join-Path $inputPath 'TestCoverage.ps1')
+        Set-KlipTestCoverageConfiguration -Configuration $config -ProjectRoot $project -OutputDirectory $outputPath -PesterVersion $settings.PesterVersion
+    }
     $result = Invoke-Pester -Configuration $config
+    if ($settings.CodeCoverage) {
+        Export-KlipTestMissedCommands -Result $result -OutputDirectory $outputPath
+    }
     $phase = 'report'
     if (-not (Test-Path -LiteralPath $testResultsPath -PathType Leaf)) {
         throw 'Pester did not produce the test results report.'

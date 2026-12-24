@@ -33,6 +33,9 @@ TestResults in the checkout; an explicitly supplied directory must exist.
 .PARAMETER DisableVGpu
 Disable the virtual GPU. By default the Sandbox setting is unchanged.
 
+.PARAMETER CodeCoverage
+Measure module source and retain coverage.xml and missed-commands.csv when available.
+
 .PARAMETER NativeClipboard
 Run synthetic native transfers between two Sandbox processes.
 
@@ -65,6 +68,7 @@ param(
     [ValidateRange(60, 7200)]
     [int]$TimeoutSeconds = 1800,
     [switch]$DisableVGpu,
+    [switch]$CodeCoverage,
     [switch]$NativeClipboard,
     [switch]$ApproveClipboardUse,
     [switch]$RdpClipboard,
@@ -104,6 +108,9 @@ if (($null -eq $recommendedPester -or $PesterVersion -ne $recommendedPester) -an
 }
 if ($NativeClipboard -and $RdpClipboard) {
     throw 'Native and RDP clipboard modes require separate Sandbox runs.'
+}
+if ($CodeCoverage -and $RdpClipboard) {
+    throw 'Code coverage requires a suite run; RDP mode does not run the suite.'
 }
 if ($NativeClipboard -and -not $ApproveClipboardUse) {
     throw 'Native transfers require explicit operator approval. Supply -ApproveClipboardUse after obtaining it.'
@@ -191,6 +198,9 @@ if (Test-Path -LiteralPath $legacyPackage -PathType Leaf) {
 }
 Copy-Item -LiteralPath $PesterDirectory -Destination (Join-Path $inputPath 'Pester') -Recurse
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'WindowsSandboxSuite.ps1') -Destination $inputPath
+if ($CodeCoverage) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'TestCoverage.ps1') -Destination $inputPath
+}
 if ($NativeClipboard -or $RdpClipboard) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RdpClipboardEndpoint.ps1') -Destination $inputPath
 }
@@ -217,6 +227,7 @@ $files = @(Get-ChildItem -LiteralPath $project -File -Recurse | ForEach-Object {
     PesterVersion = $PesterVersion.ToString()
     Portable = [bool]$RuntimeDirectory
     NativeClipboard = [bool]$NativeClipboard
+    CodeCoverage = [bool]$CodeCoverage
     MachineLock = -not [bool]$PrepareOnly
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputPath 'settings.json') -Encoding UTF8
 

@@ -8,7 +8,7 @@ Describe 'KlipAround coverage runner' {
     }
 
     BeforeEach {
-        $output = Join-Path $TestDrive 'reports'
+        $output = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
         $runnerState = @{ Configuration = $null; ExitCode = 0; Result = [pscustomobject]@{
             Result = 'Passed'
             PassedCount = 1
@@ -24,23 +24,28 @@ Describe 'KlipAround coverage runner' {
                 )
             }
         } }
+        $runnerState.SkipCoverageReport = $false
         Mock Invoke-Pester -MockWith ({
             param($Configuration)
             $runnerState.Configuration = $Configuration
             $runnerState.LegacyRequirement = [Environment]::GetEnvironmentVariable('KLIPAROUND_REQUIRE_LEGACY_PACKAGE', 'Process')
             $global:LASTEXITCODE = $runnerState.ExitCode
+            if ($Configuration.CodeCoverage.Enabled.Value -and -not $runnerState.SkipCoverageReport) {
+                '<report />' | Set-Content -LiteralPath $Configuration.CodeCoverage.OutputPath.Value
+            }
             return $runnerState.Result
         }.GetNewClosure())
     }
 
     It 'forwards filters, measures module source, and exports missed command locations' {
-        $result = & $runner @runnerVersionArgs -OutputDirectory $output -TagFilter 'Slow' -ExcludeTagFilter 'TransferMatrix' -FullNameFilter '*nonce*'
+        $result = & $runner @runnerVersionArgs -OutputDirectory $output -CodeCoverage -TagFilter 'Slow' -ExcludeTagFilter 'TransferMatrix' -FullNameFilter '*nonce*'
 
         $result.Result | Should -Be 'Passed'
         $config = $runnerState.Configuration
         $config.Filter.Tag.Value | Should -Be @('Slow')
         $config.Filter.ExcludeTag.Value | Should -Be @('TransferMatrix')
         $config.Filter.FullName.Value | Should -Be @('*nonce*')
+        $config.CodeCoverage.Enabled.Value | Should -BeTrue
         $config.CodeCoverage.OutputPath.Value | Should -Be (Join-Path $output 'coverage.xml')
         $config.CodeCoverage.Path.Value.Count | Should -Be 3
         $config.Run.Path.Value | Should -Be @(Join-Path (Split-Path $PSScriptRoot -Parent) 'Tests\KlipAround.Tests.ps1')
@@ -55,9 +60,17 @@ Describe 'KlipAround coverage runner' {
         $missed[0].Command | Should -Be 'throw "example"'
     }
 
+    It 'does not collect coverage unless requested' {
+        $runnerState.Result.CodeCoverage = $null
+        $null = & $runner @runnerVersionArgs -OutputDirectory $output
+        $runnerState.Configuration.CodeCoverage.Enabled.Value | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $output 'coverage.xml') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $output 'missed-commands.csv') | Should -BeFalse
+    }
+
     It 'reports discovery failures even when no individual test failed' {
         $runnerState.Result.Result = 'Failed'
-        { & $runner @runnerVersionArgs -OutputDirectory $output } | Should -Throw '*Pester failed*'
+        { & $runner @runnerVersionArgs -OutputDirectory $output -CodeCoverage } | Should -Throw '*Pester failed*'
         Test-Path -LiteralPath (Join-Path $output 'missed-commands.csv') | Should -BeTrue
     }
 
@@ -72,10 +85,22 @@ Describe 'KlipAround coverage runner' {
         { & $runner @runnerVersionArgs -OutputDirectory $output } | Should -Throw '*Pester failed*'
     }
 
-    It 'rejects a run without measured source commands' {
+    It 'does not fail solely because coverage data is unavailable' {
         $runnerState.Result.CodeCoverage.CommandsAnalyzedCount = 0
-        { & $runner @runnerVersionArgs -OutputDirectory $output } |
-            Should -Throw '*did not produce module coverage data*'
+        $runnerState.SkipCoverageReport = $true
+        $result = & $runner @runnerVersionArgs -OutputDirectory $output -CodeCoverage
+        $result.Result | Should -Be 'Passed'
+        Test-Path -LiteralPath (Join-Path $output 'coverage.xml') | Should -BeFalse
+    }
+
+    It 'warns about existing coverage reports without deleting them' {
+        [void](New-Item -ItemType Directory -Path $output)
+        Set-Content -LiteralPath (Join-Path $output 'coverage.xml') -Value 'stale'
+        $runnerState.SkipCoverageReport = $true
+        $warnings = @()
+        $null = & $runner @runnerVersionArgs -OutputDirectory $output -CodeCoverage -WarningVariable warnings
+        @($warnings | Where-Object { $_ -match 'earlier run' }).Count | Should -Be 1
+        Get-Content -LiteralPath (Join-Path $output 'coverage.xml') | Should -Be 'stale'
     }
 
     It 'rejects compatibility validation when required cases are filtered out' {
