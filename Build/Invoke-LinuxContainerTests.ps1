@@ -71,13 +71,7 @@ if ($LegacyPackagePath) {
     }
 }
 
-function Invoke-Wslc {
-    $Arguments = @($args)
-    & wslc @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "wslc $($Arguments[0]) failed with exit code $LASTEXITCODE."
-    }
-}
+. (Join-Path $PSScriptRoot 'Wslc.ps1')
 
 $root = Split-Path $PSScriptRoot -Parent
 $name = 'kliparound-linux-' + [guid]::NewGuid().ToString('N')

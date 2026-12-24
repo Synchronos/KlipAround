@@ -31,13 +31,7 @@ if (-not $ApproveClipboardUse) {
     throw 'RDP tests require explicit operator approval for clipboard use and real synthetic transfers. Supply -ApproveClipboardUse only after obtaining it.'
 }
 
-function Invoke-Wslc {
-    $arguments = @($args)
-    & wslc @arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "wslc $($Arguments[0]) failed with exit code $LASTEXITCODE."
-    }
-}
+. (Join-Path $PSScriptRoot 'Wslc.ps1')
 
 function Assert-RdpIsolation {
     param([string]$Network, [string[]]$ContainerIds)
